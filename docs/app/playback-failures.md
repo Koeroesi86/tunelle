@@ -34,6 +34,13 @@ So a cut short file is silent for the rest of its length. A single track at the 
 - **Fix:** each connection of a station has an address of its own (`loadAddressOf` in `client/audio/track-source.ts`). The query is ignored by the route.
 - **Check:** `e2e/functional/radio-failures.spec.ts` fails without the fix. A replay shows as `loadedmetadata` right after `loadstart`, with the length of the ended stream.
 
+## A silence that the test did not hear
+
+- **Symptom:** `radio-failures.spec.ts` failed on macOS arm64 in CI with `Error: silence` after a drop, while the page showed the station playing at 00:00:10.
+- **Cause:** a race in the test, as read from its trace (the gap was not measured). A dropped station is asked again after 1 s, and `expectSilence` only passes when a check lands while the last half second is silent. The checks were over a second apart, so they can miss the gap, and once the new tone plays the silence does not come back.
+- **Fix:** the test waits for silence only for a station that stalls, which stays silent for the 15 s of the stall watch. After a drop, the tone of the second connection shows that the station was asked again.
+- **Check:** in the `test.trace` of the Playwright report, compare the times of the `silence` checks after the drop.
+
 ## A queue that stopped on a broken file
 
 - **Symptom:** a deleted or garbled file in a queue stayed in the player bar, paused, while the unit tests of `AudioComponent` passed.
