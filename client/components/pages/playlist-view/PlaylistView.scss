@@ -162,6 +162,12 @@
       background-color: var(--overlay-faint);
     }
 
+    // the entry that the keyboard moves
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
     &.dropTarget {
       box-shadow: inset 0 2px 0 var(--accent);
     }

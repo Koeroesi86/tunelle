@@ -5,7 +5,7 @@ import type { Track } from '@shared/types/library';
 import type { Playlist } from '@shared/types/playlists';
 import { playlistEncodings } from '@shared/schemas/playlists';
 import { getPlaylistTracks } from '../../../domain/playlists';
-import { useDragReorder } from '../../../hooks/use-drag-reorder';
+import { useReorder } from '../../../hooks/use-reorder';
 import { useTranslation } from '../../../i18n';
 import { trackLabel } from '../../../utils/track-label';
 import style from './PlaylistView.scss';
@@ -78,7 +78,7 @@ const PlaylistView = ({
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState(false);
   const [asking, setAsking] = useState(false);
-  const { itemProps, overIndex } = useDragReorder((entryId, toIndex) => playlist && moveEntry(playlist.id, entryId, toIndex));
+  const { itemProps, overIndex } = useReorder(playlist?.entries, (entryId, toIndex) => playlist && moveEntry(playlist.id, entryId, toIndex));
 
   if (!playlist) {
     return (
@@ -151,6 +151,8 @@ const PlaylistView = ({
         {playlist.entries.map(({ id, track, available }, index) => (
           <div
             key={id}
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the entry is a stop of the keyboard, for the keys that move it
+            tabIndex={0}
             className={classNames(style.entry, { [style.unavailable]: !available, [style.dropTarget]: overIndex === index })}
             onDoubleClick={() => available && playTracks(getPlaylistTracks({ ...playlist, entries: playlist.entries.slice(index) }))}
             {...itemProps(id, index)}

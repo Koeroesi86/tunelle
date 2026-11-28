@@ -23,7 +23,7 @@ import type { NavigationGroup, LibraryView, OnlineView, Tab } from '../../../dom
 import type { Playlist } from '@shared/types/playlists';
 import { sourceCapabilities, type SourceKind } from '@shared/schemas/sources';
 import { libraryViews, providers, sectionViews, sourceNames } from './navigation-items';
-import { useDragReorder } from '../../../hooks/use-drag-reorder';
+import { useReorder } from '../../../hooks/use-reorder';
 import style from './Navigation.scss';
 import NameField from '../../ui/name-field';
 import { useTranslation } from '../../../i18n';
@@ -166,7 +166,7 @@ function Navigation({
     loadSources();
   }, []);
 
-  const { itemProps, overIndex } = useDragReorder(movePlaylist);
+  const { itemProps, overIndex } = useReorder(playlists, movePlaylist);
 
   const setTab = (next: Tab) => {
     setTabOf(next);
