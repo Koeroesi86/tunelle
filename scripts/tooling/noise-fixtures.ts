@@ -61,6 +61,10 @@ export const noiseFixtures = [
     .flatMap((form) => [fixture(form, 2, 16, 44100), fixture(form, 2, 24, 96000)])
     // ffmpeg writes big endian 24 bit as plain AIFF, and has no other 24 bit PCM for AIFF-C
     .filter(({ file }) => !file.startsWith('aifc-2ch-24')),
+  // stereo at the rates an output usually runs at, for e2e/functional/bit-exact.spec.ts
+  fixture(forms.flac, 2, 24, 44100),
+  fixture(forms.flac, 2, 16, 48000),
+  fixture(forms.flac, 2, 24, 48000),
   // 5.1, and the high rates
   ...[forms.flac, forms.wav].flatMap((form) => [
     fixture(form, 6, 24, 48000),

@@ -4,7 +4,7 @@
 
 | Piece | Where |
 |---|---|
-| Recorder: an audio worklet on the bus of the probe (left channel) | `e2e/support/audio-probe.ts` (`startRecording`, `recordedSamples`) |
+| Recorder: an audio worklet on the bus of the probe (both channels; the gapless measurement reads the left one) | `e2e/support/audio-probe.ts` (`startRecording`, `recordedSamples`) |
 | `longestSilence`: the longest run of samples under 0.001 between the first and the last sound | `scripts/tooling/audio-joins.ts` |
 | `overlapOf`: how long both tones were over half of their own highest level, in 10 ms windows every 0.5 ms | the same, good to 2 ms on made up signals (`audio-joins.test.ts`) |
 
