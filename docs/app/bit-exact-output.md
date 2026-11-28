@@ -12,20 +12,21 @@ Whether the samples of a lossless file reach the destination of the [audio graph
 
 ## What arrives
 
-Measured on Linux at 44.1 kHz with one second of noise in each channel, with the settings above:
+Measured on Linux at 44.1 kHz with one second of noise in each channel, with the settings above: every sample of a 16 or 24 bit file arrives as `sample / 2^(depth - 1)`, in both channels.
 
-| File | WAV, FLAC and ALAC |
-| --- | --- |
-| 24 bit | every sample as in the file, both channels |
-| 16 bit | about half of the samples differ, by at most 1/32768 |
-
-A 16 bit sample below zero arrives as `sample / 32768`, and one above zero as `Math.fround(sample * Math.fround(1 / 32767))`: one factor on each side of zero. This is most likely how Chromium turns 16 bit integers into floating point; it was concluded from the numbers. It is a bug of its own, [#641](https://github.com/Koeroesi86/tunelle/issues/641). WAV and FLAC are played by Chromium itself and ALAC through the [app decoder](decoded-formats.md), which writes 16 bit as 16 bit, so both ways have it.
+Every lossless file, WAV and FLAC included, goes through the [app decoder](decoded-formats.md), which [writes integer audio of up to 24 bit as 24 bit](decoder-formats.md#depth-and-float-samples).
 
 What the sound server or the device makes of the values after the graph was not measured.
 
+## Why 16 bit is written as 24 bit
+
+- **Symptom** ([#641](https://github.com/Koeroesi86/tunelle/issues/641)): with a 16 bit WAV from the decoder, about half of the samples differed, by at most 1/32768, while 24 bit files arrived exactly. WAV, FLAC and ALAC gave the same.
+- **Cause:** a 16 bit sample below zero arrived as `sample / 32768`, and one above zero as `Math.fround(sample * Math.fround(1 / 32767))`: one factor on each side of zero. This is most likely how Chromium turns 16 bit integers into floating point; it was concluded from the numbers, its source was not read.
+- **Fix:** `toEncoder` writes `pcm_s24le`. A 16 bit sample as 24 bit is `sample * 256`, which arrives as `sample / 32768`. This covers files, server tracks and radio stations that are decoded.
+
 ## The test
 
-`e2e/functional/bit-exact.spec.ts` plays 16 and 24 bit FLAC noise from `e2e/fixtures/noise/`, records both channels at the destination and compares every sample with the values above. When #641 is fixed, the expected value for 16 bit becomes `sample / 32768`.
+`e2e/functional/bit-exact.spec.ts` plays 16 and 24 bit FLAC noise from `e2e/fixtures/noise/`, records both channels at the destination and compares every sample with the value above.
 
 - The rate of the output differs between machines, so the spec takes the files of that rate: 44.1 or 48 kHz. At another rate it fails and names it; such a machine needs files in `scripts/tooling/noise-fixtures.ts`.
 - The recording starts before the file does, and the start of the file is found in it by its first 64 frames, to within 0.001.
@@ -34,6 +35,6 @@ What the sound server or the device makes of the values after the graph was not 
 
 ## When it fails
 
-- **About half of the 16 bit samples differ:** Chromium converts them in another way than before. Compare them with `sample / 32768`.
+- **About half of the 16 bit samples differ, by at most 1/32768:** the decoder wrote them as 16 bit again (see above).
 - **Nearly all samples differ:** something changes the level or the rate: leveling, the volume, a filter or a resample.
 - **The file is not found in the recording:** nothing played, it was resampled, or its start was lost. A checkout without `.cache/ffmpeg` plays nothing, since [the scan needs ffprobe](../development/ffmpeg-build.md).

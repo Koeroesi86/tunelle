@@ -31,13 +31,13 @@ const trackSchema = z.object({ path: z.string(), title: z.string(), codec: z.str
 
 // the fixtures of the end to end tests: the first track is a sine of 440 Hz, the second one of 880 Hz
 const formats = [
-  { folder: 'flac', codec: 'FLAC', bytes: 2, seconds: 6 },
+  { folder: 'flac', codec: 'FLAC', bytes: 3, seconds: 6 },
   { folder: 'flac-hires', codec: 'FLAC', bytes: 3, seconds: 6 },
-  { folder: 'alac', codec: 'ALAC', bytes: 2, seconds: 6 },
+  { folder: 'alac', codec: 'ALAC', bytes: 3, seconds: 6 },
   { folder: 'vorbis', codec: 'VORBIS', bytes: 4, seconds: 6 },
-  { folder: 'ape', codec: "MONKEY'S", bytes: 2, seconds: 6 },
-  { folder: 'wavpack', codec: 'WAVPACK', bytes: 2, seconds: 6 },
-  { folder: 'aiff', codec: 'AIFF', bytes: 2, seconds: 6 },
+  { folder: 'ape', codec: "MONKEY'S", bytes: 3, seconds: 6 },
+  { folder: 'wavpack', codec: 'WAVPACK', bytes: 3, seconds: 6 },
+  { folder: 'aiff', codec: 'AIFF', bytes: 3, seconds: 6 },
   { folder: 'dsd', codec: 'DSD', bytes: 3, seconds: 3 },
   { folder: 'wavpack-dsd', codec: 'DSD', bytes: 3, seconds: 3 },
   { folder: 'dst', codec: 'DST', bytes: 3, seconds: 3 },
@@ -45,17 +45,17 @@ const formats = [
   { folder: 'mp3', codec: 'MP3', bytes: 4, seconds: 6 },
   { folder: 'mp2', codec: 'MP2', bytes: 4, seconds: 6 },
   { folder: 'ac3', codec: 'AC-3', bytes: 4, seconds: 6 },
-  { folder: 'mka', codec: 'FLAC', bytes: 2, seconds: 6 },
+  { folder: 'mka', codec: 'FLAC', bytes: 3, seconds: 6 },
   { folder: 'opus', codec: 'OPUS', bytes: 4, seconds: 6 },
-  { folder: 'wav', codec: 'WAV', bytes: 2, seconds: 6 },
+  { folder: 'wav', codec: 'WAV', bytes: 3, seconds: 6 },
   { folder: 'wav-float', codec: 'IEEE_FLOAT', bytes: 4, seconds: 6 },
-  { folder: 'wav-adpcm', codec: 'ADPCM', bytes: 2, seconds: 6 },
-  { folder: 'wav-ima', codec: 'DVI_ADPCM', bytes: 2, seconds: 6 },
-  { folder: 'caf', codec: 'CAF', bytes: 2, seconds: 6 },
-  { folder: 'caf-alac', codec: 'ALAC', bytes: 2, seconds: 6 },
-  { folder: 'rf64', codec: 'WAV', bytes: 2, seconds: 6 },
+  { folder: 'wav-adpcm', codec: 'ADPCM', bytes: 3, seconds: 6 },
+  { folder: 'wav-ima', codec: 'DVI_ADPCM', bytes: 3, seconds: 6 },
+  { folder: 'caf', codec: 'CAF', bytes: 3, seconds: 6 },
+  { folder: 'caf-alac', codec: 'ALAC', bytes: 3, seconds: 6 },
+  { folder: 'rf64', codec: 'WAV', bytes: 3, seconds: 6 },
   // Wave64 has no tags that ffmpeg writes or the scan reads, so the titles are empty
-  { folder: 'w64', codec: 'WAV', bytes: 2, seconds: 6, titles: ['', ''] },
+  { folder: 'w64', codec: 'WAV', bytes: 3, seconds: 6, titles: ['', ''] },
 ];
 
 describe('scanning and decoding the formats that Chromium does not play', () => {

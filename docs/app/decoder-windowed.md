@@ -6,7 +6,7 @@ How a track is decoded a window at a time, and seeking in it. Part of [The decod
 
 The codecs are ALAC, FLAC, APE, WavPack, AIFF, WAV and float WAV (`progressiveCodecs` in `electron/utils/is-supported.ts`), up to two channels. `ffprobe` (`probe-audio.ts`) gives the channels, the rate and the frames, only when the time base of the stream is one frame (`1/<rate>`). An answer that rules the windows out (more channels, no exact length) is kept until the app quits, as each range of such a track asked `ffprobe` again ([#576](https://github.com/Koeroesi86/tunelle/issues/576)); a probe that failed is tried again. The header of the WAV (`wav-header.ts`, [RF64 above 4 GiB](decoder-formats.md#over-4-gib-rf64)) and its size are therefore known before anything is decoded, and a request for the header alone starts no decode.
 
-A window (`decode-window.ts`) starts with an ffmpeg run from the frame of the read that opened it (`-ss <frame / rate>` before `-i`, nine decimals), writing raw samples (the `s16le`, `s24le`, `s32le` and `f32le` muxers) to a pipe. The app takes from the pipe until it is the reach of the window ahead of the read, then stops taking, and ffmpeg waits on the full pipe. Bytes further behind the read than the reach are let go. `windowed-track.ts` picks a window for each read, and opens one when none can serve it:
+A window (`decode-window.ts`) starts with an ffmpeg run from the frame of the read that opened it (`-ss <frame / rate>` before `-i`, nine decimals), writing raw samples (the `s24le`, `s32le` and `f32le` muxers) to a pipe. The app takes from the pipe until it is the reach of the window ahead of the read, then stops taking, and ffmpeg waits on the full pipe. Bytes further behind the read than the reach are let go. `windowed-track.ts` picks a window for each read, and opens one when none can serve it:
 
 - A read inside a window uses it: Chromium's re-reads and overlapping ranges start no new decode.
 - A read outside every window (a seek) starts a new decode at its offset. The old window stays, so a seek back to it costs nothing while it is open.
@@ -45,6 +45,8 @@ Chromium does not read a playing track evenly: it asks for about 1.1 MB at once 
 | 44.1 kHz stereo 16 bit | 176 KB | 6 to 7 s |
 | 96 kHz stereo 32 bit | 768 KB | 1.9 s |
 | 192 kHz stereo 32 bit | 1.5 MB | 1 s |
+
+The table is from when 16 bit files were decoded to 16 bit. Since [#641](https://github.com/Koeroesi86/tunelle/issues/641) they are 24 bit, 1.5 times those bytes; the reads were not measured again.
 
 With 3 s, ffmpeg was stopped and started again between every two reads of a CD quality track. With 10 s it runs through at that rate and above; a track of less than about 110 KB a second still has a new ffmpeg between its reads. A paused player sends no read, so the file is let go 10 s after the pause. To check it on Linux: play and pause a long track and look for the file under `/proc/*/fd`.
 

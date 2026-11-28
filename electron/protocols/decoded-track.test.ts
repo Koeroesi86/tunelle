@@ -90,11 +90,11 @@ describe('decodeTrack', () => {
     [{ codec: 'DSD', bitDepth: 1 }, ['-ar', '88200', '-c:a', 'pcm_s24le']],
     [{ codec: 'DSD', bitDepth: 8 }, ['-ar', '88200', '-c:a', 'pcm_s24le']],
     [{ codec: 'DST', bitDepth: 1 }, ['-ar', '88200', '-c:a', 'pcm_s24le']],
-    [{ codec: 'ALAC', bitDepth: null }, ['-c:a', 'pcm_s16le']],
-    [{ codec: 'ALAC', bitDepth: 16 }, ['-c:a', 'pcm_s16le']],
+    [{ codec: 'ALAC', bitDepth: null }, ['-c:a', 'pcm_s24le']],
+    [{ codec: 'ALAC', bitDepth: 16 }, ['-c:a', 'pcm_s24le']],
     [{ codec: 'ALAC', bitDepth: 24 }, ['-c:a', 'pcm_s24le']],
     [{ codec: 'AIFF', bitDepth: 32 }, ['-c:a', 'pcm_s32le']],
-    [{ codec: 'FLAC', bitDepth: 16 }, ['-c:a', 'pcm_s16le']],
+    [{ codec: 'FLAC', bitDepth: 16 }, ['-c:a', 'pcm_s24le']],
     [{ codec: 'FLAC', bitDepth: 24 }, ['-c:a', 'pcm_s24le']],
     [{ codec: 'IEEE_FLOAT', bitDepth: 32 }, ['-c:a', 'pcm_f32le']],
     [{ codec: 'MP3', bitDepth: null }, ['-c:a', 'pcm_f32le']],
@@ -103,8 +103,8 @@ describe('decodeTrack', () => {
     [{ codec: 'VORBIS', bitDepth: null }, ['-c:a', 'pcm_f32le']],
     [{ codec: 'AC-3', bitDepth: null }, ['-c:a', 'pcm_f32le']],
     [{ codec: 'WMA', bitDepth: 16 }, ['-c:a', 'pcm_f32le']],
-    [{ codec: 'ADPCM', bitDepth: 4 }, ['-c:a', 'pcm_s16le']],
-  ])('keeps the depth of %j in the wav', async (given, encoder) => {
+    [{ codec: 'ADPCM', bitDepth: 4 }, ['-c:a', 'pcm_s24le']],
+  ])('picks the samples of the wav for %j', async (given, encoder) => {
     decoder({ code: 0 });
 
     await decodeTrack(source, given, signal());
