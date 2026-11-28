@@ -175,7 +175,7 @@ export const stopDecodes = () => jobs.forEach((job, key) => cancel(key, job));
 /** What ffprobe said of each file that was asked about, so the ranges of a track do not ask again */
 const probedFiles = new Map<string, Awaited<ReturnType<typeof probeFormat>>>();
 
-/** Only the file tells whether 32 bit samples are floats, and how deep ALAC in CAF is, whose depth the scan does not read */
+/** Only the file tells whether 32 bit samples are floats, and how deep ALAC in CAF is for a track that was stored before the scan read it */
 const needsProbe = ({ codec, bitDepth }: Format) => (isMixedCodec(codec) && (bitDepth ?? 0) >= 32) || (codec === 'ALAC' && bitDepth === null);
 
 const askFile = async (source: string, version: string, format: Format) => {

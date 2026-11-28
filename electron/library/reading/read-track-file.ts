@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import slugify from 'slugify';
 import type { Track } from '@shared/types/library';
 import readAudioFormat from './read-audio-format';
+import { readAlacConfig } from './read-alac-config';
 import type { ReadFormat } from './read-audio-format';
 import { readDstDuration } from './read-dst-duration';
 import { readLargeWave } from './read-large-wave';
@@ -107,16 +108,26 @@ const readWave64 = async (fileName: string): Promise<ReadMeta> => {
 };
 
 /** `music-metadata` skips the sound chunk of a DST file, so its length is read from the file. See docs/app/decoded-formats.md */
-const withDstDuration = async (fileName: string, meta: IAudioMetadata): Promise<ReadMeta> => {
-  if (!/^dst/i.test(meta.format.codec ?? '')) return meta;
-  return { ...meta, format: { ...meta.format, duration: await readDstDuration(fileName) } };
+const withDstDuration = async (fileName: string, meta: IAudioMetadata): Promise<ReadMeta> => ({
+  ...meta,
+  format: { ...meta.format, duration: await readDstDuration(fileName) },
+});
+
+/** `music-metadata` reads no depth for ALAC in CAF, and the rate of the sample entry for an MP4, which can not hold 96 kHz. See docs/app/decoder-formats.md */
+const withAlacConfig = async (fileName: string, meta: IAudioMetadata): Promise<ReadMeta> => {
+  if (meta.format.codec !== 'ALAC') return meta;
+  return { ...meta, format: { ...meta.format, ...(await readAlacConfig(fileName)) } };
 };
+
+/** What `music-metadata` leaves out of a file, or gets wrong, is read from the file */
+const completeMeta = (fileName: string, meta: IAudioMetadata) =>
+  /^dst/i.test(meta.format.codec ?? '') ? withDstDuration(fileName, meta) : withAlacConfig(fileName, meta);
 
 /** Wave64 and RF64 files are read by `readLargeWave`, as `music-metadata` reads neither: it fails on the first and finds no format in the second. See docs/app/decoded-formats.md */
 const readMeta = async (fileName: string): Promise<ReadMeta> => {
   if (path.extname(fileName).toLowerCase() === '.w64') return readWave64(fileName);
   const meta = await parseFile(fileName);
-  if (meta.format.codec) return withDstDuration(fileName, meta);
+  if (meta.format.codec) return completeMeta(fileName, meta);
   const wave = await readLargeWave(fileName);
   return wave ? withoutNative(wave) : meta;
 };
