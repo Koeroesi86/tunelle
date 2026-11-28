@@ -120,10 +120,9 @@ describe('PlaylistView', () => {
   it('adds a track that is available to the queue, and offers it for none that the library lost', async () => {
     renderView();
 
-    const buttons = screen.getAllByRole('button', { name: 'Add to the queue' });
-    expect(buttons).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /to the queue$/ })).toHaveLength(2);
 
-    fireEvent.click(buttons[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Three to the queue' }));
     await waitFor(() => expect(queued).toHaveBeenCalledWith([playlist.entries[2].track], false));
   });
 
@@ -133,7 +132,7 @@ describe('PlaylistView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to queue' }));
     await waitFor(() => expect(queued).toHaveBeenLastCalledWith(available, false));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Play next' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Play next' }));
     await waitFor(() => expect(queued).toHaveBeenCalledTimes(2));
 
     expect(queued).toHaveBeenLastCalledWith(available, true);
@@ -142,10 +141,9 @@ describe('PlaylistView', () => {
   it('puts a track that is available next', async () => {
     renderView();
 
-    const buttons = screen.getAllByRole('button', { name: 'Play next' });
-    expect(buttons).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Play .+ next$/ })).toHaveLength(2);
 
-    fireEvent.click(buttons[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Play One next' }));
     await waitFor(() => expect(queued).toHaveBeenCalledWith([playlist.entries[0].track], true));
   });
 
@@ -184,7 +182,7 @@ describe('PlaylistView', () => {
 
     fireEvent.doubleClick(rows()[0]);
     fireEvent.doubleClick(rows()[1]);
-    fireEvent.click(rows()[2].querySelector('button') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Three' }));
 
     expect(playTracks.mock.calls.map(([tracks]) => tracks.map(({ title }: Track) => title))).toEqual([['One', 'Three'], ['Three']]);
   });
@@ -192,7 +190,7 @@ describe('PlaylistView', () => {
   it('removes a track from the playlist', () => {
     const { removeEntry } = renderView();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove from playlist' })[2]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Three from playlist' }));
 
     expect(removeEntry).toHaveBeenCalledWith(7, 3);
   });

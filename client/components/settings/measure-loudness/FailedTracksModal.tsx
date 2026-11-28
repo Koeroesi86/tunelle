@@ -3,6 +3,7 @@ import type { FailedLoudnessTrack } from '@shared/types/loudness';
 import type { MessageKey } from '@shared/locales/translate';
 import { useTranslation } from '../../../i18n';
 import { useDialogFocus } from '../../../hooks/use-dialog-focus';
+import { fileNameOf } from '../../../utils/track-label';
 import style from './FailedTracksModal.scss';
 
 interface FailedTracksModalProps {
@@ -17,8 +18,6 @@ const reasonKeys: Record<string, MessageKey> = {
   timeout: 'measureLoudness.reason.timeout',
   crashed: 'measureLoudness.reason.crashed',
 };
-
-const fileNameOf = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 /** The files that could not be measured with why, over the settings; Escape and a click beside it close it */
 const FailedTracksModal = ({ tracks, close }: FailedTracksModalProps) => {

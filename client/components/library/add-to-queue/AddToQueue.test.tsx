@@ -81,6 +81,17 @@ describe('AddToQueue', () => {
     expect(screen.getByText('Add to queue')).toBeTruthy();
   });
 
+  it.each([
+    [false, 'Add One to the queue', 'Added One to the queue'],
+    [true, 'Play One next', 'Playing One next'],
+  ])('is named with the title of its row (next: %s)', async (next, idle, done) => {
+    render(<AddToQueue next={next} of="One" getTracks={() => Promise.resolve([track])} add={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: idle }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: done })).toBeTruthy());
+  });
+
   it('puts the tracks next with its own words when asked to', async () => {
     const add = vi.fn();
     render(<AddToQueue next withLabel getTracks={() => Promise.resolve([track])} add={add} />);

@@ -17,6 +17,8 @@ interface AddToPlaylistProps {
   playlists: Playlist[];
   add: (id: number, source: PlaylistSource) => void;
   create: (name: string, source: PlaylistSource) => void;
+  /** The title of the row of the button, so that its name tells it from the buttons of the other rows */
+  of?: string;
   className?: string;
   tabIndex?: number;
 }
@@ -24,8 +26,9 @@ interface AddToPlaylistProps {
 const menuWidth = 220;
 
 /** The button of a track or album that opens the playlists to add it to, with a field to start a new one */
-const AddToPlaylist = ({ source, playlists, add, create, className, tabIndex }: AddToPlaylistProps) => {
+const AddToPlaylist = ({ source, playlists, add, create, of, className, tabIndex }: AddToPlaylistProps) => {
   const { t } = useTranslation();
+  const label = of === undefined ? t('playlists.add') : t('playlists.addOf', { title: of });
   const button = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | undefined>(undefined);
   // the effect below runs after the one of the hook, and picks what has the focus first
@@ -95,8 +98,8 @@ const AddToPlaylist = ({ source, playlists, add, create, className, tabIndex }: 
         type="button"
         tabIndex={tabIndex}
         className={classNames(style.addToPlaylist, className)}
-        title={t('playlists.add')}
-        aria-label={t('playlists.add')}
+        title={label}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={position !== undefined}
         // the button sits in rows that select and play on click

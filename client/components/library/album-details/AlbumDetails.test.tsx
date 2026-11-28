@@ -84,7 +84,7 @@ describe('AlbumDetails', () => {
   it('adds the tracks of the album, or one of them, to the queue', async () => {
     setup(album);
     const albumButton = screen.getByRole('button', { name: 'Add to queue' });
-    const trackButton = screen.getByRole('button', { name: 'Add to the queue' });
+    const trackButton = screen.getByRole('button', { name: 'Add One to the queue' });
 
     fireEvent.click(albumButton);
     await waitFor(() => expect(addToQueue).toHaveBeenLastCalledWith(album.tracks, false));
@@ -96,7 +96,7 @@ describe('AlbumDetails', () => {
 
   it('puts the tracks of the album, or one of them, next', async () => {
     setup(album);
-    const [albumButton, trackButton] = screen.getAllByRole('button', { name: 'Play next' });
+    const [albumButton, trackButton] = ['Play next', 'Play One next'].map((name) => screen.getByRole('button', { name }));
 
     fireEvent.click(albumButton);
     await waitFor(() => expect(addToQueue).toHaveBeenLastCalledWith(album.tracks, true));

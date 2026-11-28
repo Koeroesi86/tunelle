@@ -7,6 +7,7 @@ import { useTranslation } from '../../../i18n';
 import { coverRouteOf } from '../../../utils/cover-url';
 import { useDialogFocus } from '../../../hooks/use-dialog-focus';
 import { getImageTint } from '../../../utils/cover-tint';
+import { trackLabel } from '../../../utils/track-label';
 import style from './AlbumDetails.scss';
 import AddToQueue from '../add-to-queue/AddToQueue';
 import AudioFormatBadge from '../../ui/audio-format-badge';
@@ -112,8 +113,19 @@ const AlbumDetails = ({ album, playTracks, addToQueue, renderActions, renderCove
               <span className={style.trackTitle}>{track.title}</span>
               <AudioFormatBadge track={track} />
               {track.duration ? <Time seconds={track.duration} /> : null}
-              <AddToQueue add={(tracks) => addToQueue(tracks, false)} getTracks={() => Promise.resolve([track])} className={style.trackQueue} />
-              <AddToQueue next add={(tracks) => addToQueue(tracks, true)} getTracks={() => Promise.resolve([track])} className={style.trackQueue} />
+              <AddToQueue
+                add={(tracks) => addToQueue(tracks, false)}
+                getTracks={() => Promise.resolve([track])}
+                of={trackLabel(track)}
+                className={style.trackQueue}
+              />
+              <AddToQueue
+                next
+                add={(tracks) => addToQueue(tracks, true)}
+                getTracks={() => Promise.resolve([track])}
+                of={trackLabel(track)}
+                className={style.trackQueue}
+              />
             </div>
           ))}
         </div>

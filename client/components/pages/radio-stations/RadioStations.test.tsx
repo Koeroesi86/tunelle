@@ -128,9 +128,9 @@ describe('RadioStations', () => {
   });
 
   it('plays a station from its play button', () => {
-    const { play, container } = renderPanel();
+    const { play } = renderPanel();
 
-    fireEvent.click(container.querySelector('.playButton') as Element);
+    fireEvent.click(screen.getByRole('button', { name: `Play ${jazz.name}` }));
 
     expect(play).toHaveBeenCalledWith(jazz);
   });

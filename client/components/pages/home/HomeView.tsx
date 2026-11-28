@@ -9,6 +9,7 @@ import { coverRouteOf } from '../../../utils/cover-url';
 import { trackCoverRoute } from '../../../domain/remote-track';
 import type { GetFavouriteTracks } from '../../../domain/favourite-tracks';
 import { isPlayingItem } from '../../../domain/history';
+import { rowLabelOf } from '../../../domain/favourites';
 import { useTranslation } from '../../../i18n';
 import { getPlaylistTracks } from '../../../domain/playlists';
 import { radioUuidOf, toRadioTrack } from '../../../domain/radio-track';
@@ -204,7 +205,12 @@ const HomeView = ({
                   </span>
                   <span className={style.duration}>{item.kind === 'track' && item.snapshot.duration ? <Time seconds={item.snapshot.duration} /> : null}</span>
                   {renderFavourite(item)}
-                  <button className={style.playButton} disabled={!item.available} aria-label={t('player.play')} onClick={() => play(item)}>
+                  <button
+                    className={style.playButton}
+                    disabled={!item.available}
+                    aria-label={t('player.playOf', { title: rowLabelOf(item) })}
+                    onClick={() => play(item)}
+                  >
                     <PlayIcon size="12px" />
                   </button>
                 </div>

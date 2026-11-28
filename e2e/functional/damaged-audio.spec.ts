@@ -42,8 +42,8 @@ test('goes on playing both channels after a sample that is no number', async ({ 
   await addFolder(page, folder, 1);
   await navigate(page, 'Songs');
 
-  // the file has no tags and is the only track, so its row is the only one with the button
-  await page.getByRole('button', { name: 'Play next' }).click();
+  // the file has no tags, so the button of its row names the file
+  await page.getByRole('button', { name: 'Play damaged.wav next' }).click();
   await player(page).next();
   await player(page).play();
   await expect.poll(() => player(page).currentTime()).toBeGreaterThan(damaged / rate + 1);
