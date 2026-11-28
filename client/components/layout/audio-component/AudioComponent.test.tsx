@@ -1,6 +1,7 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { Track } from '@shared/types/library';
+import { sourceOf } from '../../../audio/track-source';
 import { toRadioTrack } from '../../../domain/radio-track';
 import type { NormalizationMode } from '../../../audio/loudness';
 import AudioComponent from './AudioComponent';
@@ -1025,6 +1026,40 @@ describe('AudioComponent gapless', () => {
     view.rerender(props(first, station));
 
     expect(view.container.querySelectorAll('audio')[1].getAttribute('src')).toBeNull();
+  });
+
+  const served: Track = { ...station, path: 'subsonic:7b0f3a52-6f1e-4c3b-9a0d-2f4f5c1e8a11:song-1' };
+  const servedNext: Track = { ...station, path: 'subsonic:7b0f3a52-6f1e-4c3b-9a0d-2f4f5c1e8a11:song-2' };
+
+  it.each([
+    ['a track of a server', served, servedNext],
+    ['a file', first, servedNext],
+  ])('loads the track of a server that follows %s once that one can play', (_, current, following) => {
+    const view = render(props(null, null));
+    view.rerender(props(current, following));
+    const [playing, standby] = Array.from(view.container.querySelectorAll('audio'));
+    defineProperties(playing, { readyState: 0, paused: false });
+    view.rerender(props(current, following));
+
+    expect(standby.getAttribute('src')).toBeNull();
+    defineProperties(playing, { readyState: 4 });
+    fireEvent.playing(playing);
+
+    expect(standby.src).toBe(sourceOf(following));
+  });
+
+  it('hands over from a track of a server to the next one of it', () => {
+    const view = render(props(null, null));
+    view.rerender(props(served, servedNext));
+    const [playing, standby] = Array.from(view.container.querySelectorAll('audio'));
+    standby.play = vi.fn().mockResolvedValue(undefined);
+    defineProperties(playing, { duration: 10, currentTime: 4, paused: false, readyState: 4 });
+    defineProperties(standby, { readyState: 4 });
+
+    fireEvent.playing(playing);
+    vi.advanceTimersByTime(6000);
+
+    expect(standby.play).toHaveBeenCalledTimes(1);
   });
 
   // paths of their own, as a renewed address stays renewed for the tests that follow

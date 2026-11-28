@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { unusualNames } from '@shared/test-unusual-names';
 import type { Track } from '@shared/types/library';
 import { toRemoteTrack } from '../domain/remote-track';
-import { isFileTrack, loadAddressOf, renewAddress, sourceOf } from './track-source';
+import { isPreloadable, loadAddressOf, renewAddress, sourceOf } from './track-source';
 
 const track = (path: string) => ({ path }) as Track;
 const remote = toRemoteTrack({ state: 'playing', title: 'A&B', position: 0, at: 0 });
@@ -45,10 +45,13 @@ describe('track source', () => {
     expect(sourceOf(track('/music/whole.flac'))).toBe('tunelle://app/track?path=%2Fmusic%2Fwhole.flac');
   });
 
-  it('measures and preloads files only', () => {
-    expect(isFileTrack(track('/music/a.flac'))).toBe(true);
-    expect(isFileTrack(track('radio:abc'))).toBe(false);
-    expect(isFileTrack(remote)).toBe(false);
-    expect(isFileTrack(null)).toBe(false);
+  it.each([
+    ['a file', track('/music/a.flac'), true],
+    ['a track of a server', track('subsonic:7b0f3a52-6f1e-4c3b-9a0d-2f4f5c1e8a11:song-1'), true],
+    ['a station', track('radio:abc'), false],
+    ['the track of a remote host', remote, false],
+    ['nothing', null, false],
+  ])('can load before its turn, or not: %s', (_, song, expected) => {
+    expect(isPreloadable(song)).toBe(expected);
   });
 });

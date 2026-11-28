@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { SyntheticEvent } from 'react';
 import type { Track } from '@shared/types/library';
 import { createLeadMeter, msUntilHandoff } from '../audio/gapless';
-import { isFileTrack, sourceOf } from '../audio/track-source';
+import { isPreloadable, sourceOf } from '../audio/track-source';
+import { isSourcePath } from '../domain/source-track';
 import { useLatest } from './use-latest';
 
 /** HAVE_FUTURE_DATA: the element can play on without waiting */
@@ -50,6 +51,10 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
     standbyElement()?.pause();
   };
 
+  // a track of a server is downloaded as it is loaded, so it waits until the playing one can play. See docs/app/sources.md
+  const waitsForPlaying = (following: Track) =>
+    isSourcePath(following.path) && loaded.current[standbyIndex()] !== sourceOf(following) && (activeElement()?.readyState ?? 0) < canPlayOn;
+
   // the standby element is loaded with the track that follows; a station has no end and no next track, so it loads nothing
   const preloadNext = () => {
     const index = standbyIndex();
@@ -58,7 +63,7 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
     // an element that still plays the end of the last track is loaded when it ends
     if (!node || handoffStartedAt.current !== undefined || !node.paused) return;
 
-    const wanted = isFileTrack(song) && isFileTrack(following) ? sourceOf(following) : undefined;
+    const wanted = isPreloadable(song) && isPreloadable(following) && !waitsForPlaying(following) ? sourceOf(following) : undefined;
     // an element that was taken over from still has its source, and its request runs on until it is let go of, also when nothing follows
     if (loaded.current[index] === wanted && (wanted || !node.hasAttribute('src'))) return;
 
@@ -182,6 +187,7 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
         return false;
       }
 
+      preloadNext();
       scheduleHandoff();
       return true;
     },
