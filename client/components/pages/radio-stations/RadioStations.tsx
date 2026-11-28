@@ -235,7 +235,7 @@ const RadioStations = ({ radio, currentStation, search, loadTags, loadOptions, p
             className={classNames(style.station, { [style.current]: station.uuid === currentStation })}
             onDoubleClick={() => play(station)}
           >
-            <button type="button" className={style.playButton} aria-label={t('player.play')} onClick={() => play(station)}>
+            <button type="button" className={style.playButton} aria-label={t('player.playOf', { title: station.name })} onClick={() => play(station)}>
               <PlayIcon size={'14px'} />
             </button>
             <span className={style.name}>

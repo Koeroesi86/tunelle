@@ -103,16 +103,15 @@ describe('FavouritesView', () => {
   it('adds the track of a favourite to the queue, and offers it for neither a station nor an unavailable one', async () => {
     renderView([stored(trackFavourite(track)), stored(trackFavourite({ ...track, path: '/music/b.flac' }), false)]);
 
-    const buttons = screen.getAllByRole('button', { name: 'Add to the queue' });
-    expect(buttons).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /to the queue$/ })).toHaveLength(1);
 
-    fireEvent.click(buttons[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add One to the queue' }));
     await waitFor(() => expect(queued).toHaveBeenCalledWith([track]));
 
     cleanup();
     renderView([stored(stationFavourite(station))]);
     openOnline();
-    expect(screen.queryAllByRole('button', { name: 'Add to the queue' })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /to the queue$/ })).toHaveLength(0);
   });
 
   it('tells that nothing is marked yet, and offers nothing to play', () => {
@@ -145,7 +144,7 @@ describe('FavouritesView', () => {
     const { playStation, playTracks } = renderView([stored(stationFavourite(station))]);
     openOnline();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Play' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Jazz FM' }));
 
     expect(playStation).toHaveBeenCalledWith(station);
     expect(playTracks).not.toHaveBeenCalled();
@@ -209,7 +208,7 @@ describe('FavouritesView', () => {
     expect(screen.getByText(/follows the path of its file/)).toBeTruthy();
     const names = Array.from(document.querySelectorAll('.name')).map((name) => name.textContent);
     expect(names).toEqual(['Two', 'One']);
-    const buttons = screen.getAllByRole('button', { name: 'Play' });
+    const buttons = ['Play Two', 'Play One'].map((name) => screen.getByRole('button', { name }));
     buttons.forEach((button) => fireEvent.click(button));
     screen.getAllByText('One').forEach((name) => fireEvent.doubleClick(name));
 
@@ -223,7 +222,7 @@ describe('FavouritesView', () => {
 
     expect(screen.getAllByText('Not available').length).toBeGreaterThan(0);
     expect(screen.queryByText(/follows the path of its file/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Jazz FM' }));
     expect(playStation).not.toHaveBeenCalled();
   });
 

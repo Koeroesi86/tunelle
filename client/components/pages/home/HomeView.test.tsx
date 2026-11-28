@@ -157,7 +157,7 @@ describe('HomeView', () => {
   it('plays a station as the radio plays it', () => {
     const { playStation, playTracks } = renderView([played(stationFavourite(station))]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Jazz FM' }));
 
     expect(playStation).toHaveBeenCalledWith(station);
     expect(playTracks).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ describe('HomeView', () => {
   it('shows an item that is gone as not available, and does not play it', () => {
     const { playStation, playTracks } = renderView([played(trackFavourite(track), false), played(stationFavourite(station), false)]);
 
-    const button = screen.getAllByRole('button', { name: 'Play' });
+    const button = ['Play One', 'Play Jazz FM'].map((name) => screen.getByRole('button', { name }));
     button.forEach((item) => fireEvent.click(item));
     fireEvent.doubleClick(screen.getByText('One'));
 

@@ -9,6 +9,7 @@ import type { GetFavouriteTracks } from '../../../domain/favourite-tracks';
 import { shuffled } from '../../../domain/shuffled';
 import { useTranslation } from '../../../i18n';
 import type { MessageKey, Translator } from '@shared/locales/translate';
+import { rowLabelOf } from '../../../domain/favourites';
 import style from './FavouritesView.scss';
 import AudioFormatBadge from '../../ui/audio-format-badge';
 import type { RenderFavourite } from '../../ui/favourite-button/FavouriteButton';
@@ -136,9 +137,9 @@ const Row = ({ favourite, play, renderFavourite, addToQueue, getFavouriteTracks 
       </span>
       <span className={style.actions}>
         {favourite.available && favourite.kind !== 'station' && (
-          <AddToQueue add={(tracks) => addToQueue(tracks, false)} getTracks={() => getFavouriteTracks([favourite])} />
+          <AddToQueue add={(tracks) => addToQueue(tracks, false)} getTracks={() => getFavouriteTracks([favourite])} of={rowLabelOf(favourite)} />
         )}
-        <button disabled={!favourite.available} aria-label={t('player.play')} onClick={() => play([favourite])}>
+        <button disabled={!favourite.available} aria-label={t('player.playOf', { title: rowLabelOf(favourite) })} onClick={() => play([favourite])}>
           <PlayIcon size="14px" />
         </button>
       </span>

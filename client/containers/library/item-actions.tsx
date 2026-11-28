@@ -6,6 +6,7 @@ import type { AlbumActionSlot } from '../../components/library/album-view-thumbn
 import type { TrackActionSlot } from '../../components/library/track-view-item/TrackViewItem';
 import FavouriteButton from '../ui/favourite-button';
 import AddToPlaylist from './add-to-playlist';
+import { trackLabel } from '../../utils/track-label';
 import AddToQueue from './add-to-queue';
 import AlbumCoverMenu from './album-cover-menu';
 
@@ -20,17 +21,17 @@ export const albumCornerActions = (album: AlbumSummary, { favouriteClass, playli
 export const trackActions = (track: Track, { heartClass, actionClass }: TrackActionSlot): ReactNode => (
   <>
     <FavouriteButton item={trackFavourite(track)} className={heartClass} />
-    <AddToPlaylist source={track} className={actionClass} />
-    <AddToQueue getTracks={() => Promise.resolve([track])} className={actionClass} />
-    <AddToQueue next getTracks={() => Promise.resolve([track])} className={actionClass} />
+    <AddToPlaylist source={track} of={trackLabel(track)} className={actionClass} />
+    <AddToQueue getTracks={() => Promise.resolve([track])} of={trackLabel(track)} className={actionClass} />
+    <AddToQueue next getTracks={() => Promise.resolve([track])} of={trackLabel(track)} className={actionClass} />
   </>
 );
 
 /** A track of a server is not in the library: a favourite or a playlist entry of it would be reported missing, so it can only be queued */
 export const serverTrackActions = (track: Track, { actionClass }: TrackActionSlot): ReactNode => (
   <>
-    <AddToQueue getTracks={() => Promise.resolve([track])} className={actionClass} />
-    <AddToQueue next getTracks={() => Promise.resolve([track])} className={actionClass} />
+    <AddToQueue getTracks={() => Promise.resolve([track])} of={trackLabel(track)} className={actionClass} />
+    <AddToQueue next getTracks={() => Promise.resolve([track])} of={trackLabel(track)} className={actionClass} />
   </>
 );
 

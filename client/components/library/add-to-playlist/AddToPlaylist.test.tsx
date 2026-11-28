@@ -28,6 +28,12 @@ describe('AddToPlaylist', () => {
     await expectNoViolations(screen.getByRole('dialog'));
   });
 
+  it('is named with the title of its row', () => {
+    render(<AddToPlaylist source={track} of="A" playlists={playlists} add={vi.fn()} create={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Add A to a playlist' })).toBeTruthy();
+  });
+
   it('opens a dialog with the field of a new playlist, and a menu of the playlists in it', () => {
     renderButton();
     expect(screen.getByRole('button', { name: 'Add to a playlist' }).getAttribute('aria-haspopup')).toBe('dialog');

@@ -7,6 +7,7 @@ import { playlistEncodings } from '@shared/schemas/playlists';
 import { getPlaylistTracks } from '../../../domain/playlists';
 import { useDragReorder } from '../../../hooks/use-drag-reorder';
 import { useTranslation } from '../../../i18n';
+import { trackLabel } from '../../../utils/track-label';
 import style from './PlaylistView.scss';
 import AudioFormatBadge from '../../ui/audio-format-badge';
 import AddToQueue from '../../library/add-to-queue/AddToQueue';
@@ -164,18 +165,33 @@ const PlaylistView = ({
               type="button"
               className={style.action}
               disabled={!available}
-              aria-label={t('player.play')}
+              aria-label={t('player.playOf', { title: trackLabel(track) })}
               onClick={() => playTracks(getPlaylistTracks({ ...playlist, entries: playlist.entries.slice(index) }))}
             >
               <PlayIcon size="12px" />
             </button>
-            {available && <AddToQueue add={(tracks) => addToQueue(tracks, false)} className={style.action} getTracks={() => Promise.resolve([track])} />}
-            {available && <AddToQueue next add={(tracks) => addToQueue(tracks, true)} className={style.action} getTracks={() => Promise.resolve([track])} />}
+            {available && (
+              <AddToQueue
+                add={(tracks) => addToQueue(tracks, false)}
+                of={trackLabel(track)}
+                className={style.action}
+                getTracks={() => Promise.resolve([track])}
+              />
+            )}
+            {available && (
+              <AddToQueue
+                next
+                add={(tracks) => addToQueue(tracks, true)}
+                of={trackLabel(track)}
+                className={style.action}
+                getTracks={() => Promise.resolve([track])}
+              />
+            )}
             <button
               type="button"
               className={style.action}
-              title={t('playlists.removeTrack')}
-              aria-label={t('playlists.removeTrack')}
+              title={t('playlists.removeTrackOf', { title: trackLabel(track) })}
+              aria-label={t('playlists.removeTrackOf', { title: trackLabel(track) })}
               onClick={() => removeEntry(playlist.id, id)}
             >
               <RemoveIcon size="12px" />

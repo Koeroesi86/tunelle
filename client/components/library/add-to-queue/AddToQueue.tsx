@@ -13,6 +13,8 @@ interface AddToQueueProps {
   next?: boolean;
   /** Shows the words next to the icon, for a button that stands on its own */
   withLabel?: boolean;
+  /** The title of the row of the button, so that its name tells it from the buttons of the other rows */
+  of?: string;
   className?: string;
 }
 
@@ -20,12 +22,12 @@ interface AddToQueueProps {
 const addedFor = 1500;
 
 const words = {
-  end: { idle: 'queue.add', done: 'queue.added', short: 'queue.addShort', Icon: QueueIcon },
-  next: { idle: 'queue.next', done: 'queue.nextAdded', short: 'queue.nextShort', Icon: PlayNextIcon },
+  end: { idle: 'queue.add', done: 'queue.added', idleOf: 'queue.addOf', doneOf: 'queue.addedOf', short: 'queue.addShort', Icon: QueueIcon },
+  next: { idle: 'queue.next', done: 'queue.nextAdded', idleOf: 'queue.nextOf', doneOf: 'queue.nextAddedOf', short: 'queue.nextShort', Icon: PlayNextIcon },
 } as const;
 
 /** The button of a track, an album or a favourite that puts its tracks at the end of the queue, or next */
-const AddToQueue = ({ getTracks, add, next = false, withLabel = false, className }: AddToQueueProps) => {
+const AddToQueue = ({ getTracks, add, next = false, withLabel = false, of, className }: AddToQueueProps) => {
   const { t } = useTranslation();
   const [added, setAdded] = useState(false);
 
@@ -36,8 +38,8 @@ const AddToQueue = ({ getTracks, add, next = false, withLabel = false, className
     return () => clearTimeout(timer);
   }, [added]);
 
-  const { idle, done, short, Icon } = next ? words.next : words.end;
-  const label = t(added ? done : idle);
+  const { idle, done, idleOf, doneOf, short, Icon } = next ? words.next : words.end;
+  const label = of === undefined ? t(added ? done : idle) : t(added ? doneOf : idleOf, { title: of });
 
   return (
     <button

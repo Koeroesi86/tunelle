@@ -2,6 +2,7 @@ import type { Favourite, FavouriteKey, NewFavourite } from '@shared/types/favour
 import type { Album, AlbumSummary, Track } from '@shared/types/library';
 import type { RadioStation } from '@shared/types/radio';
 import { radioUuidOf } from './radio-track';
+import { trackLabel } from '../utils/track-label';
 import { z } from 'zod';
 
 const text = z.string();
@@ -29,6 +30,9 @@ export const isSameFavourite = (a: FavouriteKey, b: FavouriteKey) => a.source ==
 export const isFavourited = (favourites: Favourite[], key: FavouriteKey) => favourites.some((favourite) => isSameFavourite(favourite, key));
 
 export const stationFavourite = (station: RadioStation): NewFavourite => ({ source: 'radio', kind: 'station', id: station.uuid, snapshot: station });
+
+/** What names an item in the buttons of its row */
+export const rowLabelOf = (item: NewFavourite) => (item.kind === 'station' ? item.snapshot.name : trackLabel(item.snapshot));
 
 export const albumFavourite = (album: AlbumSummary | Album): NewFavourite => {
   const { id, title, path, artist, cover, duration, year } = album;
