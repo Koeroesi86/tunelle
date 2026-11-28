@@ -80,6 +80,19 @@ describe('importing playlist files', () => {
     expect(tracks[1].snapshot).toMatchObject({ title: 'gone' });
   });
 
+  it('does not read a file that is larger than 16 MiB', async () => {
+    const readFile = vi.fn();
+    vi.spyOn(memoryFs.promises, 'open').mockResolvedValue({
+      stat: async () => ({ size: 16 * 1024 * 1024 + 1, mtimeMs: 1000 }),
+      readFile,
+      close: async () => undefined,
+    });
+
+    expect(await importPlaylistFiles(database, ['/lists/mix.m3u'])).toEqual([]);
+    expect(readFile).not.toHaveBeenCalled();
+    expect(createImportedPlaylist).not.toHaveBeenCalled();
+  });
+
   it('takes a name that is free: the folder, then a number', async () => {
     file('/lists/mix.m3u', '/music/a.flac\n');
     vi.mocked(getPlaylistNames).mockResolvedValue(['mix']);

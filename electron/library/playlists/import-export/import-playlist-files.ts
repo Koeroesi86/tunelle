@@ -22,6 +22,9 @@ import type { PlaylistFormat } from '../files/playlist-files';
 import type { ParsedEntry } from '../formats/playlist-types';
 import { resolveLocation } from '../files/resolve-location';
 
+/** Far over a playlist of 50000 tracks: a larger file is not read into the main process. See docs/app/playlist-import.md */
+const sizeLimit = 16 * 1024 * 1024;
+
 const logImportError = (filePath: string) => (error: unknown) => {
   console.error(`Importing the playlist ${filePath} failed`, error);
   return undefined;
@@ -91,10 +94,12 @@ const importFromHandle = async (
   force: boolean
 ) => {
   const sourcePath = normalizePath(filePath);
-  const modified = Math.floor((await handle.stat()).mtimeMs);
+  const { size, mtimeMs } = await handle.stat();
+  const modified = Math.floor(mtimeMs);
   const existing = imported.get(sourcePath);
   if (!force && existing?.modified === modified) return reportOf(sourcePath, existing.name, 'unchanged');
 
+  if (size > sizeLimit) throw new Error(`The playlist is larger than ${sizeLimit} bytes`);
   const buffer = await handle.readFile();
   const checksum = checksumOf(buffer);
   if (!force && existing?.checksum === checksum) {

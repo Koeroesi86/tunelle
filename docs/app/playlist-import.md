@@ -6,7 +6,18 @@ Playlist files (`.m3u`, `.m3u8`, `.pls`, `.xspf`) become playlists of the app, i
 
 - **M3U and M3U8** (`parse-m3u.ts`): a line is a location, `#EXTINF:<seconds>,<artist> - <title>` and `#PLAYLIST:<name>` are read, other comments are skipped.
 - **PLS** (`parse-pls.ts`): the `FileN`, `TitleN` and `LengthN` keys, in the order of `N`.
-- **XSPF** (`parse-xspf.ts`): `location` (a URI: a relative one is percent-decoded as it is read, one with a scheme as it is resolved), `title`, `creator`, `album` and `duration` (milliseconds) of each `track`, and the `title` of the playlist. It is read with a small tokenizer, not an XML parser, so a file that is not well formed still gives the tracks that can be read.
+- **XSPF** (`parse-xspf.ts`): `location` (a URI: a relative one is percent-decoded as it is read, one with a scheme as it is resolved), `title`, `creator`, `album` and `duration` (milliseconds) of each `track`, and the `title` of the playlist. It is read with a small tokenizer, not an XML parser, so a file that is not well formed still gives the tracks that can be read. A tag in a comment is skipped.
+
+A file over 16 MiB (far over 50000 tracks) is logged and not read, of any of the formats, as it is read and parsed in the main process.
+
+## Parsing in one pass
+
+The scan and the import parse in the main process, so a slow parse stalls the window and the playback server.
+
+- **Symptom:** a damaged XSPF of 300 KiB with a repeated tag that is never closed took 6 s, and twice the input four times as long.
+- **Cause:** a pattern such as `<track>[\s\S]*?</track>` searches to the end of the text from every opening tag. The same holds for comments and CDATA.
+- **Fix:** one pass over the tags, which hold no `<` (`[^<>]*`), pairs them; the end of a comment is searched once; CDATA is split at its ends.
+- **Check:** the "in one pass" cases of `parse-playlist.test.ts`: about 1 MiB of each within the timeout.
 
 ## Encoding
 
