@@ -1,6 +1,6 @@
 import { clamp } from '@shared/utils/clamp';
-/** The head start of the next track in seconds until a start has been measured */
-export const defaultLead = 0.1;
+/** The head start of the next track in seconds until a start has been measured: nearly all of it overlaps. See docs/development/gapless-measurement.md */
+export const defaultLead = 0.02;
 const minLead = 0.01;
 const maxLead = 0.5;
 const keptSamples = 5;
