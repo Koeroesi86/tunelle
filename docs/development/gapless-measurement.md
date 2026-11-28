@@ -20,6 +20,17 @@ The probe is a `ScriptProcessorNode`, which runs on the thread of the page. **Sy
 
 The page refuses a worklet module from a `blob:` address (see [end to end tests](end-to-end-tests.md)), so this spec starts the app with `bypassCSP` (`start({ bypassCSP: true })`). The policy of the app is not changed.
 
+## A track of a server
+
+The spec has an album of a fake Subsonic server (FLAC, downloaded and decoded, on localhost). Linux, 2026-11-28, three runs each:
+
+| | Longest silence | Overlap |
+|---|---|---|
+| Loaded early | 0.02 ms | 17 to 19.5 ms |
+| Loaded at the end of the track before it, as before | 52 to 60 ms | none |
+
+A real server answers slower than localhost, which only changes the result when the download is not done by the end of the playing track. Not measured: a real server, a network that is slow, Jellyfin and Plex, and a format that is sent as it comes.
+
 ## What the player does
 
 The next track is started a lead before the end of the playing one (`client/audio/gapless.ts`). The lead is 20 ms (`defaultLead`) until a start has been measured, then the median of the last starts, at least 10 ms. Linux, 2026-11-28, five runs:

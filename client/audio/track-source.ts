@@ -38,5 +38,6 @@ export const loadAddressOf = (track: Track) => {
   return `${sourceOf(track)}?connection=${connections}`;
 };
 
-export const isFileTrack = (track: Track | null): track is Track =>
-  track !== null && radioUuidOf(track.path) === undefined && !isSourcePath(track.path) && remoteKeyOf(track.path) === undefined;
+/** Whether a track ends and the next one can be loaded while it plays: a file or a track of a server, not a station or a track of a remote host */
+export const isPreloadable = (track: Track | null): track is Track =>
+  track !== null && radioUuidOf(track.path) === undefined && remoteKeyOf(track.path) === undefined;
