@@ -1,12 +1,20 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { readdirSync } from 'fs';
-import { basename, dirname } from 'path';
+import { existsSync, readdirSync } from 'fs';
+import { join } from 'path';
 import type { Sample } from '../../scripts/tooling/soak-judge';
 import { memory } from '../perf/measure';
 
-/** The files of the cache of the whole decodes, wherever below `folder` the system puts it (docs/app/decoder-cache.md) */
-export const decodedFiles = (folder: string) =>
-  readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((path) => basename(dirname(path)) === 'whole-decodes');
+/** The folder of the whole decodes of this app: asked of it, as no variable of a test moves it on macOS (docs/app/decoder-cache.md) */
+export const wholeDecodesFolder = async (app: ElectronApplication) =>
+  join(
+    await app.evaluate(({ app: electron }) =>
+      process.platform === 'linux' ? `${process.env.XDG_CACHE_HOME}/tunelle` : `${electron.getPath('temp')}/tunelle-${process.getuid?.() ?? 'user'}`
+    ),
+    'whole-decodes'
+  );
+
+/** The files of that folder, which is not there before the first whole decode */
+export const decodedFiles = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
 
 /** The programs the main process has running: its decoders, as the app starts nothing else while it plays */
 export const childProcesses = (app: ElectronApplication) =>
