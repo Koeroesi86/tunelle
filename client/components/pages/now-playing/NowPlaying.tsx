@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import classNames from 'classnames';
 import slugify from 'slugify';
 import { MdClose as RemoveIcon, MdMusicNote as NoteIcon, MdPlayArrow as PlayIcon } from 'react-icons/md';
@@ -9,7 +9,7 @@ import { isSourcePath } from '../../../domain/source-track';
 import { radioUuidOf } from '../../../domain/radio-track';
 import type { RadioStation } from '@shared/types/radio';
 import { useTranslation } from '../../../i18n';
-import { useDragReorder } from '../../../hooks/use-drag-reorder';
+import { useReorder } from '../../../hooks/use-reorder';
 import { trackFavourite } from '../../../domain/favourites';
 import style from './NowPlaying.scss';
 import AudioFormatBadge from '../../ui/audio-format-badge';
@@ -39,9 +39,6 @@ interface NowPlayingProps {
   renderLoudness: (of: { path?: string; duration?: number; sampleRate?: number }) => ReactNode;
 }
 
-/** How far Alt and the arrow keys move a row */
-const arrowSteps: Record<string, number | undefined> = { ArrowUp: -1, ArrowDown: 1 };
-
 const NowPlaying = ({
   nowPlaying,
   currentSong,
@@ -64,30 +61,8 @@ const NowPlaying = ({
   const [confirming, setConfirming] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLDivElement>(null);
-  // the place of the row that was moved with the keyboard: a row that moves in the page loses the focus
-  const movedTo = useRef<number | undefined>(undefined);
   // a track is identified by its place in the queue, it can be in it more than once
-  const { itemProps, overIndex } = useDragReorder(moveTrack);
-
-  // the keyboard moves the row that has the focus, not a button inside it
-  const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
-    const step = event.altKey && event.target === event.currentTarget ? arrowSteps[event.key] : undefined;
-    if (!step) return;
-
-    event.preventDefault();
-    // the first row has no place above and the last none below
-    if (index + step < 0 || index + step >= nowPlaying.length) return;
-
-    movedTo.current = index + step;
-    moveTrack(index, index + step);
-  };
-
-  useEffect(() => {
-    if (movedTo.current === undefined) return;
-
-    list.current?.querySelectorAll<HTMLElement>('[tabindex]')[movedTo.current]?.focus();
-    movedTo.current = undefined;
-  }, [nowPlaying]);
+  const { itemProps, overIndex } = useReorder(nowPlaying, moveTrack);
 
   // the list opens, and follows the song, with the current track in the middle
   useEffect(() => {
@@ -156,7 +131,6 @@ const NowPlaying = ({
               const isCurrent = !!currentSong && track.path === currentSong.path;
 
               return (
-                // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- a row of the queue with buttons of its own, moved by drag and by Alt and the arrow keys. See docs/development/accessibility.md
                 <div
                   key={`now-playing-track-${slugify(track.path, { remove: /[*+~./()'",!:@\\]/g, lower: true })}`}
                   ref={isCurrent ? current : undefined}
@@ -165,8 +139,6 @@ const NowPlaying = ({
                   title={`#${index + 1} ${track.title}`}
                   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the row is a stop of the keyboard, for the keys that move it
                   tabIndex={0}
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  onKeyDown={(event) => moveWithKeys(event, index)}
                   {...itemProps(index, index)}
                 >
                   <span className={style.number}>

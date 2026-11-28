@@ -289,6 +289,38 @@ describe('Navigation', () => {
       expect(setGroupOpen.mock.calls).toEqual([['playlists', false]]);
     });
 
+    it.each([
+      ['ArrowDown', 'Road', 1, 1],
+      ['ArrowUp', 'Night', 2, 0],
+    ])('moves the playlist that has the focus with Alt and %s', (key, name, id, toIndex) => {
+      const movePlaylist = vi.fn();
+      render(<Navigation playlistsOpen playlists={playlists} movePlaylist={movePlaylist} />);
+
+      fireEvent.keyDown(screen.getByTitle(name), { key, altKey: true });
+
+      expect(movePlaylist).toHaveBeenCalledWith(id, toIndex);
+    });
+
+    it('keeps the focus on the playlist that the keys moved', () => {
+      const { rerender } = render(<Navigation playlistsOpen playlists={playlists} />);
+      screen.getByTitle('Road').focus();
+
+      fireEvent.keyDown(screen.getByTitle('Road'), { key: 'ArrowDown', altKey: true });
+      rerender(<Navigation playlistsOpen playlists={[playlists[1], playlists[0]]} />);
+
+      expect(document.activeElement).toBe(screen.getByTitle('Road'));
+    });
+
+    it('does not move the first playlist up or the last one down', () => {
+      const movePlaylist = vi.fn();
+      render(<Navigation playlistsOpen playlists={playlists} movePlaylist={movePlaylist} />);
+
+      fireEvent.keyDown(screen.getByTitle('Road'), { key: 'ArrowUp', altKey: true });
+      fireEvent.keyDown(screen.getByTitle('Night'), { key: 'ArrowDown', altKey: true });
+
+      expect(movePlaylist).not.toHaveBeenCalled();
+    });
+
     it('opens a playlist on click and marks only that one as active', () => {
       const openPlaylist = vi.fn();
       render(<Navigation playlistsOpen tab="playlist" playlistId={2} playlists={playlists} openPlaylist={openPlaylist} />);

@@ -48,8 +48,8 @@ describe('PlaylistView', () => {
       moveEntry: vi.fn(),
       addToQueue,
     };
-    render(<PlaylistView playlist={shown ?? undefined} {...props} />);
-    return props;
+    const { rerender } = render(<PlaylistView playlist={shown ?? undefined} {...props} />);
+    return { ...props, rerender };
   };
   const rows = () => Array.from(document.querySelectorAll<HTMLElement>('.entry'));
 
@@ -271,6 +271,40 @@ describe('PlaylistView', () => {
     fireEvent.drop(rows()[0], { dataTransfer });
 
     expect(moveEntry).toHaveBeenCalledWith(7, 3, 0);
+  });
+
+  it.each([
+    ['ArrowDown', 0, 1, 1],
+    ['ArrowUp', 2, 3, 1],
+  ])('moves the entry that has the focus with Alt and %s', (key, row, entryId, toIndex) => {
+    const { moveEntry } = renderView();
+
+    fireEvent.keyDown(rows()[row], { key, altKey: true });
+
+    expect(moveEntry).toHaveBeenCalledWith(7, entryId, toIndex);
+  });
+
+  it('keeps the focus on the entry that the keys moved', () => {
+    const { rerender, ...props } = renderView();
+    const [first, second, third] = playlist.entries;
+    rows()[0].focus();
+
+    fireEvent.keyDown(rows()[0], { key: 'ArrowDown', altKey: true });
+    rerender(<PlaylistView {...props} playlist={{ ...playlist, entries: [second, first, third] }} />);
+
+    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement?.textContent).toContain('One');
+  });
+
+  it('does not move an entry past the ends, without Alt, or with the keys of a button in it', () => {
+    const { moveEntry } = renderView();
+
+    fireEvent.keyDown(rows()[0], { key: 'ArrowUp', altKey: true });
+    fireEvent.keyDown(rows()[2], { key: 'ArrowDown', altKey: true });
+    fireEvent.keyDown(rows()[0], { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Remove One from playlist' }), { key: 'ArrowDown', altKey: true });
+
+    expect(moveEntry).not.toHaveBeenCalled();
   });
 
   it('does not take a drop that did not start in the list', () => {
