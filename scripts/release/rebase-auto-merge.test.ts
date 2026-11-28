@@ -174,6 +174,27 @@ describe('squash merged base', () => {
 
     expect(execFile).not.toHaveBeenCalled();
   });
+
+  const createRefused = (answer: string) => {
+    const stack = createStack({ ...stacked, mergeable: 'MERGEABLE' });
+    return vi.fn(async (path: string) => {
+      if (path.endsWith('/update-branch')) throw new Error(`PUT ${path} answered 422: ${answer}`);
+      return path.includes('/compare/') ? { behind_by: 1 } : stack(path);
+    });
+  };
+
+  it('replays the own commits when GitHub refuses to rebase a mergeable pull request', async () => {
+    await run(createRefused('{"message":"PullRequest::RebaseConflictError"}'), 'owner/name', 'master');
+
+    expect(gitCalls()).toContain('rebase --onto origin/master p2');
+    expect(gitCalls()).toContain('push --force-with-lease=refs/heads/child:tip origin HEAD:refs/heads/child');
+  });
+
+  it('fails on another refusal of the rebase, and does not touch git', async () => {
+    await expect(run(createRefused('{"message":"expected head sha didn’t match"}'), 'owner/name', 'master')).rejects.toThrow(/expected head sha/);
+
+    expect(execFile).not.toHaveBeenCalled();
+  });
 });
 
 describe('createRequest', () => {

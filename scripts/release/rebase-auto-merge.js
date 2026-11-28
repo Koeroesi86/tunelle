@@ -100,6 +100,20 @@ const rebaseConflicting = async (request, repository, base, next) => {
   console.log(`Replayed the commits of #${next.number} after ${oldBase} onto ${base}`)
 }
 
+// false when GitHub refuses to rebase, which also happens to a pull request that it reports as mergeable. See docs/release/releases.md
+const updateBranch = async (request, repository, next) => {
+  try {
+    await request(`/repos/${repository}/pulls/${next.number}/update-branch`, {
+      method: 'PUT',
+      body: JSON.stringify({ expected_head_sha: next.headRefOid, update_method: 'rebase' })
+    })
+    return true
+  } catch (error) {
+    if (!error.message.includes('PullRequest::RebaseConflictError')) throw error
+    return false
+  }
+}
+
 const run = async (request, repository, base) => {
   const [owner, name] = repository.split('/')
   const { data, errors } = await request('/graphql', { method: 'POST', body: JSON.stringify({ query, variables: { owner, name, base } }) })
@@ -112,10 +126,7 @@ const run = async (request, repository, base) => {
   const { behind_by: behindBy } = await request(`/repos/${repository}/compare/${base}...${next.headRefOid}`)
   if (behindBy === 0) return console.log(`#${next.number} is up to date, the queue waits for it to merge`)
 
-  await request(`/repos/${repository}/pulls/${next.number}/update-branch`, {
-    method: 'PUT',
-    body: JSON.stringify({ expected_head_sha: next.headRefOid, update_method: 'rebase' })
-  })
+  if (!(await updateBranch(request, repository, next))) return rebaseConflicting(request, repository, base, next)
   console.log(`Rebased #${next.number}, ${behindBy} commits behind ${base}`)
 }
 
