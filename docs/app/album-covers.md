@@ -2,6 +2,12 @@
 
 The cover of an album is the picture in the tags of its tracks (`electron/library/reading/read-track-file.ts` writes it into the `albumart/` folder). The user can change it from the page of an open album (`electron/services/artwork/album-cover-choice.ts`); the choice is kept in `album_covers` (migration 017).
 
+## The file of a cover from the tags
+
+`<slug of the album>-<md5 of the picture>.<extension>`. The slug is cut to 80 bytes of UTF-8, between two characters, and leaves out the characters that a system refuses in a name (`?`, `<`, `>`, `|`, `"` and `*` on Windows, control characters) or that end the path of a URL (`?`, `#`). A name may have 255 bytes (143 on eCryptfs), and the smaller copy adds `-optimized.png.part` to the name without its extension. A cover that can not be written leaves its track without a cover, and the write is tried a second time only when the folder was removed meanwhile; an unchanged file is not read again, so the cover comes back when the file changes or the user resets the cover.
+
+Before #626 a long or refused name failed the whole read of the file, so the track was left out of the library (`ENAMETOOLONG`) on every scan. Such a track was never stored, so the next scan adds it.
+
 ## What the user can do
 
 The page of an open album (`client/components/library/album-details/`) has the button **Change cover** under its header. The menu and the search open in the flow of the page, and the results of a search are a grid of covers. Its entries:

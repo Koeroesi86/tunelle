@@ -15,15 +15,14 @@ import normalizePath from '../../utils/normalize-path';
 import { getAlbumArtFolder } from '../../utils/album-art-folder';
 import { hasErrorCode } from '@shared/utils/has-error-code';
 
-const ignoreExisting = (error: unknown, whenFolderIsGone: () => void) => {
-  if (hasErrorCode(error, 'ENOENT')) return whenFolderIsGone();
-  if (!hasErrorCode(error, 'EEXIST')) throw error;
-};
-
 const albumArtFolders = new Set<string>();
 
-/** The wx flag fails when the file exists, so there is no gap between the check and the write; the folder is made once for each process, and again when it is gone (the user cleared it while the app ran) */
-const writePicture = (folderPath: string, filePath: string, data: Uint8Array) => {
+const ignore = (error: unknown, code: string) => {
+  if (!hasErrorCode(error, code)) throw error;
+};
+
+/** The wx flag fails when the file exists, so there is no gap between the check and the write; the folder is made once for each process */
+const writeNewPicture = (folderPath: string, filePath: string, data: Uint8Array) => {
   if (!albumArtFolders.has(folderPath)) {
     fs.mkdirSync(folderPath, { recursive: true });
     albumArtFolders.add(folderPath);
@@ -32,24 +31,46 @@ const writePicture = (folderPath: string, filePath: string, data: Uint8Array) =>
   try {
     fs.writeFileSync(filePath, data, { flag: 'wx' });
   } catch (error) {
-    // the folder is gone, so it is made again; a file that exists is the picture already
-    ignoreExisting(error, () => {
-      albumArtFolders.delete(folderPath);
-      writePicture(folderPath, filePath, data);
-    });
+    // a file that exists is the picture already
+    ignore(error, 'EEXIST');
   }
 };
 
+const writePicture = (folderPath: string, filePath: string, data: Uint8Array) => {
+  try {
+    writeNewPicture(folderPath, filePath, data);
+  } catch (error) {
+    ignore(error, 'ENOENT');
+    // the folder is gone (the user cleared it while the app ran), so it is made again, once
+    albumArtFolders.delete(folderPath);
+    writeNewPicture(folderPath, filePath, data);
+  }
+};
+
+/** Leaves room in a name of 255 bytes (143 on eCryptfs) for the hash and `-optimized.png.part`. See docs/app/album-covers.md */
+const maxSlugBytes = 80;
+
+/** The album as the start of a file name that every system accepts, cut between two characters */
+const coverSlug = (album: string) => {
+  const slug = slugify(album, { remove: /[*+~./()'",!:@\\?#\p{Cc}]/gu, lower: true });
+  return slug.slice(0, new TextEncoder().encodeInto(slug, new Uint8Array(maxSlugBytes)).read);
+};
+
+/** A cover that can not be written leaves the track without one */
 const parsePicture = (picture: IPicture, album: string, appDataPath: string): string | null => {
   const extension = picture.format.replace(/^image\//, '').replace(/^jpeg$/, 'jpg');
   if (!extension) return null;
 
   const folderPath = path.resolve(getAlbumArtFolder(appDataPath));
   const fileHash = crypto.createHash('md5').update(Buffer.from(picture.data).toString('base64')).digest('hex');
-  const slug = slugify(album, { remove: /[*+~./()'",!:@\\]/g, lower: true });
-  const filePath = path.resolve(folderPath, `./${slug}-${fileHash}.${extension}`);
+  const filePath = path.resolve(folderPath, `./${coverSlug(album)}-${fileHash}.${extension}`);
 
-  writePicture(folderPath, filePath, picture.data);
+  try {
+    writePicture(folderPath, filePath, picture.data);
+  } catch (error) {
+    console.error(`Could not write the cover ${filePath}`, error);
+    return null;
+  }
 
   return path.basename(filePath);
 };
