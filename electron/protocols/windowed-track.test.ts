@@ -70,6 +70,7 @@ const fakeSpawn = (_program: string, args: string[]) => {
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 let windowedTrack: typeof import('./windowed-track').windowedTrack;
+let addCutShortListener: typeof import('./windowed-track').addCutShortListener;
 let isHeld: typeof import('./held-files').isHeld;
 let counter = 0;
 
@@ -119,7 +120,7 @@ describe('windowedTrack', () => {
     vi.mocked(probeAudio).mockResolvedValue(layout);
     spawnFake.mockImplementation(fakeSpawn);
     vi.resetModules();
-    ({ windowedTrack } = await import('./windowed-track'));
+    ({ windowedTrack, addCutShortListener } = await import('./windowed-track'));
     ({ isHeld } = await import('./held-files'));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
@@ -380,6 +381,23 @@ describe('windowedTrack', () => {
 
     expect(bytes.equals(fileFrom(0, wavHeaderSize + Math.min(length, samples)))).toBe(true);
     expect(await again()).toBeUndefined();
+  });
+
+  it.each([
+    ['gave fewer bytes than its file said', samples - 100, 0, 1],
+    ['failed midway', 3000, 1, 1],
+    ['gave more bytes than its file said', samples + 100, 0, 0],
+    ['gave the whole file', samples, 0, 0],
+  ])('tells of the file whose decode %s when bytes are missing', async (_, length, code, reports) => {
+    Object.assign(ffmpeg, { length, code });
+    const listener = vi.fn();
+    addCutShortListener(listener);
+    const { track } = await openTrack();
+
+    await readAll(track.read(0, size - 1, new AbortController().signal));
+    await settle();
+
+    expect(listener.mock.calls).toEqual(Array.from({ length: reports }, () => [expect.stringMatching(/track-\d+\.flac$/)]));
   });
 
   it('fails the body of an answer when ffmpeg fails midway', async () => {

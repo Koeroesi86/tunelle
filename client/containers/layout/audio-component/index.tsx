@@ -13,6 +13,7 @@ const mapState = (state: RootState) => ({
   // not while it plays, as the position changes a few times a second
   pausedAt: state.uiState.isPlaying ? undefined : state.uiState.currentTime,
   upNext: state.uiState.upNext,
+  cutShort: state.uiState.cutShort,
   loudnessStatus: state.uiState.loudnessStatus,
   volume: state.uiState.volume,
   normalization: state.uiState.normalization,

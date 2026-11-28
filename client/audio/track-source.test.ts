@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { unusualNames } from '@shared/test-unusual-names';
 import type { Track } from '@shared/types/library';
 import { toRemoteTrack } from '../domain/remote-track';
-import { isFileTrack, loadAddressOf, sourceOf } from './track-source';
+import { isFileTrack, loadAddressOf, renewAddress, sourceOf } from './track-source';
 
 const track = (path: string) => ({ path }) as Track;
 const remote = toRemoteTrack({ state: 'playing', title: 'A&B', position: 0, at: 0 });
@@ -30,6 +30,19 @@ describe('track source', () => {
     expect(first).toContain('tunelle://app/radio/abc?connection=');
     expect(loadAddressOf(track('radio:abc'))).not.toBe(first);
     expect(loadAddressOf(track('/music/a.flac'))).toBe(sourceOf(track('/music/a.flac')));
+  });
+
+  it('gives a file whose address was renewed another one each time, with the same path, and leaves the other files', () => {
+    const cut = track('/music/cut.flac');
+    const first = sourceOf(cut);
+
+    renewAddress(cut.path);
+    const second = sourceOf(cut);
+    renewAddress(cut.path);
+
+    expect(new Set([first, second, sourceOf(cut)]).size).toBe(3);
+    expect(new URL(sourceOf(cut)).searchParams.get('path')).toBe(cut.path);
+    expect(sourceOf(track('/music/whole.flac'))).toBe('tunelle://app/track?path=%2Fmusic%2Fwhole.flac');
   });
 
   it('measures and preloads files only', () => {

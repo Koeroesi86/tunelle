@@ -19,6 +19,7 @@ import createDatabase from './electron/database/create-database';
 import { libraryErrorMessage } from './electron/utils/library-error-message';
 import setupListeners from './electron/listeners/setup-listeners';
 import { tunelleOrigin, handleTunelleProtocol, registerTunelleScheme } from './electron/protocols/tunelle-protocol';
+import { addCutShortListener } from './electron/protocols/windowed-track';
 import { removeOldCache } from './electron/protocols/cache-folder';
 import { stopDecodes } from './electron/protocols/decoded-track';
 import { createRadioBrowser } from './electron/services/radio/radio-browser';
@@ -190,6 +191,9 @@ const radioArt = createRadioArt(`Tunelle/${app.getVersion()} ( https://github.co
 const sources = createSources(appDataPath, `Tunelle/${app.getVersion()} ( https://github.com/Koeroesi86/tunelle )`);
 
 const radioLogos = createRadioLogos(radio.getLogoUrl);
+
+// the page loads such a file again, as the element would wait for the missing end of it. See docs/app/playback-failures.md
+addCutShortListener((path) => windows.main?.webContents.send('TRACK_CUT_SHORT', { path }));
 
 const serveApp = () =>
   handleTunelleProtocol({

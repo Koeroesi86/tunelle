@@ -951,10 +951,12 @@ describe('AudioComponent gapless', () => {
     upNext: Track | null,
     isPlaying = true,
     normalization: NormalizationMode = 'album',
-    readFormat: ReadFormat = noFormat
+    readFormat: ReadFormat = noFormat,
+    cutShort?: { path: string }
   ) => (
     <AudioComponent
       readFormat={readFormat}
+      cutShort={cutShort}
       devices={[]}
       currentSong={currentSong}
       isPlaying={isPlaying}
@@ -976,13 +978,13 @@ describe('AudioComponent gapless', () => {
   );
 
   const defineProperties = (node: HTMLAudioElement, values: Record<string, unknown>) =>
-    Object.entries(values).forEach(([key, value]) => Object.defineProperty(node, key, { value, configurable: true }));
+    Object.entries(values).forEach(([key, value]) => Object.defineProperty(node, key, { value, configurable: true, writable: true }));
 
   /** The element that plays the first track, with the second loaded and ready, in the middle of a track of 10 s */
-  const playFirstOfTwo = (upNext: Track | null = second, ready = true) => {
+  const playFirstOfTwo = (upNext: Track | null = second, ready = true, current = first) => {
     const view = render(props(null, null));
-    view.rerender(props(first, null));
-    view.rerender(props(first, upNext));
+    view.rerender(props(current, null));
+    view.rerender(props(current, upNext));
     const [playing, standby] = Array.from(view.container.querySelectorAll('audio'));
     standby.play = vi.fn().mockResolvedValue(undefined);
     defineProperties(playing, { duration: 10, currentTime: 4, paused: false });
@@ -1023,6 +1025,42 @@ describe('AudioComponent gapless', () => {
     view.rerender(props(first, station));
 
     expect(view.container.querySelectorAll('audio')[1].getAttribute('src')).toBeNull();
+  });
+
+  // paths of their own, as a renewed address stays renewed for the tests that follow
+  const cut: Track = { ...station, path: '/music/cut.flac' };
+  const cutNext: Track = { ...station, path: '/music/cut-next.flac' };
+  const reportCutShort = (view: ReturnType<typeof render>, path: string) => view.rerender(props(cut, cutNext, true, 'album', noFormat, { path }));
+
+  it('loads a file that plays and is cut short again, where it was, from a new address', () => {
+    const { view, playing, standby } = playFirstOfTwo(cutNext, true, cut);
+
+    reportCutShort(view, cut.path);
+
+    expect(playing.src).toContain(`${sourceOfPath(cut.path)}&renewed=`);
+    expect(playing.currentTime).toBe(4);
+    expect(standby.src).toBe(sourceOfPath(cutNext.path));
+  });
+
+  it('loads a file that is cut short into the element that waits again, and hands over to it', () => {
+    const { view, playing, standby } = playFirstOfTwo(cutNext, true, cut);
+    const before = playing.src;
+
+    reportCutShort(view, cutNext.path);
+    vi.advanceTimersByTime(6000);
+
+    expect(standby.src).toContain(`${sourceOfPath(cutNext.path)}&renewed=`);
+    expect(playing.src).toBe(before);
+    expect(standby.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves both elements alone when another file is cut short', () => {
+    const { view, playing, standby } = playFirstOfTwo(cutNext, true, cut);
+    const before = [playing.src, standby.src];
+
+    reportCutShort(view, '/music/cut-elsewhere.flac');
+
+    expect([playing.src, standby.src]).toEqual(before);
   });
 
   it('starts the next track the lead before the end of the current one, not earlier', () => {

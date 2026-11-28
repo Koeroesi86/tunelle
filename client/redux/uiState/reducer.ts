@@ -343,6 +343,9 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
       // the art of a song the station has moved on from is dropped, and no art found shows the logo of the station
       return state.currentSong && radioUuidOf(state.currentSong.path) === uuid && title === state.streamTitle ? { ...state, streamArt: art ?? null } : state;
     }
+    // a new object with every message, so the same track can be reported again
+    case 'TRACK_CUT_SHORT':
+      return { ...state, cutShort: action.payload };
     case 'SCANNING_FOLDER':
       return { ...state, scanningFolder: action.payload.folder };
     case 'SCANNING_FILE':

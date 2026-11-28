@@ -68,6 +68,7 @@ export const messageSchemas = {
   PLAYLISTS: z.object({ playlists: z.array(z.unknown()) }),
   /** The files that the system opened with the app, which the page plays; they are read by the main process (docs/app/open-files.md) */
   OPENED_FILES: z.object({ tracks: z.array(trackSchema) }),
+  TRACK_CUT_SHORT: z.object({ path: z.string() }),
   PLAYLIST_IMPORT_REPORT: z.object({ reports: z.array(playlistImportReportSchema) }),
 };
 

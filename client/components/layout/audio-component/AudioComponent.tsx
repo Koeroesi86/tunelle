@@ -3,7 +3,7 @@ import type { Track } from '@shared/types/library';
 import type { LoudnessProgress } from '@shared/types/loudness';
 import { useUpdateEffect } from '../../../hooks/use-update-effect';
 import { radioUuidOf } from '../../../domain/radio-track';
-import { loadAddressOf, sourceOf } from '../../../audio/track-source';
+import { loadAddressOf, renewAddress, sourceOf } from '../../../audio/track-source';
 import { useGaplessAudio } from '../../../hooks/use-gapless-audio';
 import type { ReadFormat } from '../../../hooks/use-track-loudness';
 import { useTrackLoudness } from '../../../hooks/use-track-loudness';
@@ -29,6 +29,8 @@ interface AudioComponentProps {
   devices: OutputDevice[];
   /** The track that follows the current one, the second element loads it while the current one plays */
   upNext: Track | null;
+  /** The file whose data was last found to end before its length says so */
+  cutShort?: { path: string };
   /** How far the measurement of the loudness is: it changes when a track was measured, which may be the one that plays */
   loudnessStatus?: LoudnessProgress;
   trackEnded: () => void;
@@ -65,6 +67,7 @@ const AudioComponent = ({
   outputDevice,
   devices,
   upNext,
+  cutShort,
   loudnessStatus,
   readFormat,
   trackEnded,
@@ -170,6 +173,16 @@ const AudioComponent = ({
     if (!reloaded.current) return loadAgain(currentSong);
     if (isPlaying) skipUnplayable();
   };
+
+  // an element would wait for the missing end of the file: loaded again, it gets the length that the file has, and plays on. See docs/app/playback-failures.md
+  useUpdateEffect(() => {
+    if (!cutShort) return;
+
+    renewAddress(cutShort.path);
+    if (currentSong?.path === cutShort.path) loadAgain(currentSong);
+    // the element that waits loads the track that follows again when this renewed its address
+    gapless.preloadNext();
+  }, [cutShort]);
 
   const handlePlaying = (index: number) => {
     if (!gapless.handlePlaying(index)) return;

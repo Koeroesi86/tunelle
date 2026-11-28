@@ -4,6 +4,17 @@ import { isSourcePath } from '../domain/source-track';
 import { radioUuidOf } from '../domain/radio-track';
 import { remoteKeyOf } from '../domain/remote-track';
 
+/** How often the address of a file was renewed */
+const renewals = new Map<string, number>();
+
+/** Gives a file whose data ended early an address of its own, as Chromium answers the old one with what it kept of it. See docs/app/playback-failures.md */
+export const renewAddress = (path: string) => void renewals.set(path, (renewals.get(path) ?? 0) + 1);
+
+const fileAddress = (path: string) => {
+  const renewed = renewals.get(path);
+  return localUrl(`/track?path=${encodeURIComponent(path)}${renewed ? `&renewed=${renewed}` : ''}`);
+};
+
 /** The address an audio element plays a track from: a station through the local protocol, a file by its path */
 export const sourceOf = (track: Track) => {
   const station = radioUuidOf(track.path);
@@ -14,7 +25,7 @@ export const sourceOf = (track: Track) => {
   const remote = remoteKeyOf(track.path);
   if (remote !== undefined) return localUrl(`/remote/audio?t=${remote}`);
 
-  return /^http/.test(track.path) ? track.path : localUrl(`/track?path=${encodeURIComponent(track.path)}`);
+  return /^http/.test(track.path) ? track.path : fileAddress(track.path);
 };
 
 let connections = 0;

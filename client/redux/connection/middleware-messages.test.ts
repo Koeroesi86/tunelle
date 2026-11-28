@@ -42,6 +42,7 @@ const messages: { [C in Channel]: z.input<(typeof messageSchemas)[C]> } = {
   CLICKED_URL: { playlist: [{ file: 'http://radio.example/a' }], url: 'http://radio.example/list.m3u' },
   SCANNING_FILE: { fileName: 'a.flac', progress: 1, totalCount: 2 },
   SCANNING_FOLDER: { folder: '/music' },
+  TRACK_CUT_SHORT: { path: '/music/a.flac' },
   RADIO_STATIONS: { query: { offset: 0 }, stations: [station] },
   RADIO_TAGS_LOADED: { tags: [{ name: 'jazz', stationCount: 1 }] },
   RADIO_OPTIONS_LOADED: { kind: 'codecs', options: [{ value: 'mp3', name: 'MP3', stationCount: 1 }] },

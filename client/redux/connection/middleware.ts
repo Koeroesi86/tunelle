@@ -93,6 +93,7 @@ function addListeners(store: Store) {
   );
   onMessage('PLAYLIST_IMPORT_REPORT', messageSchemas.PLAYLIST_IMPORT_REPORT, (payload) => store.dispatch({ type: 'PLAYLIST_IMPORT_REPORTED', payload }));
   onMessage('OPENED_FILES', messageSchemas.OPENED_FILES, ({ tracks }) => store.dispatch({ type: 'PLAY_TRACKS', payload: { tracks } }));
+  onMessage('TRACK_CUT_SHORT', messageSchemas.TRACK_CUT_SHORT, (payload) => store.dispatch({ type: 'TRACK_CUT_SHORT', payload }));
   onMessage('SCANNING_FOLDER', messageSchemas.SCANNING_FOLDER, (payload) => store.dispatch({ type: 'SCANNING_FOLDER', payload }));
 }
 
