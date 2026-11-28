@@ -15,7 +15,8 @@ const stereo = (seconds: number, level: number): Tone => ({ seconds, levels: [le
 
 const samplesOf = (level: number, start: number, length: number) => {
   const amplitude = 10 ** (level / 20);
-  return Float32Array.from({ length }, (_, index) => amplitude * Math.sin((2 * Math.PI * 1000 * (start + index)) / measurementRate));
+  // `Float32Array.from` with a function takes several times as long
+  return new Float32Array(length).map((_, index) => amplitude * Math.sin((2 * Math.PI * 1000 * (start + index)) / measurementRate));
 };
 
 /** The blocks of the tones one after the other, the phase going on from one to the next */
@@ -23,7 +24,8 @@ const measure = (tones: Tone[]) => {
   const meter = createBlockMeter(tones[0].levels.length);
   tones.reduce((start, { seconds, levels }) => {
     const length = Math.round(seconds * measurementRate);
-    meter.push(levels.map((level) => samplesOf(level, start, length)));
+    // the channels of one level share their samples, as the meter does not write to them
+    meter.push(levels.reduce<Float32Array[]>((channels, level) => [...channels, channels[levels.indexOf(level)] ?? samplesOf(level, start, length)], []));
     return start + length;
   }, 0);
   return meter.finish();
@@ -36,7 +38,10 @@ const expectWithin = (value: number | undefined, expected: number, tolerance: nu
   expect(value).toBeLessThanOrEqual(expected + tolerance);
 };
 
-describe('EBU Tech 3341', () => {
+// minutes of audio go through the meter, which a slow runner takes over 5 s for. See docs/app/loudness-reference-cases.md
+const minutesOfAudio = { timeout: 30_000 };
+
+describe('EBU Tech 3341', minutesOfAudio, () => {
   it.each([
     [1, -23],
     [2, -33],
@@ -65,7 +70,7 @@ describe('EBU Tech 3341', () => {
   });
 });
 
-describe('EBU Tech 3342', () => {
+describe('EBU Tech 3342', minutesOfAudio, () => {
   it.each([
     [1, 10, [-20, -30]],
     [2, 5, [-20, -15]],
