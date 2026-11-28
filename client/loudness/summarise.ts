@@ -8,9 +8,8 @@ const absoluteGate = -70;
 const relativeGate = -10;
 const rangeRelativeGate = -20;
 const curvePoints = 256;
-/** A short term value is the mean of the blocks of 3 s, taken every second */
+/** A short term value is the mean of the blocks of 3 s, one from every block: every 100 ms */
 const shortTermBlocks = 27;
-const shortTermStep = 10;
 
 const mean = (values: ArrayLike<number>) => Array.from(values).reduce((sum, value) => sum + value, 0) / values.length;
 
@@ -29,8 +28,8 @@ const percentile = (sorted: number[], fraction: number) => {
 
 /** The loudness range: the spread of the short term loudness between its 10th and its 95th percentile, after the gates (EBU Tech 3342) */
 const loudnessRange = (energies: number[]) => {
-  const shortTerm = Array.from({ length: Math.max(Math.floor((energies.length - shortTermBlocks) / shortTermStep) + 1, 0) }, (_, step) =>
-    mean(energies.slice(step * shortTermStep, step * shortTermStep + shortTermBlocks))
+  const shortTerm = Array.from({ length: Math.max(energies.length - shortTermBlocks + 1, 0) }, (_, start) =>
+    mean(energies.slice(start, start + shortTermBlocks))
   );
   const levels = gate(shortTerm, rangeRelativeGate)
     .map(toLufs)

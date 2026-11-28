@@ -30,9 +30,8 @@ Symptom (`master`, 28 November, `Test (macos-15-intel)`): 3341 cases 3 and 4 and
 
 ## Where the app differs from Tech 3342
 
-The four range cases hold each level for 20 s, so they do not see these:
+The four range cases hold each level for 20 s, so they do not see these (nor the step of the short term values: one every 100 ms, as section 3.1 asks since 2016, which `summarise.test.ts` checks; one every second, until `analysisVersion` 2, passed them too):
 
-- **Short term values every 1 s.** Tech 3342 (section 3.1, since 2016) asks for windows of 3 s that overlap by at least 2.9 s, one every 100 ms. `loudnessRange` takes one every second (`shortTermStep`). The cases also pass with one every 100 ms. Changing it changes the stored `loudnessRange`, so it needs a new `analysisVersion`, which measures every library again. The gain does not use the range.
 - **The shape of the window.** A short term value is the mean of the 27 blocks of 400 ms in 3 s, so the first and last 300 ms count less than the middle.
 - **Percentiles** are interpolated between two values, where the MATLAB code of the document rounds to one. The document allows other implementations that stay within the tolerances.
 

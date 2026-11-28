@@ -64,6 +64,13 @@ describe('summarise', () => {
     expect(summarise([stats(join(blocks(-20, 300), blocks(-30, 300)))])?.analysis.loudnessRange).toBeGreaterThan(8);
   });
 
+  it('takes a short term value every 100 ms for the range', () => {
+    // 3.6 s: ten values at that step, which hold from none to nine of the quiet blocks. One a second would be a single one, a range of 0
+    const { analysis } = summarise([stats(join(blocks(-20, 27), blocks(-30, 9)))]) ?? {};
+
+    expect(analysis?.loudnessRange).toBeCloseTo(1.3, 2);
+  });
+
   it('keeps the highest peak of the pieces', () => {
     const result = summarise([stats(blocks(-20, 50), 0.3), stats(blocks(-20, 50), 1.5), stats(blocks(-20, 50), 0.9)]);
 
