@@ -1,10 +1,22 @@
 # The soak run
 
-`e2e/soak/soak.spec.ts` (`npm run soak` after `npm run build`) plays the built app for a long time and looks for what builds up, which no shorter test shows. `.github/workflows/soak.yml` runs it on Linux, macOS and Windows every Monday and by hand (`gh workflow run soak.yml`). It never runs for a pull request.
+`e2e/soak/` (`npm run soak` after `npm run build`) plays the built app for a long time and looks for what no shorter test shows: what builds up (`soak.spec.ts`) and what happens minutes into one radio stream (`radio.spec.ts`). `.github/workflows/soak.yml` runs both on Linux, macOS and Windows every Monday and by hand (`gh workflow run soak.yml`). They never run for a pull request.
+
+## The radio station
+
+`radio.spec.ts` plays one generated station, a FLAC stream sent in real time that the app decodes with its ffmpeg, for `SOAK_RADIO_MINUTES` (10 by default). It is there for a report of one channel going silent after some minutes of radio on macOS ([#591](https://github.com/Koeroesi86/tunelle/issues/591)). Every 30 s it takes all the windows the probe heard since the last time, so none is skipped, and fails when:
+
+- the levels of the two channels differ in any window: the station sends the same on both, so they are equal through gaps and a starved audio thread too,
+- either channel is quiet or off the pitch of the station over the 30 s, or
+- the app connected to the station a second time, as the minutes would have started over.
+
+Checked on 2026-11-28 by muting the right channel before the destination 45 s into the playback (`connectDestination` in `client/audio/context.ts`): the second stretch failed, with 873 windows that differed.
+
+What it does not show: the other formats of a station (MP3, AAC, Ogg), a change of format within one connection, the output devices of macOS (the window runs without audio output) and Bluetooth. A reconnect from mono to stereo is in `e2e/functional/radio-failures.spec.ts`.
 
 ## The two kinds of round
 
-`SOAK_ROUNDS` (10 by default) says how many rounds of each kind are judged, after one that fills the caches and the pools. First come all the changes of track, then all the changes of output.
+These and the sections below are of `soak.spec.ts`. `SOAK_ROUNDS` (10 by default) says how many rounds of each kind are judged, after one that fills the caches and the pools. First come all the changes of track, then all the changes of output.
 
 A round of changes of track:
 

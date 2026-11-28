@@ -1,6 +1,6 @@
 name: Soak
 
-# hundreds of changes of track and of the output on the built app of each system, watched for what builds up. See docs/development/soak-run.md
+# hundreds of changes of track and of output, watched for what builds up, and minutes of one radio station, on the built app of each system. See docs/development/soak-run.md
 # weekly on Mondays and by hand, never for a pull request: it takes long, and it measures what time does and not what a change does
 on:
   schedule:
