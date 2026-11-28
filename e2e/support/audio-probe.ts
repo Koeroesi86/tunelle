@@ -25,10 +25,10 @@ declare global {
     audioProbe?: Probe;
     /** Makes the probe listen or not: a processor that is pulled wakes the page about fifty times a second, which a measurement of the idle processor must not include */
     listenWithProbe?: (listening: boolean) => void;
-    /** Keeps every sample of the left channel from now on, from a tap on the audio thread; the app has to be started with `bypassCSP` */
+    /** Keeps every sample of both channels from now on, from a tap on the audio thread; the app has to be started with `bypassCSP` */
     startRecording?: () => Promise<void>;
-    /** The samples since `startRecording` */
-    recordedSamples?: () => number[];
+    /** The samples of the left channel since `startRecording`, or of the right one with 1 */
+    recordedSamples?: (channel?: 0 | 1) => number[];
     /** Ends the recording and drops its samples */
     stopRecording?: () => void;
   }
@@ -62,10 +62,10 @@ export const installAudioProbe = () => {
       super();
       this.port.onmessage = () => { this.done = true; };
     }
-    process([[left]]) {
+    process([channels]) {
       // a processor that goes on answering true is never dropped
       if (this.done) return false;
-      this.port.postMessage(left ? left.slice() : new Float32Array(128));
+      this.port.postMessage([0, 1].map((channel) => channels[channel] ? channels[channel].slice() : new Float32Array(128)));
       return true;
     }
   });`;
@@ -78,15 +78,15 @@ export const installAudioProbe = () => {
     if (!tapped) throw new Error('Nothing was connected to an audio context yet');
 
     const { context, bus } = tapped;
-    const blocks: Float32Array[] = [];
+    const blocks: Float32Array[][] = [];
     if (!withRecorder.has(context)) await context.audioWorklet.addModule(URL.createObjectURL(new Blob([recorder], { type: 'text/javascript' })));
     withRecorder.add(context);
     const node = new AudioWorkletNode(context, 'tunelle-recorder');
-    node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => blocks.push(data);
+    node.port.onmessage = ({ data }: MessageEvent<Float32Array[]>) => blocks.push(data);
     Reflect.apply(originalConnect, bus, [node]);
     // it writes nothing, so nothing is added to what is heard: a node is only run when it leads to the destination
     Reflect.apply(originalConnect, node, [context.destination]);
-    window.recordedSamples = () => blocks.flatMap((block) => Array.from(block));
+    window.recordedSamples = (channel = 0) => blocks.flatMap((block) => Array.from(block[channel]));
     window.stopRecording = () => {
       node.port.postMessage('stop');
       node.port.onmessage = null;
