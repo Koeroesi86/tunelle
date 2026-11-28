@@ -28,9 +28,8 @@ const formats = [
 
 // seconds. A silence of a millisecond or less is not heard as a gap
 const noGap = 0.001;
-// the next track starts a lead before the end of the playing one: 100 ms at the first change, then what the last starts took. See docs/development/gapless-measurement.md
-const firstOverlap = 0.12;
-const laterOverlap = 0.06;
+// the next track starts a lead before the end of the playing one: 20 ms at the first change, then what the last starts took. See docs/development/gapless-measurement.md
+const maxOverlap = 0.06;
 
 // the encoder of these formats adds silence at the start and the end of a file (the delay and the padding): Chromium leaves it out, which is why the player does not trim it itself
 for (const { format, folder, title, frequencies } of formats) {
@@ -51,6 +50,6 @@ for (const { format, folder, title, frequencies } of formats) {
     console.log(`${format}: longest silence ${(silence * 1000).toFixed(2)} ms, overlaps ${overlaps.map((s) => (s * 1000).toFixed(1)).join(', ')} ms`);
 
     expect(silence, 'longest silence in seconds').toBeLessThanOrEqual(noGap);
-    overlaps.forEach((overlap, index) => expect(overlap, `overlap of change ${index + 1} in seconds`).toBeLessThanOrEqual(index ? laterOverlap : firstOverlap));
+    overlaps.forEach((overlap, index) => expect(overlap, `overlap of change ${index + 1} in seconds`).toBeLessThanOrEqual(maxOverlap));
   });
 }

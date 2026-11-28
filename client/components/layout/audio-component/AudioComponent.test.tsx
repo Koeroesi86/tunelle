@@ -1028,10 +1028,10 @@ describe('AudioComponent gapless', () => {
   it('starts the next track the lead before the end of the current one, not earlier', () => {
     const { standby } = playFirstOfTwo();
 
-    vi.advanceTimersByTime(5800);
+    vi.advanceTimersByTime(5970);
     expect(standby.play).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(10);
     expect(standby.play).toHaveBeenCalledTimes(1);
   });
 
@@ -1120,7 +1120,7 @@ describe('AudioComponent gapless', () => {
     defineProperties(playing, { currentTime: 9 });
     fireEvent.timeUpdate(playing);
 
-    vi.advanceTimersByTime(900);
+    vi.advanceTimersByTime(980);
 
     expect(standby.play).toHaveBeenCalledTimes(1);
   });

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createLeadMeter, defaultLead, liveEdgeTarget, msUntilHandoff } from './gapless';
 
 describe('createLeadMeter', () => {
-  it('starts with the default lead until a start has been measured', () => {
+  it('starts with a short default lead until a start has been measured, as nearly all of it overlaps', () => {
     expect(createLeadMeter().lead()).toBe(defaultLead);
+    expect(defaultLead).toBeLessThanOrEqual(0.02);
   });
 
   it('leads by the median of the last starts, so one slow start does not move it', () => {

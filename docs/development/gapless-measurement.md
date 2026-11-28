@@ -22,19 +22,23 @@ The page refuses a worklet module from a `blob:` address (see [end to end tests]
 
 ## What the player does
 
-The next track is started a lead before the end of the playing one (`client/audio/gapless.ts`). The lead is 100 ms (`defaultLead`) until a start has been measured, then the median of the last starts, at least 10 ms. Linux, 2026-11-27, six runs:
+The next track is started a lead before the end of the playing one (`client/audio/gapless.ts`). The lead is 20 ms (`defaultLead`) until a start has been measured, then the median of the last starts, at least 10 ms. Linux, 2026-11-28, five runs:
 
 | | First change | Second change |
 |---|---|---|
-| FLAC, overlap | 87 to 102 ms | 9 to 12 ms |
-| AAC, overlap | 59 to 65 ms | one change only |
-| Longest silence | at most 0.11 ms | |
+| FLAC, overlap | 17 to 20 ms | 8.5 to 12.5 ms |
+| AAC, overlap | 8.5 to 9 ms | one change only |
+| Longest silence | 0.02 ms | |
 
-So the **first change of a session overlaps** the two tracks for most of the default lead. That fits the lead less the time the second element takes to sound, which was not measured on its own. The test allows it: at most 120 ms of overlap at the first change and 60 ms at a later one, and 1 ms of silence. Lower the first limit when the player is changed.
+The test allows at most 60 ms of overlap at every change, and 1 ms of silence.
 
-A default lead of 250 ms failed the first limit (246 ms FLAC, 120 ms AAC), and a smallest lead of 200 ms failed the later one (201 ms).
+### The first change overlapped by up to 100 ms
 
-Only Linux has been measured. A system that takes longer to start an element overlaps less at the first change, and its later changes depend on how much the starts differ from their median.
+**Symptom:** the default lead was 100 ms, and the first change of a session overlapped by 87 to 102 ms (FLAC) and 59 to 65 ms (AAC), later ones by about 10 ms. **Cause:** a start of the loaded standby element, from the call to `play` until its `playing` event, took 0.2 to 0.7 ms, so every measured lead was the smallest one and nearly all of the default was heard as overlap. **Check:** log the lead and the measured time in `completeHandoff` and run the test.
+
+The default stays above the smallest lead because the first change has no measurement: a system that takes longer than 20 ms to start has a silence of the difference there. A default of 250 ms failed the test of the time (246 ms FLAC, 120 ms AAC), and a smallest lead of 200 ms failed at the later change (201 ms).
+
+Only Linux has been measured. A system that takes longer to start an element overlaps less, and its later changes depend on how much the starts differ from their median.
 
 ## The probe is installed once
 
