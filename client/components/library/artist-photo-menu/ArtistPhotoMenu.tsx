@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { MdPhotoCamera as PhotoIcon } from 'react-icons/md';
 import type { ArtistPhotoCandidates, ArtistPhotoFailure } from '@shared/types/artist-photo';
+import { useMenu } from '../../../hooks/use-menu';
 import { useTranslation } from '../../../i18n';
 import style from './ArtistPhotoMenu.scss';
 
@@ -29,25 +30,12 @@ const ArtistPhotoMenu = ({ failure, candidates, name, searchAllowed, change, sea
   const [query, setQuery] = useState(name);
   // the text that was searched last, as an answer for another text is not the one that is waited for
   const [searched, setSearched] = useState<string>();
-  const root = useRef<HTMLDivElement>(null);
 
   const close = () => {
     setOpened(false);
     setSearching(false);
   };
-
-  useEffect(() => {
-    if (!opened) return undefined;
-
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
-    const onPointer = (event: PointerEvent) => event.target instanceof Node && !root.current?.contains(event.target) && close();
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [opened]);
+  const { dismiss, rootProps } = useMenu(opened, close, opened && !searching);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +49,7 @@ const ArtistPhotoMenu = ({ failure, candidates, name, searchAllowed, change, sea
   const results = candidates && candidates.query === searched ? candidates.candidates : undefined;
 
   return (
-    <div ref={root} className={style.artistPhotoMenu}>
+    <div className={style.artistPhotoMenu} {...rootProps}>
       <button type="button" className={style.toggle} aria-haspopup="menu" aria-expanded={opened} onClick={() => (opened ? close() : setOpened(true))}>
         <PhotoIcon size="14px" aria-hidden />
         {t('artistPhoto.change')}
@@ -75,7 +63,7 @@ const ArtistPhotoMenu = ({ failure, candidates, name, searchAllowed, change, sea
               role="menuitem"
               className={style.item}
               onClick={() => {
-                close();
+                dismiss();
                 change(item);
               }}
             >
@@ -113,7 +101,7 @@ const ArtistPhotoMenu = ({ failure, candidates, name, searchAllowed, change, sea
                   type="button"
                   className={style.result}
                   onClick={() => {
-                    close();
+                    dismiss();
                     download(picture);
                   }}
                 >

@@ -23,7 +23,7 @@ Pull requests also run `fallow audit --base`, CodeQL, dependency review and OSV 
 
 ## Rules by area
 
-`.claude/rules/` holds the rules of an area, loaded when a file of it is read: tests and end to end tests ([unit tests](docs/development/unit-tests.md), [end to end tests](docs/development/end-to-end-tests.md)), the `tunelle://app` protocol ([docs/app/tunelle-protocol.md](docs/app/tunelle-protocol.md)), migrations ([docs/app/migrations.md](docs/app/migrations.md)), layout and accessibility ([responsive layout](docs/development/responsive-layout.md), [accessibility](docs/development/accessibility.md)) and releases ([releases](docs/release/releases.md), [Microsoft Store](docs/release/microsoft-store.md), [the `TUNELLE_` variables](docs/development/building.md)). `master` releases from `release.yml` only, and `version` of `package.json` is never edited by hand.
+`.claude/rules/` holds the rules of an area, loaded when a file of it is read: tests and end to end tests ([unit tests](docs/development/unit-tests.md), [end to end tests](docs/development/end-to-end-tests.md)), the `tunelle://app` protocol ([docs/app/tunelle-protocol.md](docs/app/tunelle-protocol.md)), migrations ([docs/app/migrations.md](docs/app/migrations.md)), layout and accessibility ([responsive layout](docs/development/responsive-layout.md), [accessibility](docs/development/accessibility.md), [accessible names](docs/development/accessible-names.md)) and releases ([releases](docs/release/releases.md), [Microsoft Store](docs/release/microsoft-store.md), [the `TUNELLE_` variables](docs/development/building.md)). `master` releases from `release.yml` only, and `version` of `package.json` is never edited by hand.
 
 ## Guards
 

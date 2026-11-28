@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import classNames from 'classnames';
 import { MdPhotoCamera as CoverIcon } from 'react-icons/md';
 import type { AlbumCoverCandidates, AlbumCoverFailure } from '@shared/types/album-cover';
+import { useMenu } from '../../../hooks/use-menu';
 import { useTranslation } from '../../../i18n';
 import style from './AlbumCoverMenu.scss';
 
@@ -31,31 +32,12 @@ const AlbumCoverMenu = ({ failure, candidates, initialQuery, change, search, dow
   // an album may have no cover on the Cover Art Archive, its thumbnail does not load and it is left out
   const [missing, setMissing] = useState<string[]>([]);
   const [loaded, setLoaded] = useState<string[]>([]);
-  const root = useRef<HTMLDivElement>(null);
 
   const close = () => {
     setOpened(false);
     setSearching(false);
   };
-
-  useEffect(() => {
-    if (!opened) return undefined;
-
-    // Escape closes the menu only: the page of the album, which also listens, leaves it alone
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-
-      event.preventDefault();
-      close();
-    };
-    const onPointer = (event: PointerEvent) => event.target instanceof Node && !root.current?.contains(event.target) && close();
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [opened]);
+  const { dismiss, rootProps } = useMenu(opened, close, opened && !searching);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -73,7 +55,7 @@ const AlbumCoverMenu = ({ failure, candidates, initialQuery, change, search, dow
   const results = candidates && candidates.query === searched ? candidates.candidates.filter(({ picture }) => !missing.includes(picture)) : undefined;
 
   return (
-    <div ref={root} className={style.albumCoverMenu}>
+    <div className={style.albumCoverMenu} {...rootProps}>
       <button type="button" className={style.toggle} aria-haspopup="menu" aria-expanded={opened} onClick={() => (opened ? close() : setOpened(true))}>
         <CoverIcon size="14px" aria-hidden />
         {t('albumCover.change')}
@@ -87,7 +69,7 @@ const AlbumCoverMenu = ({ failure, candidates, initialQuery, change, search, dow
               role="menuitem"
               className={style.item}
               onClick={() => {
-                close();
+                dismiss();
                 change(item);
               }}
             >
@@ -108,6 +90,8 @@ const AlbumCoverMenu = ({ failure, candidates, initialQuery, change, search, dow
               value={query}
               aria-label={t('albumCover.searchLabel')}
               onChange={(event) => setQuery(event.target.value)}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the person asked for the search, so the field takes the focus
+              autoFocus
             />
             <button type="submit" className={style.searchButton} disabled={waiting}>
               {t('albumCover.searchButton')}
@@ -127,7 +111,7 @@ const AlbumCoverMenu = ({ failure, candidates, initialQuery, change, search, dow
                   type="button"
                   className={style.result}
                   onClick={() => {
-                    close();
+                    dismiss();
                     download(picture);
                   }}
                 >

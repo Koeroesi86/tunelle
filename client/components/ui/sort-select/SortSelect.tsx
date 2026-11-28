@@ -1,6 +1,7 @@
 import { FaArrowDown, FaArrowUp, FaCheck, FaChevronDown, FaSort } from 'react-icons/fa';
 import { sortDirections } from '@shared/types/library-query';
 import type { Sort, SortDirection } from '@shared/types/library-query';
+import { useMenu } from '../../../hooks/use-menu';
 import { usePopup } from '../../../hooks/use-popup';
 import style from './SortSelect.scss';
 
@@ -28,18 +29,19 @@ interface SortSelectProps<F extends string> {
 /** A chip with the field and the direction a list is sorted by, which opens a menu to pick them */
 const SortSelect = <F extends string>({ fields, labels, sort, setSort, directional = true }: SortSelectProps<F>) => {
   const { open, panelId, close, toggle, rootProps } = usePopup();
+  const menu = useMenu(open, close);
   const current = sort ? labels.fields[sort.field] : labels.default;
 
   // a field picked while the order is the default starts ascending, the default order has no field to leave
   const pickField = (field: F | undefined) => {
     setSort(field ? { field, direction: sort?.direction ?? 'asc' } : undefined);
-    close();
+    menu.dismiss();
   };
 
   const pickDirection = (direction: SortDirection) => sort && setSort({ field: sort.field, direction });
 
   return (
-    <div className={style.sortSelect} {...rootProps}>
+    <div className={style.sortSelect} onBlur={rootProps.onBlur} {...menu.rootProps}>
       <button type="button" className={style.toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={panelId} onClick={toggle}>
         <FaSort aria-hidden />
         <span className={style.hint}>{labels.prefix}</span>
