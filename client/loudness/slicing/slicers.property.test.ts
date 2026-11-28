@@ -103,8 +103,9 @@ describe('sliceFlac with untrusted bytes', () => {
       fc.asyncProperty(flacFrames, fc.integer({ min: 1, max: 2000 }), async (frames, sliceBytes) => {
         const slices = await collect(sliceFlac, join(metadata, ...frames), sliceBytes);
 
-        slices.forEach(({ bytes }) => expect(bytes.subarray(0, metadata.length)).toEqual(metadata));
-        expect(join(...slices.map(({ bytes }) => bytes.subarray(metadata.length)))).toEqual(join(...frames));
+        // `toEqual` compares byte by byte, too slowly for this many cases. See docs/development/unit-tests.md
+        expect(slices.every(({ bytes }) => Buffer.compare(bytes.subarray(0, metadata.length), metadata) === 0)).toBe(true);
+        expect(Buffer.compare(join(...slices.map(({ bytes }) => bytes.subarray(metadata.length))), join(...frames))).toBe(0);
       }),
       propertyParameters
     ));

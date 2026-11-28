@@ -14,6 +14,10 @@
 
 On 2026-11-27 all passed: every loudness was within 0.05 LU, and the four ranges were exact to 0.001 LU.
 
+## How long they take
+
+Symptom (`master`, 28 November, `Test (macos-15-intel)`): 3341 cases 3 and 4 and 3342 case 4 ended with `Test timed out in 5000ms` after 5.2 to 10 s, and case 5 passed after 4,999 ms. Cause: a case sends up to 100 s of stereo through the meter, which that runner did about 5 times slower, with coverage, than a developer machine (1.8 s there). Making a signal with `Float32Array.from` and a function, once for each channel, was over 0.4 s of that. The signals are now made with `map`, once for the channels of one level (1.2 s on the same machine), and both `describe` blocks have a timeout of 30 s, as the rest is the meter and the length that the documents ask for.
+
 ## Not tested
 
 | Document | Cases | Why |
