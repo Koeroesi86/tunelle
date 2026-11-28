@@ -10,8 +10,8 @@ export interface NoiseFixture {
   channels: number;
   bits: 16 | 24;
   sampleRate: number;
-  /** The tool that writes the file, and for ffmpeg its output arguments */
-  tool: 'ffmpeg' | 'wavpack';
+  /** The tool that writes the file, and its arguments for the output. `mac` is of the Monkey's Audio SDK */
+  tool: 'ffmpeg' | 'wavpack' | 'mac';
   args: string[];
 }
 
@@ -19,7 +19,7 @@ interface Form {
   name: string;
   extension: string;
   codec: string;
-  tool?: 'wavpack';
+  tool?: 'wavpack' | 'mac';
   args: (bits: 16 | 24) => string[];
 }
 
@@ -36,6 +36,7 @@ const forms = {
   alac: { name: 'alac', extension: 'm4a', codec: 'ALAC', args: alac },
   cafAlac: { name: 'caf-alac', extension: 'caf', codec: 'ALAC', args: alac },
   wavpack: { name: 'wavpack', extension: 'wv', codec: 'WAVPACK', tool: 'wavpack', args: () => ['-q', '-hh'] },
+  ape: { name: 'ape', extension: 'ape', codec: "MONKEY'S", tool: 'mac', args: () => ['-c2000'] },
   aiff: { name: 'aiff', extension: 'aiff', codec: 'AIFF', args: (bits) => pcm(bits, 'be') },
   // byte swapped PCM (`sowt`), which only AIFF-C holds
   aifc: { name: 'aifc', extension: 'aifc', codec: 'AIFF-C', args: (bits) => [...pcm(bits, 'le'), '-f', 'aiff'] },
