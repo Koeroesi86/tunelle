@@ -83,5 +83,14 @@ describe('writeFlac', () => {
     // writes the file three times and reads it once, which takes longer than the default on a slow runner
   }, 30000);
 
+  it('holds one channel when asked for mono', async () => {
+    const options = { seconds: 1, tags: {}, cover: drawCover(spec, 8), frequency: 441 };
+    const { format } = await read({ ...options, channels: 1 });
+
+    expect([format.numberOfChannels, format.duration]).toEqual([1, 1]);
+    // one channel of 16 bit samples less than the stereo file
+    expect(writeFlac(options).length - writeFlac({ ...options, channels: 1 }).length).toBeGreaterThanOrEqual(44100 * 2);
+  }, 30000);
+
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 });

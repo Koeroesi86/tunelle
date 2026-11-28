@@ -65,6 +65,34 @@ export const expectToneOnRight = (page: Page, frequency: number) =>
     )
     .toBeCloseTo(frequency, -1);
 
+/**
+ * Both channels over the next `seconds` of audio, taken out of the probe, so calls that follow each other miss nothing. `apart` counts the windows in which
+ * their levels differ, which none does for a source that sends the same on both, silence and gaps included
+ */
+export const listenToBoth = async (page: Page, seconds: number) => {
+  const wanted = Math.ceil((seconds * (await probeOf(page)).sampleRate) / 1024);
+  await expect
+    .poll(() => page.evaluate(() => window.audioProbe?.windows.length ?? 0), {
+      message: `${seconds} s of audio`,
+      timeout: seconds * 2000,
+      intervals: [1000],
+    })
+    .toBeGreaterThanOrEqual(wanted);
+
+  const { sampleRate, windows } = (await page.evaluate(() => {
+    const probe = window.audioProbe;
+    return probe && { sampleRate: probe.sampleRate, windows: probe.windows.splice(0) };
+  })) ?? { sampleRate: 0, windows: [] };
+  return {
+    left: summarize(sampleRate, windows),
+    right: summarize(
+      sampleRate,
+      windows.map((window) => ({ ...window, rms: window.rightRms, crossings: window.rightCrossings }))
+    ),
+    apart: windows.filter((window) => Math.abs(window.rms - window.rightRms) > 0.001).length,
+  };
+};
+
 /** Waits until the last half second is silent */
 export const expectSilence = (page: Page) =>
   expect
