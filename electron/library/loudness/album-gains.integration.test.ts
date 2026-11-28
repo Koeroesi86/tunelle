@@ -4,6 +4,7 @@ import type { Database } from 'sqlite3';
 import type { Track } from '@shared/types/library';
 import type { LoudnessAnalysis, TrackLoudness } from '@shared/types/loudness';
 import { poolAlbum } from '@shared/utils/pool-loudness';
+import { analysisVersion } from '@shared/constants/loudness';
 import addTrack from '../scan/add-track';
 import executeQuery from '../../database/execute-query';
 import { createTestDatabase } from '../../test-database';
@@ -48,7 +49,7 @@ const measured = (path: string, bin: number, peak: number, extra: Partial<TrackL
   albumTracks: null,
   fileModified: 100,
   fileSize: 1000,
-  analysisVersion: 1,
+  analysisVersion,
   reason: null,
   analysis: analysisOf(bin, peak),
   appVersion: null,

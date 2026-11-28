@@ -13,7 +13,7 @@ More: [loudness: measuring in the background](loudness-background.md).
 | `status`, `reason` | `measured`, or `failed` with why (a failed row is not measured again until the file or the version of the app changes) |
 | `trackGain`, `trackPeak`, `albumGain`, `albumPeak` | in the units of the tags: dB at -18 LUFS, and a ratio of full scale (a peak can be above 1) |
 | `fileModified`, `fileSize` | the stat of the file that was measured |
-| `analysisVersion` | the algorithm and the JSON shape (`analysisVersion` in `client/loudness/summarise.ts`) |
+| `analysisVersion` | the algorithm and the JSON shape (`analysisVersion` in `shared/constants/loudness.ts`; 2 takes the values of the loudness range every 100 ms) |
 | `appVersion` | of a failed row, the version of the app that failed, see [failures and updates](loudness-background.md#failures-and-updates) |
 | `analysis` | the JSON of `LoudnessAnalysis` (`shared/types/loudness.d.ts`): the integrated loudness, the loudness range, the peak, a curve of at most 256 points and a histogram of the 400 ms blocks. A view that shows them reads the JSON of the one track |
 
