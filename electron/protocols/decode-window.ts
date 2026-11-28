@@ -23,8 +23,8 @@ export interface Cursor {
 }
 
 interface Listeners {
-  /** ffmpeg failed, or gave another number of samples than the file said */
-  onFailure: () => void;
+  /** ffmpeg failed, or gave another number of samples than the file said; `short` when some of those that it said are missing */
+  onFailure: (short: boolean) => void;
   /** The window takes no new reads any more */
   onClose: () => void;
 }
@@ -171,7 +171,7 @@ export const openDecodeWindow = ({ source, encoder, layout }: Decoding, position
     if (mismatch) logError(new Error(`ffmpeg wrote another number of bytes of ${source} than the ${total} that the file said`));
     if (!mismatch && code !== 0) logError(new Error(`ffmpeg failed on ${source}: ${Buffer.concat(errors).toString().trim()}`));
     // an exit with an error after the last byte took nothing away, and the whole decode would fail on it
-    if (mismatch || end !== total) onFailure();
+    if (mismatch || end !== total) onFailure(end < total);
     finish(end === total ? 'done' : 'failed');
   };
 

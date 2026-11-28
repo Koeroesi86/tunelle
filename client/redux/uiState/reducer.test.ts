@@ -666,6 +666,12 @@ describe('uiState reducer', () => {
       expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'other', sampleRate: 44100 } }, playing)).toBe(playing);
     });
 
+    it('keeps the file that was last found to be cut short, as a new object each time', () => {
+      const payload = { path: '/music/a.flac' };
+
+      expect(run({ type: 'TRACK_CUT_SHORT', payload }, playing).cutShort).toBe(payload);
+    });
+
     it('forgets the sample rate when another track starts', () => {
       const rated = { ...playing, streamSampleRate: 44100 };
       expect(run({ type: 'PLAY_TRACK', payload: { track: track('/music/a.flac') } }, rated).streamSampleRate).toBeNull();

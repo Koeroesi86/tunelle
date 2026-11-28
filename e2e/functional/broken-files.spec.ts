@@ -41,9 +41,29 @@ damages.forEach(({ name, damage }) =>
     await expectTone(page, 880);
     await controls.skipToEnd();
 
-    // a file that is cut short raises nothing in Chromium: it is silent until the next track takes over at its full length (docs/app/playback-failures.md)
-    await expect(async () => expectTone(page, 550)).toPass({ timeout: 45_000 });
+    // a file that is cut short is loaded again at the length that it has, so the next track follows where its data ends (docs/app/playback-failures.md)
+    await expect(async () => expectTone(page, 550)).toPass({ timeout: 20_000 });
     await expect(controls.title()).toHaveText('Last');
     await controls.expectPlaying();
   })
 );
+
+test('stops when the last file of the queue is cut short', async ({ start }, testInfo) => {
+  const { page } = await start();
+  const folder = testInfo.outputPath('music');
+  const cut = { ...album, tracks: album.tracks.slice(0, 2) };
+  cut.tracks.forEach((_, index) => writeTrack(folder, cut, index));
+  await addFolder(page, folder, cut.tracks.length);
+  const second = join(folder, '2-second.flac');
+  truncateSync(second, Math.floor(readFileSync(second).length / 2));
+  const controls = player(page);
+
+  await controls.playAlbum(album.title);
+  await expectTone(page, 440);
+  await controls.skipToEnd();
+  await expectTone(page, 880);
+
+  // half of the track is there, which is over long before its full length has passed
+  await expect.poll(() => page.evaluate(() => window.activeAudio?.()?.paused), { timeout: 20_000 }).toBe(true);
+  await expect(controls.title()).toHaveText('Second');
+});

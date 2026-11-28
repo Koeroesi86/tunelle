@@ -24,6 +24,10 @@ interface Source extends Decoding {
 const windows = new Map<DecodeWindow, string>();
 const layouts = new Map<string, WavLayout>();
 const wholeOnly = new Set<string>();
+const cutShortListeners = new Set<(path: string) => void>();
+
+/** Hears of the files whose decode gave less than they said, such as one that is cut short */
+export const addCutShortListener = (listener: (path: string) => void) => void cutShortListeners.add(listener);
 
 /** Moves a window to the end of the line; one that has closed stays out */
 const used = (window: DecodeWindow, key: string) => {
@@ -42,7 +46,11 @@ const openWindow = ({ key, reach, ...decoding }: Source, position: number) => {
   // a window that decodes on starts ffmpeg on the file again
   const release = holdFile(decoding.source);
   const window: DecodeWindow = openDecodeWindow(decoding, position, reach, {
-    onFailure: () => wholeOnly.add(key),
+    onFailure: (short) => {
+      wholeOnly.add(key);
+      // after the key is set aside, so a load that follows gets the whole decode, at the length that the file has
+      if (short) cutShortListeners.forEach((listener) => listener(decoding.source));
+    },
     onClose: () => {
       release();
       windows.delete(window);

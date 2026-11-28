@@ -15,10 +15,15 @@ Seen on Linux with the built app (2026-11-27):
 | What happens | What the element does |
 | --- | --- |
 | The file is gone, or holds no audio | `error` |
-| A FLAC file is cut short | nothing: `waiting` where the data ends, and the next track starts when the full length has passed, as the gapless hand-off is timed |
+| A FLAC file is cut short | nothing: `waiting` where the data ends (below) |
 | The connection of a station breaks | `ended` for a decoded station, as its decoder is killed; it is asked again |
 
-So a cut short file is silent for the rest of its length. A single track at the end of a queue that is cut short has no next one to take over, which no test covers.
+## A file that is cut short
+
+- **Symptom:** a cut FLAC played up to where its data ends and was silent for the rest of its length, until the gapless hand-off, timed by the length, started the next track. As the last track of a queue it never ended.
+- **Cause:** the [decode windows](decoder-windowed.md) announce the length that the file says. The answer fails where the decode ends, Chromium asks for the rest, gets the end of the shorter whole decode and takes that as all there is, without `error` or `ended`. Answering that request with 404 changed nothing.
+- **Fix:** a window whose decode gave fewer bytes than the file said, with ffmpeg ended, sends `TRACK_CUT_SHORT` to the page. The player loads the file again, in the element that plays (at the same position) or the one that waits, and gets the whole decode with the length that there is. The address gets `renewed=<n>`: with the old one, Chromium kept the old length. A slow drive does not end ffmpeg, so it is not reported.
+- **Check:** `e2e/functional/broken-files.spec.ts`. Seen on Linux only; a remote host that relays a cut file does not report it to the listener.
 
 ## A decoder that stayed after its station
 
