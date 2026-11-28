@@ -9,7 +9,7 @@ import { addFolder, expect, navigate, test as base, type Session } from '../supp
 import { clearProbe, expectTone } from '../support/audio';
 import { writeTrack } from '../support/library';
 import { player } from '../support/player';
-import { childProcesses, decodedFiles, takeSample } from '../support/resources';
+import { childProcesses, decodedFiles, takeSample, wholeDecodesFolder } from '../support/resources';
 import { installSecondOutput } from '../support/second-output';
 
 // a round is some 30 changes of track, and later 4 changes of the output; the first one of each fills the caches and is not judged
@@ -147,7 +147,8 @@ const changeOutputs = async (page: Page) => {
 };
 
 /** The numbers of the app at rest: paused, with no decoder running and no half written file left */
-const sampleAtRest = async ({ app, page }: Session, cache: string) => {
+const sampleAtRest = async ({ app, page }: Session) => {
+  const cache = await wholeDecodesFolder(app);
   await player(page).pause();
   await expect.poll(() => childProcesses(app), { message: 'no decoder is left running', timeout: 60_000 }).toBe(0);
   await expect.poll(() => decodedFiles(cache).filter((file) => file.endsWith('.part')), { timeout: 60_000 }).toEqual([]);
@@ -158,11 +159,11 @@ const sampleAtRest = async ({ app, page }: Session, cache: string) => {
 };
 
 /** Plays the rounds, each followed by a reading; the first one fills the caches and the pools, so it is not in the answer */
-const playRounds = async <T>(session: Session, cache: string, play: (page: Page) => Promise<T>) => {
+const playRounds = async <T>(session: Session, play: (page: Page) => Promise<T>) => {
   const results: { played: T; sample: Sample }[] = [];
   for (let round = 0; round <= rounds; round += 1) {
     const played = await play(session.page);
-    const sample = await sampleAtRest(session, cache);
+    const sample = await sampleAtRest(session);
     console.log(JSON.stringify({ round, ...sample, ...played }));
     results.push({ played, sample });
   }
@@ -182,8 +183,8 @@ test(`holds on to nothing more over ${rounds} rounds of changes of track and as 
   tracks.forEach((_, index) => writeTrack(music, { ...generated, tracks }, index, 4));
   fixtures.forEach(({ format }) => cpSync(join(__dirname, '..', 'fixtures', format), join(music, format), { recursive: true }));
 
-  // the cache of the decoder in a folder of this run: each system takes it from another of these
-  const session = await start({ bypassCSP: true, env: { XDG_CACHE_HOME: cache, TMPDIR: cache, TEMP: cache, TMP: cache } });
+  // the cache of the decoder in a folder of this run, on Linux and Windows; macOS keeps it in the temp folder of the user
+  const session = await start({ bypassCSP: true, env: { XDG_CACHE_HOME: cache, TEMP: cache, TMP: cache } });
   const { page } = session;
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -195,10 +196,12 @@ test(`holds on to nothing more over ${rounds} rounds of changes of track and as 
   await controls.repeat();
 
   // the changes of track first, without one of the output: that makes the audio elements again, and what had built up on them goes with them
-  const tracksPlayed = await playRounds(session, cache, changeTracks);
-  const outputsChanged = await playRounds(session, cache, changeOutputs);
+  const tracksPlayed = await playRounds(session, changeTracks);
+  const outputsChanged = await playRounds(session, changeOutputs);
 
   expect(errors, 'errors of the page').toEqual([]);
+  // without a file there, the limit of the cache and the wait for its part files would say nothing
+  expect(Math.min(...tracksPlayed.map(({ sample }) => sample.cacheFiles)), 'decoded files in the cache').toBeGreaterThan(0);
   const leaksOf = (results: { sample: Sample }[]) =>
     leaksIn(
       results.map(({ sample }) => sample),

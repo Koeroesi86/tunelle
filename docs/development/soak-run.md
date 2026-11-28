@@ -13,7 +13,13 @@ A round of changes of track:
 
 A round of changes of output: the output goes to a second device at 96 kHz, which is unplugged, plugged in and left for the default, so four audio contexts come one after the other.
 
-After each round, paused, every decoder has to end and no `.part` file may stay in the decoder cache. Then the numbers are taken.
+After each round, paused, every decoder has to end and no `.part` file may stay in the decoder cache. Then the numbers are taken. The run fails when a round of changes of track leaves no decoded file there, as the check of the part files and the limit of the files would then say nothing.
+
+### The decoder cache of the run
+
+The spec asks the app for the folder (`wholeDecodesFolder`, `e2e/support/resources.ts`). On Linux and Windows it is in a folder of the run (`XDG_CACHE_HOME`, `TEMP` and `TMP`), on macOS in the temp folder of the user ([folders](../app/decoder-cache.md#folders)), which a run on a Mac shares with the installed app.
+
+Symptom: `cacheFiles` was 0 in every round on macOS and 4 on Linux and Windows, and the run passed. Cause: the spec read the folder of the run and set `TMPDIR` to move the temp folder of the app there, which Chromium does not read on macOS: its temp folder is `MAC_CHROMIUM_TMPDIR`, else `NSTemporaryDirectory()` (`base/files/file_util_apple.mm`). How to check: `cacheFiles` in the log is above 0 on every system.
 
 ### Why the two are not mixed
 
@@ -38,6 +44,23 @@ Symptom: the working set of the app rises by some 20 MB a round while the heaps,
 | the whole run: 11 rounds of changes of track, then 11 of output | 356 MB to about 520 MB, then flat through the changes of output |
 
 So the run of 25 rounds levelled off, which points to what Chromium keeps of the media it loaded; which cache it is was not found out, and the level differs between runs. Ten rounds end while it still rises, so the limit of `totalMb` leaves room for it (138 MB by thirds in the full run, which took 10 minutes). A leak that is smaller than that room is only seen by a longer run: set `SOAK_ROUNDS` to 25 and read `tabMb` of the changes of track from round 12 on.
+
+## The three systems
+
+The medians of the first and the last third of the rounds of changes of track, in MB, of [a run on 2026-11-28](https://github.com/Koeroesi86/tunelle/actions/runs/46152532290):
+
+| System | All processes | Renderer of the player |
+| --- | --- | --- |
+| Linux | 1218 to 1352 | 479 to 616, flat from round 8 |
+| macOS | 856 to 808 | 417 to 388 |
+| Windows | 653 to 407 | 321 to 225 |
+
+Only Linux rose. On Windows the memory falls over the first rounds and is level from about round 5, so the fall hides a leak: `totalMb` would have failed only on one of some 500 MB. A longer run, read from where it is level, shows a smaller one.
+
+In the same run:
+
+- On Linux the first change of output added a process (7 to 8, 112 MB of utility processes) and 2 open files, in the round that is not judged, and nothing more in the 10 after it. Which process it is was not found out.
+- On macOS and on Windows the first judged recording had a silence over 1 ms (18.4 ms and 2.6 ms), and no later one had: both used the one in 10 that is allowed. One run does not say whether the runner or the app made them.
 
 ## What the test has to give back
 

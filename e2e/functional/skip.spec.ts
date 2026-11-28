@@ -1,10 +1,11 @@
 // Needs the real app: Chromium and Electron telling the main process that the page let a request go
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { addFolder, expect, test as base } from '../support/app';
 import { expectTone } from '../support/audio';
 import { player } from '../support/player';
+import { decodedFiles, wholeDecodesFolder } from '../support/resources';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '..', 'fixtures', 'mp3', name));
 
@@ -26,20 +27,9 @@ test('stops the decodes of the tracks that were skipped, and starts the current 
   // the measurement of the loudness decodes tracks too, so it waits until after the test
   const { app, page } = await start({ env: { TUNELLE_LOUDNESS_IDLE_SECONDS: '3600' } });
   await addFolder(page, longAlbum, 6);
-  // on Linux the app has a cache folder for the user, which the test gives it; macOS and Windows keep the cache in the temp folder
-  const folder = await app.evaluate(({ app }) =>
-    process.platform === 'linux' ? `${process.env.XDG_CACHE_HOME}/tunelle` : `${app.getPath('temp')}/tunelle-${process.getuid?.() ?? 'user'}`
-  );
-  const cache = join(folder, 'whole-decodes');
-  // on macOS and Windows the folder is shared with the other runs of the machine; it is not there before the first whole decode
-  const listing = () => {
-    try {
-      return readdirSync(cache);
-    } catch {
-      return [];
-    }
-  };
-  const before = new Set(listing());
+  const cache = await wholeDecodesFolder(app);
+  // on macOS and Windows the folder is shared with the other runs of the machine
+  const before = new Set(decodedFiles(cache));
   const controls = player(page);
 
   await controls.playAlbum('Encoder Delay');
@@ -47,5 +37,5 @@ test('stops the decodes of the tracks that were skipped, and starts the current 
   await expectTone(page, 880);
 
   // a skipped decode that went on would add its copy, or leave its part file while it runs
-  await expect.poll(() => listing().filter((name) => !before.has(name))).toEqual([expect.stringMatching(/\.wav$/)]);
+  await expect.poll(() => decodedFiles(cache).filter((name) => !before.has(name))).toEqual([expect.stringMatching(/\.wav$/)]);
 });
