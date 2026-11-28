@@ -11,8 +11,8 @@ vi.mock('music-metadata', () => ({ parseFile: vi.fn() }));
 vi.mock('./read-large-wave', () => ({ readLargeWave: vi.fn() }));
 vi.mock('./read-dst-duration', () => ({ readDstDuration: vi.fn() }));
 
-const withPicture = (data: string) => ({
-  common: { album: 'Album', picture: [{ format: 'image/jpeg', data: Buffer.from(data) }] },
+const withPicture = (data: string, album = 'Album') => ({
+  common: { album, picture: [{ format: 'image/jpeg', data: Buffer.from(data) }] },
   format: { duration: 60 },
   native: {},
 });
@@ -72,6 +72,34 @@ describe('readTrackFile pictures', () => {
 
     expect(second.picture).toBe(first.picture);
     expect(memoryFs.sync.readdirSync(folder())).toHaveLength(1);
+  });
+
+  it.each([
+    ['a long ASCII name', 'a'.repeat(230), 'a'.repeat(80)],
+    ['a long name of characters of three bytes, cut between two of them', '東'.repeat(120), '東'.repeat(26)],
+    ['a long name of characters of four bytes, cut between two of them', '𠀋'.repeat(60), '𠀋'.repeat(20)],
+    ['characters that Windows refuses', 'What? <Is> "Going" | On*: a/b\\c#1\u0001', 'what-lessisgreater-going-or-on-abc1'],
+  ])('names the cover of an album with %s', async (_, album, slug) => {
+    vi.mocked(parseFile).mockResolvedValue(withPicture('cover', album) as never);
+
+    const track = await readTrackFile('/music/a.flac', root);
+
+    expect(track.picture?.slice(0, -37)).toBe(slug);
+    expect(memoryFs.sync.readdirSync(folder())).toEqual([track.picture]);
+  });
+
+  it.each(['ENAMETOOLONG', 'ENOSPC', 'ENOENT'])('reads the track without a cover when the write fails with %s', async (code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const write = vi.spyOn(memoryFs.sync, 'writeFileSync').mockImplementation(() => {
+      throw Object.assign(new Error(code), { code });
+    });
+    vi.mocked(parseFile).mockResolvedValue(withPicture('cover') as never);
+
+    const track = await readTrackFile('/music/a.flac', root);
+
+    expect(track).toMatchObject({ album: 'Album', picture: null });
+    // a folder that is gone is tried once more, never again and again
+    expect(write).toHaveBeenCalledTimes(code === 'ENOENT' ? 2 : 1);
   });
 });
 
