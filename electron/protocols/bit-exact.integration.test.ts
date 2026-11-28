@@ -54,13 +54,6 @@ const windowedDecode = async (track: z.infer<typeof trackSchema>) => {
 /** More than two channels, and the containers whose length ffprobe does not give exactly (docs/app/decoder-windowed.md) */
 const decodedWholeOnly = (file: string) => /-6ch-|^caf-alac-|^mka-/.test(file);
 
-/** What the scan stores where `music-metadata` reads it short of the file, which the decoder makes up for. See docs/app/decoder-formats.md */
-const misread: Record<string, { bitDepth?: null; sampleRate?: number } | undefined> = {
-  'caf-alac-2ch-16-44100.caf': { bitDepth: null },
-  'caf-alac-2ch-24-96000.caf': { bitDepth: null },
-  'alac-2ch-24-96000.m4a': { sampleRate: 48000 },
-};
-
 describe('the samples of lossless files through the scan and the decoder', () => {
   let database: Database;
   const sender = { send: vi.fn() } as unknown as WebContents;
@@ -84,7 +77,7 @@ describe('the samples of lossless files through the scan and the decoder', () =>
       { query: 'SELECT path, codec, bitDepth, sampleRate FROM library WHERE path LIKE ?', variables: [`%/fixtures/noise/${fixture.file}`] },
       trackSchema
     );
-    expect(track).toMatchObject({ bitDepth: fixture.bits, sampleRate: fixture.sampleRate, ...misread[fixture.file] });
+    expect(track).toMatchObject({ bitDepth: fixture.bits, sampleRate: fixture.sampleRate });
     expect(track.codec.toUpperCase()).toBe(fixture.codec);
 
     const windowed = await windowedDecode(track);

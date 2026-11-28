@@ -5,11 +5,13 @@ import { memoryFs } from '../../test-memory-fs';
 import { readTrackFile } from './read-track-file';
 import { readLargeWave } from './read-large-wave';
 import { readDstDuration } from './read-dst-duration';
+import { readAlacConfig } from './read-alac-config';
 
 vi.mock('fs', () => ({ ...memoryFs.sync, default: memoryFs.sync }));
 vi.mock('music-metadata', () => ({ parseFile: vi.fn() }));
 vi.mock('./read-large-wave', () => ({ readLargeWave: vi.fn() }));
 vi.mock('./read-dst-duration', () => ({ readDstDuration: vi.fn() }));
+vi.mock('./read-alac-config', () => ({ readAlacConfig: vi.fn() }));
 
 const withPicture = (data: string, album = 'Album') => ({
   common: { album, picture: [{ format: 'image/jpeg', data: Buffer.from(data) }] },
@@ -168,5 +170,23 @@ describe('readTrackFile of DST', () => {
     vi.mocked(readDstDuration).mockResolvedValue(undefined);
 
     expect(await readTrackFile('/music/a.dff', '/user-data')).toMatchObject({ codec: 'DST', duration: null });
+  });
+});
+
+describe('readTrackFile of ALAC', () => {
+  const format = { codec: 'ALAC', container: 'M4A/isom', sampleRate: 48000, bitsPerSample: 16 };
+
+  it('takes the depth and the rate from the configuration of the file', async () => {
+    vi.mocked(parseFile).mockResolvedValue({ common: {}, format, native: {} } as never);
+    vi.mocked(readAlacConfig).mockResolvedValue({ bitsPerSample: 24, sampleRate: 96000 });
+
+    expect(await readTrackFile('/music/a.m4a', '/user-data')).toMatchObject({ codec: 'ALAC', bitDepth: 24, sampleRate: 96000 });
+  });
+
+  it('keeps what music-metadata read when the file has no configuration that is understood', async () => {
+    vi.mocked(parseFile).mockResolvedValue({ common: {}, format, native: {} } as never);
+    vi.mocked(readAlacConfig).mockResolvedValue(undefined);
+
+    expect(await readTrackFile('/music/a.m4a', '/user-data')).toMatchObject({ bitDepth: 16, sampleRate: 48000 });
   });
 });
