@@ -1,0 +1,11 @@
+# Names, values and announcements
+
+What a screen reader reads out. The checks that find a missing name are in [accessibility checks](accessibility.md).
+
+- Every control has an accessible name. An icon button has an `aria-label` (and a `title` for the tooltip), and the icon is `aria-hidden`. Shuffle and repeat are toggles and say so with `aria-pressed`.
+- A button that repeats in each row of a list says in its name what it acts on ("Play One", "Remove One from playlist"), as a screen reader that goes from button to button hears nothing else. `AddToQueue` and `AddToPlaylist` take the title as `of`. A track without a title goes by the name of its file (`trackLabel`), as `{title}` left empty gives the same name to each such row.
+- `Slider` takes a required `label` and an optional `valueText` (the seek bar reads `00:01:05 / 00:03:00`, the volume `50%`, a fader `+3 dB`). A range input without a name is read as an unnamed slider (axe `label`).
+- Symptom: axe `label-content-name-mismatch`. Cause: an `aria-label` that does not contain the text the button shows, so a person who says the visible text to a voice control finds nothing. Either leave the `aria-label` out and let the text name the button (the sort chip), or put the extra words in a visually hidden `span` inside the button (the track area of the player, `visuallyHidden` in `PlayerControls.scss`).
+- Symptom: axe `aria-required-parent`. Cause: a `columnheader` outside a `row` in a `table` (the header of the radio list). Give the header `role="row"` and its container `role="table"`.
+- The player has a polite `role="status"` that is empty without a track and reads "Now playing: title by artist" when the track changes. Pausing does not change the text, so it is not announced again.
+- A scan is announced when it starts ("Scanning library") and when it ends, not at every percent: the popover is a group with a `progressbar`, which a reader reads on request, and the live region is a hidden one that is always mounted (a region that appears with its text is often not read). The radio list says "Loading stations" and "No stations found" as `role="status"`, and a failed directory is a `role="alert"`. The spectrum canvas is `aria-hidden`.

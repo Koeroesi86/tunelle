@@ -40,6 +40,67 @@ describe('AlbumCoverMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  describe('with the keyboard', () => {
+    const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+    const focused = () => document.activeElement?.textContent;
+
+    it('gives the focus to the first item, and moves with the arrows, Home and End', () => {
+      renderMenu();
+      fireEvent.click(toggle());
+
+      const seen = [focused()].concat(
+        ['ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'End', 'Home'].map((key) => {
+          press(key);
+          return focused();
+        })
+      );
+
+      expect(seen).toEqual([
+        'Choose an image…',
+        'Remove the cover',
+        'Choose an image…',
+        'Search online…',
+        'Choose an image…',
+        'Search online…',
+        'Choose an image…',
+      ]);
+    });
+
+    it.each(['Escape', 'Tab'])('closes with %s and gives the focus back to its button', (key) => {
+      renderMenu();
+      fireEvent.click(toggle());
+
+      press(key);
+
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(toggle());
+    });
+
+    it('gives the focus back to its button once an item is picked', () => {
+      renderMenu();
+      fireEvent.click(toggle());
+
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Choose an image…' }));
+
+      expect(document.activeElement).toBe(toggle());
+    });
+
+    it('keeps the focus in the search, which Escape closes, and gives it to the menu on the way back', () => {
+      renderMenu();
+      fireEvent.click(toggle());
+
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Search online…' }));
+      expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(focused()).toBe('Choose an image…');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Search online…' }));
+      press('Escape');
+
+      expect(screen.queryByRole('searchbox')).toBeNull();
+      expect(document.activeElement).toBe(toggle());
+    });
+  });
+
   it('closes with Escape and with a press outside, not with one inside', () => {
     renderMenu();
     fireEvent.click(toggle());
