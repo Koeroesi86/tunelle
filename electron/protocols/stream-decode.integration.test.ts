@@ -45,8 +45,14 @@ const damaged = (step: number, bit: number) => {
   return body;
 };
 
+/** A station that goes from the first chain to another and back */
+const chained = (first: string, next: string) => ({ type: 'audio/ogg', body: Buffer.concat([first, next, first].map(fixture)) });
+
 // the first fixture of each folder is a sine of 440 Hz
 const stations: Record<string, { type: string; body: Buffer }> = {
+  '/vorbis-quality': chained('vorbis/1-concert-a.ogg', 'ogg-chain/quality.ogg'),
+  '/vorbis-format': chained('vorbis/1-concert-a.ogg', 'ogg-chain/stereo-22k.ogg'),
+  '/opus-channels': chained('opus/1-concert-a.opus', 'ogg-chain/stereo.opus'),
   '/mp3': { type: 'audio/mpeg', body: fixture('mp3/1-concert-a.mp3') },
   '/vorbis': { type: 'audio/ogg', body: fixture('vorbis/1-concert-a.ogg') },
   '/flac': { type: 'audio/flac', body: fixture('flac/1-concert-a.flac') },
@@ -108,6 +114,24 @@ describe('the streaming decode of radio stations and server tracks', () => {
     expect([wav.bytes, wav.float]).toEqual([bytes, float]);
     expect(Math.round(wav.seconds)).toBe(6);
     expect(toneShare(wav.samples, 440, wav.sampleRate)).toBeGreaterThan(0.9);
+  });
+
+  // the new chain is 2 s of a sine of 880 Hz after 6 s of 440 Hz: with another quality, other channels and rate, and in Opus
+  it.each([
+    ['/vorbis-quality', 0.089],
+    ['/vorbis-format', 0.062],
+    ['/opus-channels', 0.062],
+  ])('plays every chain of the Ogg station %s, in the format of the first and at its level', async (name, level) => {
+    const file = path.join(temp, `${name.slice(1)}.wav`);
+    fs.writeFileSync(file, Buffer.from(await (await radio(name)).arrayBuffer()));
+    const { samples, sampleRate, channels, seconds } = readWav(file);
+    const second = (from: number) => samples.subarray(from * sampleRate, (from + 1) * sampleRate);
+
+    expect([channels, Math.round(seconds)]).toEqual([1, 14]);
+    expect(toneShare(second(2), 440, sampleRate)).toBeGreaterThan(0.9);
+    expect(toneShare(second(6), 880, sampleRate)).toBeGreaterThan(0.9);
+    expect(toneShare(second(10), 440, sampleRate)).toBeGreaterThan(0.9);
+    expect(Math.sqrt(second(6).reduce((sum, sample) => sum + sample ** 2, 0) / sampleRate)).toBeCloseTo(level, 2);
   });
 
   it.each(['/mp3-broken-reservoir', '/mp3-broken-frames'])('plays no loud burst for the damaged station %s', async (name) => {

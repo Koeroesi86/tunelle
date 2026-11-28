@@ -30,7 +30,8 @@ failures.forEach(({ name, fail }) =>
 
     stations[fail]();
 
-    await expectSilence(page);
+    // a dropped station is back too soon to be sure of hearing the gap: see docs/app/playback-failures.md
+    if (fail === 'stall') await expectSilence(page);
     await expect(async () => expectTone(page, 880)).toPass({ timeout: 45_000 });
     await controls.expectPlaying();
   })

@@ -124,7 +124,7 @@ describe('openRadioStream', () => {
     answerWith(http, respond(200, { 'content-type': 'audio/mpeg' }, mp3));
     const decoded = new PassThrough();
     vi.mocked(decodeStream).mockImplementation(async (_head, _rest, _encoder, onSampleRate) => {
-      onSampleRate(44100);
+      onSampleRate(44100, 2);
       return decoded;
     });
     const stationDeps = deps();
