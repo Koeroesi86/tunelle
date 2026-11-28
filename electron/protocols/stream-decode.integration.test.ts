@@ -93,9 +93,9 @@ describe('the streaming decode of radio stations and server tracks', () => {
   it.each([
     ['/mp3', 44100, 4, true],
     ['/vorbis', 44100, 4, true],
-    ['/flac', 44100, 2, false],
+    ['/flac', 44100, 3, false],
     ['/flac-hires', 96000, 3, false],
-  ])('decodes the station %s with ffmpeg, to a WAV of the tone with its rate and depth', async (name, sampleRate, bytes, float) => {
+  ])('decodes the station %s with ffmpeg, to a WAV of the tone with its rate', async (name, sampleRate, bytes, float) => {
     rates.mockClear();
     const response = await radio(name);
     const file = path.join(temp, `${name.slice(1)}.wav`);
@@ -193,24 +193,24 @@ describe('the streaming decode of radio stations and server tracks', () => {
 
   // the suffix of Subsonic, the container of Jellyfin and the codec of Plex
   it.each([
-    ['m4a', 'alac/1-concert-a.m4a', 2],
-    ['mov,mp4,m4a,3gp,3g2,mj2', 'alac/1-concert-a.m4a', 2],
-    ['alac', 'alac/1-concert-a.m4a', 2],
-    ['ape', 'ape/1-concert-a.ape', 2],
-    ['wv', 'wavpack/1-concert-a.wv', 2],
-    ['wavpack', 'wavpack-dsd/1-concert-a.wv', 3],
-    ['aif', 'aiff/1-concert-a.aiff', 2],
-    ['aifc', 'aiff/2-octave-up.aifc', 2],
-    ['pcm', 'aiff/1-concert-a.aiff', 2],
-    ['dsf', 'dsd/1-concert-a.dsf', 3],
-    ['dsd_msbf', 'dsd/2-octave-up.dff', 3],
-    ['flac', 'flac-hires/1-concert-a.flac', 3],
-    ['mka', 'mka/1-concert-a.mka', 2],
-  ])('decodes the server track that is named %s (%s) at the depth of the file', async (name, track, bytes) => {
+    ['m4a', 'alac/1-concert-a.m4a'],
+    ['mov,mp4,m4a,3gp,3g2,mj2', 'alac/1-concert-a.m4a'],
+    ['alac', 'alac/1-concert-a.m4a'],
+    ['ape', 'ape/1-concert-a.ape'],
+    ['wv', 'wavpack/1-concert-a.wv'],
+    ['wavpack', 'wavpack-dsd/1-concert-a.wv'],
+    ['aif', 'aiff/1-concert-a.aiff'],
+    ['aifc', 'aiff/2-octave-up.aifc'],
+    ['pcm', 'aiff/1-concert-a.aiff'],
+    ['dsf', 'dsd/1-concert-a.dsf'],
+    ['dsd_msbf', 'dsd/2-octave-up.dff'],
+    ['flac', 'flac-hires/1-concert-a.flac'],
+    ['mka', 'mka/1-concert-a.mka'],
+  ])('decodes the server track that is named %s (%s) to a WAV of 24 bit', async (name, track) => {
     const file = await serverTrack(`${name}-${track}`.replace(/\W/g, '-'), name, fixture(track));
     const wav = readWav(file);
 
-    expect(wav.bytes).toBe(bytes);
+    expect(wav.bytes).toBe(3);
     expect(toneShare(wav.samples, track.includes('2-octave-up') ? 880 : 440, wav.sampleRate)).toBeGreaterThan(0.9);
   });
 

@@ -20,9 +20,9 @@ class Exit extends Error {}
 type Answers = Record<'ready' | 'library' | 'tracks' | 'track' | 'radio', unknown>;
 
 const trackResult = {
-  whole: [200, 160044],
-  part: [206, 'bytes 100-199/160044', 100],
-  suffix: [206, 'bytes 159994-160043/160044', 50],
+  whole: [200, 240044],
+  part: [206, 'bytes 100-199/240044', 100],
+  suffix: [206, 'bytes 239994-240043/240044', 50],
   outside: 404,
   seek: [10, 6],
 };

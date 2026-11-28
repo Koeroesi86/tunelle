@@ -34,6 +34,10 @@ const trackSchema = z.object({ path: z.string(), codec: z.string(), bitDepth: z.
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const signal = () => new AbortController().signal;
 
+/** The samples as the decoder gives them: 16 bit ones are 24 bit with an empty low byte */
+const asDecoded = (pcm: Buffer, bits: 16 | 24) =>
+  bits === 24 ? pcm : Buffer.from(Array.from({ length: pcm.length / 2 }, (_, index) => [0, pcm[index * 2], pcm[index * 2 + 1]]).flat());
+
 const wholeDecode = async (track: z.infer<typeof trackSchema>) => (await playableFile(track, signal())) ?? 'missing';
 
 /** The WAV that the player reads while it is decoded, undefined for a track that is only decoded whole */
@@ -85,11 +89,11 @@ describe('the samples of lossless files through the scan and the decoder', () =>
 
     const windowed = await windowedDecode(track);
     const files = [await wholeDecode(track), ...(windowed ? [windowed] : [])];
-    const source = noisePcm(fixture);
+    const source = asDecoded(noisePcm(fixture), fixture.bits);
 
     expect(windowed === undefined).toBe(decodedWholeOnly(fixture.file));
     files.map(readWav).forEach(({ channels, sampleRate, bytes, pcm }) => {
-      expect([channels, sampleRate, bytes]).toEqual([fixture.channels, fixture.sampleRate, fixture.bits / 8]);
+      expect([channels, sampleRate, bytes]).toEqual([fixture.channels, fixture.sampleRate, 3]);
       expect(hash(pcm)).toBe(hash(source));
     });
   });

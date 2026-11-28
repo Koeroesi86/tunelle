@@ -22,7 +22,7 @@ vi.mock('./probe-audio', () => ({ probeAudio: vi.fn() }));
 vi.mock('./source-speed', () => ({ sourceSpeed: vi.fn() }));
 
 // 2000 bytes per second: a window of a fast source reaches 10000 bytes ahead, of a slow one 20000, and the track is 200000 bytes of samples
-const layout: WavLayout = { channels: 1, sampleRate: 1000, bytesPerSample: 2, frames: 100_000 };
+const layout: WavLayout = { channels: 1, sampleRate: 500, bytesPerSample: 4, frames: 50_000 };
 const wavHeaderSize = 44;
 const samples = 200_000;
 const size = wavHeaderSize + samples;
@@ -41,7 +41,7 @@ interface FakeDecode {
 }
 
 const decodes: FakeDecode[] = [];
-const ffmpeg = { chunk: 1000, length: samples, rate: 1000, frameSize: 2, code: 0, stalled: false };
+const ffmpeg = { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false };
 
 /** An ffmpeg that gives the samples from its `-ss` on, only as fast as they are taken */
 const fakeSpawn = (_program: string, args: string[]) => {
@@ -73,7 +73,7 @@ let windowedTrack: typeof import('./windowed-track').windowedTrack;
 let isHeld: typeof import('./held-files').isHeld;
 let counter = 0;
 
-const open = async (speed: SourceSpeed = 'fast', codec = 'FLAC', bitDepth: number | null = null) => {
+const open = async (speed: SourceSpeed = 'fast', codec = 'FLAC', bitDepth: number | null = 32) => {
   const source = path.join(path.sep, 'music', `track-${counter++}.flac`);
   memoryFs.sync.mkdirSync(path.dirname(source));
   memoryFs.sync.writeFileSync(source, 'flac');
@@ -83,7 +83,7 @@ const open = async (speed: SourceSpeed = 'fast', codec = 'FLAC', bitDepth: numbe
   return { track: await again(), again };
 };
 
-const openTrack = async (speed: SourceSpeed = 'fast', bitDepth: number | null = null) => {
+const openTrack = async (speed: SourceSpeed = 'fast', bitDepth: number | null = 32) => {
   const { track, again } = await open(speed, 'FLAC', bitDepth);
   if (!track) throw new Error('expected a windowed track');
   return { track, again };
@@ -115,7 +115,7 @@ describe('windowedTrack', () => {
   beforeEach(async () => {
     memoryFs.reset();
     decodes.length = 0;
-    Object.assign(ffmpeg, { chunk: 1000, length: samples, rate: 1000, frameSize: 2, code: 0, stalled: false });
+    Object.assign(ffmpeg, { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false });
     vi.mocked(probeAudio).mockResolvedValue(layout);
     spawnFake.mockImplementation(fakeSpawn);
     vi.resetModules();
@@ -247,8 +247,8 @@ describe('windowedTrack', () => {
     expect(decodes).toHaveLength(1);
 
     expect(Buffer.concat([first as Buffer, buffered as Buffer, await readAll(reader)]).equals(fileFrom(wavHeaderSize))).toBe(true);
-    expect(held % 2).toBe(1);
-    expect(decodes.map(({ from }) => from)).toEqual([0, held - 1]);
+    expect(held % 4).toBe(3);
+    expect(decodes.map(({ from }) => from)).toEqual([0, held - 3]);
   });
 
   it('stops ffmpeg of a window without a reader, and answers a re-read from it without a decode', async () => {
@@ -278,7 +278,7 @@ describe('windowedTrack', () => {
 
   it('lets ffmpeg end by itself when the full window holds the end of its track', async () => {
     const total = ahead + 1000;
-    vi.mocked(probeAudio).mockResolvedValue({ ...layout, frames: total / 2 });
+    vi.mocked(probeAudio).mockResolvedValue({ ...layout, frames: total / 4 });
     ffmpeg.length = total;
     const { track } = await openTrack();
     await readAll(track.read(wavHeaderSize, wavHeaderSize + 999, new AbortController().signal));

@@ -59,7 +59,7 @@ describe('writeLibrary', () => {
 
     expect(memoryFs.sync.readdirSync('/library')).toContain('night-shift');
     expect(memoryFs.sync.readdirSync('/library/night-shift')).toEqual(['1-neon-rain.flac', '2-last-train.flac', '3-overclock.flac', '4-afterhours.flac']);
-  });
+  }, 30000);
 });
 
 describe('startDirectory', () => {

@@ -7,18 +7,12 @@ import { player } from '../support/player';
 
 const folder = join(__dirname, '..', 'fixtures', 'noise');
 
-// What arrives for a sample of the file. Chromium scales 16 bit above zero by 1/32767 and not 1/32768. See docs/app/bit-exact-output.md and #641
-const arrivesAs = {
-  16: (sample: number) => (sample < 0 ? sample / 32768 : Math.fround(sample * Math.fround(1 / 32767))),
-  24: (sample: number) => sample / 2 ** 23,
-};
-
 const expectedOf = (fixture: NoiseFixture) => {
   const pcm = noisePcm(fixture);
   const width = fixture.bits / 8;
-  return [0, 1].map((channel) =>
-    Array.from({ length: noiseFrames }, (_, frame) => arrivesAs[fixture.bits](pcm.readIntLE((frame * 2 + channel) * width, width)))
-  );
+  // the sample of the file on the scale of Web Audio, where full scale is 1. See docs/app/bit-exact-output.md
+  const sampleAt = (index: number) => pcm.readIntLE(index * width, width) / 2 ** (fixture.bits - 1);
+  return [0, 1].map((channel) => Array.from({ length: noiseFrames }, (_, frame) => sampleAt(frame * 2 + channel)));
 };
 
 const recorded = (page: Page) => page.evaluate(() => [window.recordedSamples?.(0) ?? [], window.recordedSamples?.(1) ?? []]);
