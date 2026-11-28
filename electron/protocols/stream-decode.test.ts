@@ -12,6 +12,7 @@ vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 const wav = (sampleRate: number) => {
   const header = Buffer.alloc(44);
   header.write('RIFF');
+  header.writeUInt16LE(2, 22);
   header.writeUInt32LE(sampleRate, 24);
   return header;
 };
@@ -80,7 +81,7 @@ describe('decodeStream', () => {
     rest.end('rest');
     child.stdout.end(Buffer.from('pcm'));
 
-    expect(onSampleRate).toHaveBeenCalledWith(48000);
+    expect(onSampleRate).toHaveBeenCalledWith(48000, 2);
     expect((await read(audio ?? Readable.from([]))).subarray(44).toString()).toBe('pcm');
     expect(Buffer.concat(input).toString()).toBe('headrest');
     expect(vi.mocked(spawn).mock.calls[0][1]).toEqual(expect.arrayContaining(['-i', 'pipe:0', '-f', 'wav', 'pipe:1']));

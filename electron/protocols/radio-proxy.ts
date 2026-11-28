@@ -6,6 +6,7 @@ import { completeStreamFormat, detectStreamFormat } from './stream-format';
 import { toEncoder } from './pcm-encoder';
 import { SampleRateTap } from './sample-rate-tap';
 import { decodeStream, peekStream, replay } from './stream-decode';
+import { decodeOggStream } from './ogg-chains';
 import { isDecodedCodec } from '../utils/is-supported';
 
 export interface RadioStreamDeps {
@@ -72,8 +73,10 @@ export const openRadioStream = async (uuid: string, signal: AbortSignal, { resol
   // a stream that was aborted has ended: ffmpeg would wait on it for ever
   signal.throwIfAborted();
   const format = detectStreamFormat(head);
+  // an Ogg station can start new chains, each with headers of its own
+  const decode = head.toString('latin1', 0, 4) === 'OggS' ? decodeOggStream : decodeStream;
   const decoded =
-    format && isDecodedCodec(format.codec) ? await decodeStream(head, clean, toEncoder(format), (sampleRate) => onSampleRate(uuid, sampleRate)) : undefined;
+    format && isDecodedCodec(format.codec) ? await decode(head, clean, toEncoder(format), (sampleRate) => onSampleRate(uuid, sampleRate)) : undefined;
   if (decoded) return { contentType: 'audio/wav', audio: decoded };
 
   const audio = new PassThrough();

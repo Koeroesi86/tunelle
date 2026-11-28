@@ -134,3 +134,11 @@ ffmpeg -f lavfi -i "sine=frequency=880:duration=6:sample_rate=44100" -ac 1 -c:a 
 ```sh
 ffmpeg -f lavfi -i "sine=frequency=440:duration=6:sample_rate=44100" -ac 1 -c:a wmav2 -b:a 64k -metadata title="Concert A" -metadata artist="The Sine Waves" -metadata album_artist="The Sine Waves" -metadata album="Windows Media" -metadata track=1 wma/1-concert-a.wma
 ```
+
+`ogg-chain/` has 2 s sines of 880 Hz that `electron/protocols/stream-decode.integration.test.ts` joins to the Vorbis and Opus fixtures, as a station that starts a new chain: another quality, 22.05 kHz stereo, and stereo Opus, made with ffmpeg and libvorbis or libopus, each with `-map_metadata -1 -fflags +bitexact` before the output:
+
+```sh
+ffmpeg -f lavfi -i "sine=frequency=880:duration=2:sample_rate=44100" -ac 1 -c:a libvorbis -q:a 0 ogg-chain/quality.ogg
+ffmpeg -f lavfi -i "sine=frequency=880:duration=2:sample_rate=22050" -ac 2 -c:a libvorbis -q:a 2 ogg-chain/stereo-22k.ogg
+ffmpeg -f lavfi -i "sine=frequency=880:duration=2:sample_rate=48000" -ac 2 -c:a libopus -b:a 64k ogg-chain/stereo.opus
+```

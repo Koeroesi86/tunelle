@@ -42,25 +42,25 @@ export const peekStream = (stream: Readable, found: (head: Buffer) => unknown) =
     stream.once('close', finish);
   });
 
-/** Passes the WAV on and tells `onStart` its sample rate (bytes 24 to 27 of the header) with the first bytes: the decoder has started */
+/** Passes the WAV on and tells `onStart` its rate (bytes 24 to 27 of the header) and channels (22 and 23) with the first bytes: the decoder has started */
 class WavStart extends Transform {
   private started = false;
 
-  constructor(private readonly onStart: (sampleRate: number | undefined) => void) {
+  constructor(private readonly onStart: (header: Buffer | undefined) => void) {
     super();
   }
 
   override _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback) {
     if (!this.started) {
       this.started = true;
-      this.onStart(chunk.length >= 28 && chunk.toString('latin1', 0, 4) === 'RIFF' ? chunk.readUInt32LE(24) : undefined);
+      this.onStart(chunk.length >= 28 && chunk.toString('latin1', 0, 4) === 'RIFF' ? chunk : undefined);
     }
     callback(undefined, chunk);
   }
 }
 
 /** Decodes an encoded stream with the bundled ffmpeg, from `pipe:0` to a WAV of no set length on `pipe:1`; undefined when it gives nothing and the stream plays as it is. See docs/app/decoder-sources.md */
-export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], onSampleRate: (sampleRate: number) => void) =>
+export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) =>
   new Promise<Readable | undefined>((resolve) => {
     const child = spawn(
       ffmpegProgram(),
@@ -111,9 +111,9 @@ export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], on
     // an input that fails or is destroyed never ends ffmpeg's: `finished` also tells of one that did so before this call
     finished(rest, { writable: false }, (error) => error && stop());
 
-    const wavStart = new WavStart((sampleRate) => {
+    const wavStart = new WavStart((header) => {
       started = true;
-      if (sampleRate !== undefined) onSampleRate(sampleRate);
+      if (header) onFormat(header.readUInt32LE(24), header.readUInt16LE(22));
       resolve(audio);
     });
     // only float audio can go over full scale
