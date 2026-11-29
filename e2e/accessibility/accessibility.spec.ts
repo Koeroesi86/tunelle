@@ -1,6 +1,7 @@
 // Needs the real app: axe reads the colours and the layout that Chromium renders from the styles
 import type { Page } from '@playwright/test';
 import { expect, navigate, test, ui } from '../support/app';
+import { startArchive } from '../support/archive-server';
 import { accessibilityViolations } from '../support/accessibility';
 import { albums } from '../support/library';
 import { player } from '../support/player';
@@ -97,6 +98,25 @@ for (const { colorScheme, name, open } of cases) {
     await open(page);
 
     expect(await accessibilityViolations(page)).toEqual([]);
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the Internet Archive and an item of it in ${colorScheme} mode have no serious accessibility violations`, async ({ start }) => {
+    const archive = await startArchive();
+    const { page } = await start({ env: { TUNELLE_ARCHIVE_URL: archive.url } });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await navigate(page, 'Internet Archive');
+    const item = page.getByText('Far Field Live', { exact: true }).filter({ visible: true });
+    await expect(item).toBeVisible();
+
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    await item.click();
+    await expect(page.getByText('No commercial gain may be sought.')).toBeVisible();
+
+    expect(await accessibilityViolations(page)).toEqual([]);
+    archive.close();
   });
 }
 
