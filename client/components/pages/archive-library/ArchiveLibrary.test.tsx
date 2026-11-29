@@ -14,7 +14,7 @@ describe('ArchiveLibrary', () => {
     render(<ArchiveLibrary collection={collection} browsed={{}} renderAlbums={renderAlbums} />);
 
     expect(asked()).toMatchObject({ what: 'archive', serverId: 'archive', collection, query: '' });
-    expect(screen.queryByRole('button', { name: /Live Music Archive|Public domain/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Live music|Public domain/ })).toBeNull();
   });
 
   it('searches for what was typed, trimmed and cut to what a request takes', () => {

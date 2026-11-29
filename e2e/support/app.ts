@@ -268,8 +268,8 @@ const groupOf: Record<string, string> = {
   Folders: 'Library',
   'Radio stations': 'Online',
   'Nearby Tunelles': 'Online',
-  'Internet Archive': 'Online',
-  'Live Music Archive': 'Internet Archive',
+  'Archive.org': 'Online',
+  'Live music': 'Archive.org',
 };
 
 /** Opens a page from the navigation (the same words are headings of the pages themselves) */

@@ -23,7 +23,7 @@ describe('Navigation', () => {
 
   it.each([
     ['Radio stations', 'radio'],
-    ['Live Music Archive', 'archive:live'],
+    ['Live music', 'archive:live'],
     ['Public domain', 'archive:publicDomain'],
     ['Nearby Tunelles', 'nearby'],
   ])('opens the %s source of the online sources', (label, view) => {
@@ -49,7 +49,7 @@ describe('Navigation', () => {
     const setGroupOpen = vi.fn();
     render(<Navigation {...unfolded} sourceKinds={['plex']} overviewGroup="plex" tab="overview" setGroupOpen={setGroupOpen} />);
 
-    ['Internet Archive', 'Subsonic', 'Jellyfin', 'PlexA server is set up'].forEach((name) =>
+    ['Archive.org', 'Subsonic', 'Jellyfin', 'PlexA server is set up'].forEach((name) =>
       expect(screen.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('true')
     );
     expect(screen.getByRole('button', { name: 'Plex servers' })).toBeTruthy();
@@ -80,21 +80,21 @@ describe('Navigation', () => {
   it('names the collections of the Internet Archive after it, and marks the one that is shown', () => {
     render(<Navigation {...unfolded} tab="online-sources" onlineView="archive:publicDomain" />);
 
-    const shown = screen.getByRole('button', { name: 'Internet Archive: Public domain' });
+    const shown = screen.getByRole('button', { name: 'Archive.org: Public domain' });
 
     expect(shown.getAttribute('aria-current')).toBe('page');
-    expect(shown.getAttribute('title')).toBe('Internet Archive: Public domain');
-    expect(screen.getByRole('button', { name: 'Internet Archive: Live Music Archive' }).hasAttribute('aria-current')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Internet Archive' }).closest('div')?.className).not.toContain('active');
+    expect(shown.getAttribute('title')).toBe('Archive.org: Public domain');
+    expect(screen.getByRole('button', { name: 'Archive.org: Live music' }).hasAttribute('aria-current')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Archive.org' }).closest('div')?.className).not.toContain('active');
   });
 
   it('starts with the Internet Archive folded, and opens it with its welcome page on click', () => {
     const openOverview = vi.fn();
     render(<Navigation onlineOpen openOverview={openOverview} />);
-    const row = screen.getByRole('button', { name: 'Internet Archive' });
+    const row = screen.getByRole('button', { name: 'Archive.org' });
 
     expect(row.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('button', { name: /Internet Archive: / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Archive\.org: / })).toBeNull();
     fireEvent.click(row);
 
     expect(openOverview).toHaveBeenCalledWith('archive');
@@ -104,7 +104,7 @@ describe('Navigation', () => {
     const setGroupOpen = vi.fn();
     render(<Navigation {...unfolded} tab="overview" overviewGroup="archive" setGroupOpen={setGroupOpen} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Internet Archive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive.org' }));
 
     expect(setGroupOpen).toHaveBeenCalledWith('archive', false);
   });
@@ -112,7 +112,7 @@ describe('Navigation', () => {
   it('marks the folded Internet Archive while one of its collections is shown', () => {
     render(<Navigation {...unfolded} closedSources={['archive']} tab="online-sources" onlineView="archive:live" />);
 
-    expect(screen.getByRole('button', { name: 'Internet Archive' }).closest('div')?.className).toContain('active');
+    expect(screen.getByRole('button', { name: 'Archive.org' }).closest('div')?.className).toContain('active');
   });
 
   it('shows no section without a server, and loads the servers when it is shown', () => {
