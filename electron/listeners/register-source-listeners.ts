@@ -28,8 +28,6 @@ const browse = async (client: SourceClient, request: SourceBrowse) => {
       return client.artists();
     case 'albums':
       return client.albumsOf(request.id);
-    case 'tracks':
-      return client.tracksOf(request.id);
     case 'search':
       return client.search(request.query);
     case 'library':

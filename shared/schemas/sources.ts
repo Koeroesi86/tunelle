@@ -59,11 +59,10 @@ export type SourceServer = z.infer<typeof sourceServerSchema>;
 /** What the page sends to add or change a server: the password is sent once and never comes back */
 export const sourceServerInputSchema = sourceServerSchema.extend({ password: z.string().min(1).max(500) });
 
-/** What the page asks of a server to show: the artists, the albums of an artist, the tracks of an album, or a search */
+/** What the page asks of a server to show: the artists, the albums of an artist, or a search. The tracks of an album are a route (`/source/album`) */
 export const sourceBrowseSchema = z.discriminatedUnion('what', [
   z.object({ what: z.literal('artists'), serverId: serverIdSchema }),
   z.object({ what: z.literal('albums'), serverId: serverIdSchema, id: z.string().min(1).max(512) }),
-  z.object({ what: z.literal('tracks'), serverId: serverIdSchema, id: z.string().min(1).max(512) }),
   z.object({ what: z.literal('search'), serverId: serverIdSchema, query: z.string().trim().min(1).max(200) }),
   /** A page of everything a server has of a kind, in an order: the albums, the artists or the songs of a library */
   z.object({

@@ -185,6 +185,19 @@ describe('uiState reducer', () => {
     expect(run({ type: 'SELECT_ALBUM', payload: { album: null } }, state).selectedAlbum).toBeNull();
   });
 
+  it('fills the page of an album of a server with its answer, unless it was closed or another was opened', () => {
+    const loading = { path: 'plex:s:a', tracks: [] } as unknown as Album;
+    const album = { ...loading, duration: 60 };
+    const open = run({ type: 'SELECT_ALBUM', payload: { album: loading } });
+    const answered = { type: 'SOURCE_ALBUM_ANSWERED' as const, payload: { album, failed: true } };
+
+    expect(run(answered, open)).toMatchObject({ selectedAlbum: album, selectedAlbumFailed: true });
+    expect(run({ type: 'SELECT_ALBUM', payload: { album: null } }, open).selectedAlbum).toBeNull();
+    expect(run(answered).selectedAlbum).toBeNull();
+    const other = run({ type: 'SELECT_ALBUM', payload: { album: { path: 'plex:s:b' } as Album } }, open);
+    expect(run(answered, other)).toBe(other);
+  });
+
   it('leaves the page of the album when the view or the tab changes', () => {
     const open = run({ type: 'SELECT_ALBUM', payload: { album: { id: 'a' } as Album } });
 

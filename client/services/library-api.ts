@@ -76,7 +76,12 @@ export const fetchAlbum = ({ trackCount: _trackCount, ...album }: AlbumSummary):
       ? `/source/album?path=${encodeURIComponent(album.path)}`
       : `/library/album?path=${encodeURIComponent(album.path)}&title=${encodeURIComponent(album.title)}`,
     z.array(trackSchema)
-  ).then((tracks) => ({ ...album, tracks: tracks.map(toTrack) }));
+  ).then((tracks) => ({
+    ...album,
+    // a server does not tell the length of an album in its list, so it is the one of the tracks
+    duration: album.duration ?? (tracks.reduce((total, track) => total + (track.duration ?? 0), 0) || null),
+    tracks: tracks.map(toTrack),
+  }));
 
 /** The format and the loudness of a track as the player takes them, undefined for a track the library does not have or when the answer fails: a track plays as it is then */
 export const fetchTrackFormat = (path: string) => getJson(`/library/track?path=${encodeURIComponent(path)}`, trackFormatSchema).catch(() => undefined);

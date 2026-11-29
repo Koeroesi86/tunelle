@@ -41,9 +41,12 @@ describe('the lists of a source', () => {
   });
 
   it('keeps an empty answer as an empty list, which is not a list that is still loading', () => {
-    const request: SourceBrowse = { what: 'tracks', serverId, id: 'album' };
+    const request: SourceBrowse = { what: 'search', serverId, query: 'none' };
 
-    expect(storeAnswer(noSourceLists, servers, request, []).tracks[listKey(request)]).toMatchObject({ total: 0, pages: { 0: [] } });
+    expect(storeAnswer(noSourceLists, servers, request, { artists: [], albums: [], tracks: [] }).tracks[listKey(request)]).toMatchObject({
+      total: 0,
+      pages: { 0: [] },
+    });
   });
 
   it('fills the three lists from a search', () => {

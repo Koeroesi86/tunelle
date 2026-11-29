@@ -22,6 +22,8 @@ export interface AlbumDetailsActionSlot {
 
 interface AlbumDetailsProps {
   album: Album | null;
+  /** The tracks of the album could not be loaded */
+  failed?: boolean;
   playTracks: (tracks: Track[]) => void;
   /** Puts the tracks at the end of the queue, or right after the song that plays */
   addToQueue: (tracks: Track[], next: boolean) => void;
@@ -32,7 +34,7 @@ interface AlbumDetailsProps {
 }
 
 /** The page of an open album, over the library: its cover, what can be done with it and its tracks; Escape and the button on top go back */
-const AlbumDetails = ({ album, playTracks, addToQueue, renderActions, renderCoverMenu, close }: AlbumDetailsProps) => {
+const AlbumDetails = ({ album, failed, playTracks, addToQueue, renderActions, renderCoverMenu, close }: AlbumDetailsProps) => {
   const { t } = useTranslation();
   const resolveUrl = useResolveUrl();
   const titleId = useId();
@@ -90,22 +92,30 @@ const AlbumDetails = ({ album, playTracks, addToQueue, renderActions, renderCove
             <div className={style.actions}>{renderActions?.(album, { favouriteClass: style.favourite, playlistClass: style.addToPlaylist })}</div>
             <div className={style.meta}>
               {displayed.year && <span>{displayed.year}</span>}
-              <Time seconds={displayed.duration} />
+              {displayed.duration ? <Time seconds={displayed.duration} /> : null}
             </div>
-            <div className={style.playButtons}>
-              <button type="button" className={style.playAlbum} onClick={() => playTracks(displayed.tracks ?? [])}>
-                <FontAwesomeIcon icon={faPlay} size="sm" />
-                <span className={style.label}>{t('album.play')}</span>
-              </button>
-              <AddToQueue withLabel add={(tracks) => addToQueue(tracks, false)} getTracks={() => Promise.resolve(displayed.tracks ?? [])} />
-              <AddToQueue next withLabel add={(tracks) => addToQueue(tracks, true)} getTracks={() => Promise.resolve(displayed.tracks ?? [])} />
-            </div>
+            {/* nothing to play or queue until the tracks are there */}
+            {displayed.tracks?.length ? (
+              <div className={style.playButtons}>
+                <button type="button" className={style.playAlbum} onClick={() => playTracks(displayed.tracks ?? [])}>
+                  <FontAwesomeIcon icon={faPlay} size="sm" />
+                  <span className={style.label}>{t('album.play')}</span>
+                </button>
+                <AddToQueue withLabel add={(tracks) => addToQueue(tracks, false)} getTracks={() => Promise.resolve(displayed.tracks ?? [])} />
+                <AddToQueue next withLabel add={(tracks) => addToQueue(tracks, true)} getTracks={() => Promise.resolve(displayed.tracks ?? [])} />
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
       <div className={style.body}>
         {/* another album starts with its own text and results */}
         {renderCoverMenu?.(album)}
+        {failed && (
+          <div className={style.error} role="alert">
+            {t('album.loadFailed')}
+          </div>
+        )}
         <div className={style.tracks}>
           {displayed.tracks?.map((track) => (
             <div key={track.path} className={style.track}>

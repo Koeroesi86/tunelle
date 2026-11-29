@@ -18,6 +18,7 @@ vi.mock('../../components/library/album-view/AlbumView', () => ({
     </button>
   ),
 }));
+vi.mock('./source-album', () => ({ sourceAlbumActions: () => ({ openAlbum }) }));
 vi.mock('../../components/library/group-view/GroupView', () => ({
   default: ({ groups, openGroup }: { groups: { total?: number }; openGroup: (group: { key: string; name: string }) => void }) => (
     <button type="button" onClick={() => openGroup({ key: 'ar1', name: 'Bach' })}>
@@ -41,6 +42,8 @@ vi.mock('../../components/library/track-view/TrackView', () => ({
   ),
 }));
 
+const openAlbum = vi.hoisted(() => vi.fn());
+
 const serverId = '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11';
 const library = (kind: 'albums' | 'artists' | 'tracks', sort: 'recent' | 'title' = 'recent'): SourceBrowse => ({
   what: 'library',
@@ -63,18 +66,17 @@ const storeWith = (request: SourceBrowse, result: unknown) => {
 };
 
 describe('the containers of the lists of a source', () => {
-  it('give the albums that the server answered, and open one for both open and play', () => {
-    const open = vi.fn();
+  it('give the albums that the server answered, and open one as an album of a server', () => {
     const request = library('albums');
     const { store } = storeWith(request, { total: 7, items: [{ id: 'al1', title: 'A', artist: 'B', year: '' }] });
     const { getByRole } = render(
       <Provider store={store}>
-        <SourceAlbums request={request} open={open} />
+        <SourceAlbums request={request} />
       </Provider>
     );
 
     fireEvent.click(getByRole('button', { name: 'albums 7' }));
-    expect(open).toHaveBeenCalledWith({ id: 'al1' });
+    expect(openAlbum).toHaveBeenCalledWith({ id: 'al1' });
   });
 
   it('asks for a page of the list it shows', () => {
@@ -83,7 +85,7 @@ describe('the containers of the lists of a source', () => {
     spy.mockClear();
     const { getByRole } = render(
       <Provider store={store}>
-        <SourceAlbums request={request} open={vi.fn()} />
+        <SourceAlbums request={request} />
       </Provider>
     );
 

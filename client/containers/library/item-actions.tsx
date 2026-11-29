@@ -7,6 +7,7 @@ import type { TrackActionSlot } from '../../components/library/track-view-item/T
 import FavouriteButton from '../ui/favourite-button';
 import AddToPlaylist from './add-to-playlist';
 import { trackLabel } from '../../utils/track-label';
+import { isSourcePath } from '../../domain/source-track';
 import AddToQueue from './add-to-queue';
 import AlbumCoverMenu from './album-cover-menu';
 
@@ -41,12 +42,14 @@ export const serverTrackActions = (track: Track, { heartClass, actionClass }: Tr
   </>
 );
 
+/** An album of a server is not in the library: no playlist takes it and its cover is the server's */
 export const albumDetailsActions = (album: Album, { favouriteClass, playlistClass }: AlbumDetailsActionSlot): ReactNode => (
   <>
     <FavouriteButton item={albumFavourite(album)} className={favouriteClass} />
-    <AddToPlaylist source={album} className={playlistClass} />
+    {!isSourcePath(album.path) && <AddToPlaylist source={album} className={playlistClass} />}
   </>
 );
 
 /** Another album starts with its own text and results */
-export const albumCoverMenu = (album: Album): ReactNode => <AlbumCoverMenu key={album.id} path={album.path} title={album.title} artist={album.artist} />;
+export const albumCoverMenu = (album: Album): ReactNode =>
+  !isSourcePath(album.path) && <AlbumCoverMenu key={album.id} path={album.path} title={album.title} artist={album.artist} />;

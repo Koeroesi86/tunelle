@@ -52,6 +52,14 @@ describe('AlbumDetails', () => {
     expect(image.className).toContain('loaded');
   });
 
+  it('says that the tracks could not be loaded, and has nothing to play or queue then', () => {
+    render(<AlbumDetails album={{ ...album, duration: null, tracks: [] }} failed {...baseProps} />);
+
+    expect(screen.getByRole('alert').textContent).toContain('could not be loaded');
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Back to the albums']);
+    expect(screen.queryByText('00:00:00')).toBeNull();
+  });
+
   it('shows the format of each track', () => {
     setup({ ...album, tracks: [{ ...album.tracks![0], codec: 'FLAC', lossless: 1, bitDepth: 24, sampleRate: 96000 }] });
 

@@ -1,6 +1,6 @@
 # Favourites of server tracks and albums
 
-A track of a [server](sources.md) is liked from its row in the Songs and track lists of a server, and from Now playing; an album from the corner of its cover. The app keeps the favourite, the server is not told of it (a starred item of the server is another thing, which is not read or written).
+A track of a [server](sources.md) is liked from its row in the Songs list and the search of a server, and from Now playing; an album from the corner of its cover and from its page, whose rows have no like button, as on a local album. The app keeps the favourite, the server is not told of it (a starred item of the server is another thing, which is not read or written).
 
 - The key is the kind of the server as the `source` (`subsonic`, `jellyfin`, `plex`), the kind `track` and the path of the track (`<source>:<serverId>:<id>`) as the id. The snapshot is the track, which is all it takes to play it again.
 - An album has the kind `album` and its path as the id (`<source>:<serverId>:<albumId>`), as the album id alone is only one on that server. The snapshot is the summary of its tile.

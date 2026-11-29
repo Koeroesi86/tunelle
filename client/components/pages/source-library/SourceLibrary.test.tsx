@@ -1,18 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { AlbumSummary } from '@shared/types/library';
 import type { SourceBrowse, SourceServerInfo } from '@shared/schemas/sources';
 import { browseKey, pageRequest } from '../../../domain/source-library';
 import SourceLibrary from './SourceLibrary';
 
-const album = { id: 'al1', title: 'Goldberg' } as AlbumSummary;
-
 // the lists are tested with their containers; here they show the request they were given
-const renderAlbums = (request: SourceBrowse, open: (album: AlbumSummary) => void) => (
-  <button type="button" data-testid="albums" onClick={() => open(album)}>
-    {JSON.stringify(request)}
-  </button>
-);
+const renderAlbums = (request: SourceBrowse) => <div data-testid="albums">{JSON.stringify(request)}</div>;
 const renderArtists = (request: SourceBrowse, open: (artist: { id: string; name: string }) => void) => (
   <button type="button" data-testid="artists" onClick={() => open({ id: 'ar1', name: 'Bach' })}>
     {JSON.stringify(request)}
@@ -81,18 +74,13 @@ describe('SourceLibrary', () => {
     expect(shown('artists')).toEqual({ what: 'artists', serverId: home.id });
   });
 
-  it('opens the albums of an artist and the tracks of an album, and goes back step by step', () => {
+  it('opens the albums of an artist, and goes back', () => {
     setup('artists');
 
     fireEvent.click(screen.getByTestId('artists'));
     expect(shown('albums')).toEqual({ what: 'albums', serverId: home.id, id: 'ar1' });
     expect(screen.getByText('Bach')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('albums'));
-    expect(shown('tracks')).toEqual({ what: 'tracks', serverId: home.id, id: 'al1' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(shown('albums')).toMatchObject({ what: 'albums' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(shown('artists')).toMatchObject({ what: 'library', kind: 'artists' });
   });

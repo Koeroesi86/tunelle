@@ -16,6 +16,13 @@ describe('the container of AlbumDetails', () => {
     expect(propsOf(View)).toMatchObject({ album: null, renderActions: albumDetailsActions, renderCoverMenu: albumCoverMenu });
   });
 
+  it('says that the tracks of the album could not be loaded', () => {
+    const album = { id: 'al1', path: '/music/a', title: 'A', artist: 'B', year: '', cover: null, duration: null, tracks: [] };
+    renderContainer(<Container />, (state) => ({ ...state, uiState: { ...state.uiState, selectedAlbum: album, selectedAlbumFailed: true } }));
+
+    expect(propsOf(View)).toMatchObject({ album, failed: true });
+  });
+
   it('plays and queues tracks and closes the album', () => {
     const tracks = [aTrack({ path: '/music/a.flac' })];
     const { sent } = renderContainer(<Container />);
