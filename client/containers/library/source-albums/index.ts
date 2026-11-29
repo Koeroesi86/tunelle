@@ -24,6 +24,7 @@ const mapState = (state: RootState, { request }: OwnProps) => {
   return {
     albums,
     coverSize: state.uiState.coverSize,
+    awaitedAlbum: state.uiState.awaitedAlbum,
     search: 'query' in request ? request.query || undefined : undefined,
     loadingFromArchive: request.what === 'archive' && albums.total === undefined && !failed,
   };

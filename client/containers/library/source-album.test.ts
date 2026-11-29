@@ -36,30 +36,11 @@ describe('the actions of an album of a server', () => {
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'SOURCE_ALBUM_ANSWERED', payload: { album: unloaded, failed: true } });
   });
 
-  it('plays the tracks without opening the page', async () => {
-    vi.mocked(fetchAlbum).mockResolvedValue(opened);
+  it('asks for the album to be played, and leaves the page', () => {
     const dispatch = vi.fn();
 
-    await sourceAlbumActions(dispatch).playAlbum(summary);
+    sourceAlbumActions(dispatch).playAlbum(summary);
 
-    expect(dispatch.mock.calls).toEqual([[{ type: 'PLAY_TRACKS', payload: { tracks } }]]);
-  });
-
-  it('opens the page of an album without tracks instead of playing it', async () => {
-    vi.mocked(fetchAlbum).mockResolvedValue({ ...rest, tracks: [] });
-    const dispatch = vi.fn();
-
-    await sourceAlbumActions(dispatch).playAlbum(summary);
-
-    expect(dispatch.mock.calls).toEqual([[{ type: 'SELECT_ALBUM', payload: { album: unloaded } }]]);
-  });
-
-  it('opens the page of an album that could not be played, to say so', async () => {
-    vi.mocked(fetchAlbum).mockRejectedValue(new Error('gone'));
-    const dispatch = vi.fn();
-
-    await sourceAlbumActions(dispatch).playAlbum(summary);
-
-    expect(dispatch.mock.calls).toEqual([[{ type: 'SELECT_ALBUM', payload: { album: unloaded, failed: true } }]]);
+    expect(dispatch.mock.calls).toEqual([[{ type: 'PLAY_SOURCE_ALBUM', payload: { album: summary } }]]);
   });
 });

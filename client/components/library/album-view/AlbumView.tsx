@@ -41,6 +41,8 @@ interface AlbumViewProps {
   /** The tracks of an album are not in the list, the container fetches them where the album is from */
   openAlbum: (album: AlbumSummary) => void;
   playAlbum: (album: AlbumSummary) => void;
+  /** The path of the album that is waited for to be played */
+  awaitedAlbum?: string;
   loadPage: (page: number) => void;
   /** The pages after the window that are fetched as well, so they are there before the scroll gets to them; none for the local library */
   pagesAhead?: number;
@@ -60,6 +62,7 @@ interface AlbumViewProps {
 const AlbumView = ({
   openAlbum,
   playAlbum,
+  awaitedAlbum,
   albums,
   sort,
   selected = noFolders,
@@ -128,6 +131,7 @@ const AlbumView = ({
                     renderActions={renderActions}
                     selectAlbum={openAlbum}
                     playAlbum={playAlbum}
+                    loading={album.path === awaitedAlbum}
                     tile={tileProps(index)}
                   />
                 ) : (

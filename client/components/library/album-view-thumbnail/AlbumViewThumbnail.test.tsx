@@ -44,6 +44,23 @@ describe('AlbumViewThumbnail', () => {
     await expectNoViolations(container);
   });
 
+  it('says that it loads while its tracks are waited for, without a violation', async () => {
+    const { container } = renderTile({ loading: true });
+    const play = screen.getByRole('button', { name: 'Play Night Shift' });
+
+    expect(screen.getByRole('status').textContent).toBe('Loading Night Shift…');
+    expect(play.getAttribute('aria-busy')).toBe('true');
+    expect(play.getAttribute('aria-disabled')).toBe('true');
+    await expectNoViolations(container);
+  });
+
+  it('says nothing of loading otherwise', () => {
+    renderTile();
+
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play Night Shift' }).getAttribute('aria-disabled')).not.toBe('true');
+  });
+
   it('is a tile of the grid that opens on Enter, and its buttons are tab stops only on the tab stop tile', () => {
     const selectAlbum = vi.fn();
     renderTile({ selectAlbum, tile: { 'data-tile-index': 3, tabIndex: -1 } });

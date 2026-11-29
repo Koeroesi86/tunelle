@@ -42,6 +42,8 @@ export interface UiState extends PersistedSettings {
   selectedAlbumFailed?: boolean;
   /** The album page that is open waits for its tracks; not saved */
   selectedAlbumLoading?: boolean;
+  /** The path of the album of a server that is to be played once its tracks arrive; not saved */
+  awaitedAlbum?: string;
   /** Why the last cover picked for an album could not be used, undefined when it could or nothing was picked; not saved */
   albumCoverFailure: AlbumCoverFailure | undefined;
   /** What the last search of a cover found, undefined until it answers or when nothing was searched; not saved */
@@ -294,6 +296,8 @@ export type AppAction =
   | PayloadAction<'SELECT_ALBUM', { album: Album | null; failed?: boolean; loading?: boolean }>
   | PayloadAction<'SOURCE_ALBUM_ANSWERED', { album: Album; failed?: boolean }>
   | PayloadAction<'PLAY_TRACKS', { tracks: Track[] }>
+  | PayloadAction<'PLAY_SOURCE_ALBUM', { album: AlbumSummary }>
+  | { type: 'SOURCE_ALBUM_PLAY_ANSWERED' }
   | EmptyAction<'CLEAR_QUEUE'>
   | PayloadAction<'ADD_TO_QUEUE', { tracks: Track[] }>
   | PayloadAction<'PLAY_NEXT', { tracks: Track[] }>

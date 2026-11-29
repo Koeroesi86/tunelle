@@ -47,6 +47,15 @@ describe('AlbumView', () => {
     expect(container.querySelector('[title^="The folder cannot be reached"]')).not.toBeNull();
   });
 
+  it('shows the album that is waited for as loading', () => {
+    const albums = storePage(createPageCache<AlbumSummary>(), 0, [album(1), album(2)], 2);
+
+    render(<AlbumView {...baseProps} albums={albums} awaitedAlbum="/music/2" />);
+
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Play Album' }).map((button) => button.getAttribute('aria-busy'))).toEqual(['false', 'true']);
+  });
+
   it('says that nothing matches the search', () => {
     render(<AlbumView {...baseProps} albums={empty} search="halo" />);
 

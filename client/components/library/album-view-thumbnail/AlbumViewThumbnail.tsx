@@ -26,13 +26,15 @@ interface AlbumViewThumbnailProps {
   renderActions?: (album: AlbumSummary, slot: AlbumActionSlot) => ReactNode;
   selectAlbum: (album: AlbumSummary) => void;
   playAlbum: (album: AlbumSummary) => void;
+  /** The album was asked to play and its tracks are waited for */
+  loading?: boolean;
   /** The place in the grid of the arrow keys: the tile takes the focus, and its buttons are tab stops only while it is the tab stop */
   tile?: TileProps;
 }
 
 const noFolders: string[] = [];
 
-const AlbumViewThumbnail = ({ album, offlineFolders = noFolders, renderActions, selectAlbum, playAlbum, tile }: AlbumViewThumbnailProps) => {
+const AlbumViewThumbnail = ({ album, offlineFolders = noFolders, renderActions, selectAlbum, playAlbum, loading, tile }: AlbumViewThumbnailProps) => {
   const { t } = useTranslation();
   const resolveUrl = useResolveUrl();
   const offline = isOffline(`${album.path}/`, offlineFolders);
@@ -72,14 +74,21 @@ const AlbumViewThumbnail = ({ album, offlineFolders = noFolders, renderActions, 
             className={style.play}
             tabIndex={tabIndex}
             aria-label={t('albums.play', { title: album.title })}
+            aria-busy={loading}
+            aria-disabled={loading}
             onClick={(event) => {
               event.stopPropagation();
               playAlbum(album);
             }}
             onDoubleClick={(event) => event.stopPropagation()}
           >
-            <FaPlay aria-hidden />
+            {loading ? <span className={style.spinner} aria-hidden="true" /> : <FaPlay aria-hidden />}
           </button>
+          {loading && (
+            <span className={style.visuallyHidden} role="status">
+              {t('albums.loading', { title: album.title })}
+            </span>
+          )}
         </div>
       </div>
       <button
