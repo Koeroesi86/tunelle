@@ -29,7 +29,7 @@ interface TunelleDeps {
   getDatabase: () => Database | undefined;
   radio: RadioStreamDeps & { getArt?: (key: string) => RadioArtImage | undefined; getLogo?: (uuid: string) => Promise<RadioArtImage | undefined> };
   /** The servers of the user, which the audio and the covers of their tracks come from */
-  sources: Pick<Sources, 'clientOf'>;
+  sources: Pick<Sources, 'playerOf'>;
   /** The folder of the built page */
   appRoot: string;
   /** The origin of the dev server, the page of a development run is not served from here and asks across origins */

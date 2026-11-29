@@ -1,0 +1,365 @@
+import { EventEmitter } from 'node:events';
+import { PassThrough, Readable } from 'node:stream';
+import type { IncomingMessage } from 'node:http';
+import { request } from 'node:https';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createArchiveClient } from './archive-client';
+
+vi.mock('node:https', () => ({ request: vi.fn() }));
+
+const respond = (body: Readable, statusCode: number, headers: IncomingMessage['headers']) =>
+  Object.assign(body, { statusCode, headers }) as unknown as IncomingMessage;
+const answer = (body: string | Buffer, statusCode = 200, headers: IncomingMessage['headers'] = {}) =>
+  respond(Readable.from([Buffer.from(body)]), statusCode, headers);
+const json = (body: object) => answer(JSON.stringify(body), 200, { 'content-type': 'application/json' });
+const redirect = (location: string) => answer('', 302, { location });
+
+const outgoing = () => Object.assign(new EventEmitter(), { end: vi.fn(), destroy: vi.fn(), setTimeout: vi.fn() });
+
+/** Makes the next request answer with this response; an abort of the request ends the body, as it does in Node */
+const reply = (response: IncomingMessage) =>
+  vi.mocked(request).mockImplementationOnce((_url, options, callback) => {
+    const { signal } = options as { signal?: AbortSignal };
+    signal?.addEventListener('abort', () => response.destroy(new Error('aborted')));
+    queueMicrotask(() => (callback as (response: IncomingMessage) => void)(response));
+    return outgoing() as never;
+  });
+
+const asked = () => vi.mocked(request).mock.calls.map(([url]) => String(url));
+const askedUrl = (call = 0) => new URL(asked()[call]);
+const askedHeaders = (call = 0) => (vi.mocked(request).mock.calls[call][1] as { headers: Record<string, string> }).headers;
+
+/** The result of a call after the waits between the requests have passed */
+const paced = async <T>(call: Promise<T>) => {
+  const settled = call.then(
+    (value) => () => value,
+    (error: unknown) => () => {
+      throw error;
+    }
+  );
+  await vi.advanceTimersByTimeAsync(5000);
+  return (await settled)();
+};
+
+const client = () => createArchiveClient('Tunelle/1.0');
+const signal = () => new AbortController().signal;
+const found = (numFound: number, docs: object[] = []) => json({ response: { numFound, docs } });
+const item = (files: object[], metadata: object = { title: 'Barton Hall', creator: 'Grateful Dead', date: '1977-05-08' }) => json({ metadata, files });
+const tracksOf = (files: object[]) => {
+  reply(item(files));
+  return paced(client().tracksOf('gd77'));
+};
+
+let test = 0;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  // a day of its own, so the turns that an earlier test took are long over
+  vi.setSystemTime(++test * 86_400_000);
+  vi.mocked(request).mockReset();
+});
+afterEach(() => void vi.useRealTimers());
+
+describe('the search of the Internet Archive', () => {
+  it('asks for the most downloaded items of the choice when nothing is typed', async () => {
+    reply(found(1, [{ identifier: 'gd77', title: 'Barton Hall', creator: ['Grateful Dead', 'Guest'], date: '1977-05-08T00:00:00Z' }]));
+
+    const page = await paced(client().search('live', '  ', 40, 20));
+
+    const { origin, pathname, searchParams } = askedUrl();
+    expect(origin + pathname).toBe('https://archive.org/advancedsearch.php');
+    expect(searchParams.get('q')).toBe('collection:etree');
+    expect(searchParams.getAll('fl[]')).toEqual(['identifier', 'title', 'creator', 'date']);
+    expect(searchParams.get('sort[]')).toBe('downloads desc');
+    expect(Object.fromEntries(searchParams)).toMatchObject({ rows: '20', page: '3', output: 'json' });
+    expect(askedHeaders()).toEqual({ 'User-Agent': 'Tunelle/1.0' });
+    expect(page).toEqual({
+      total: 1,
+      items: [{ id: 'gd77', title: 'Barton Hall', artist: 'Grateful Dead, Guest', year: '1977', coverArt: 'gd77' }],
+    });
+  });
+
+  it('keeps what is typed from widening the choice', async () => {
+    reply(found(0));
+
+    await paced(client().search('publicDomain', 'Don’t*) OR (collection:movies -piano "Café', 0, 20));
+
+    expect(askedUrl().searchParams.get('q')).toBe('(don’t or collection movies piano café) AND mediatype:audio AND licenseurl:*publicdomain*');
+    expect(askedUrl().searchParams.has('sort[]')).toBe(false);
+  });
+
+  it('names an item without a title or a date by its identifier', async () => {
+    reply(found(1, [{ identifier: 'untitled' }]));
+
+    const { items } = await paced(client().search('live', '', 0, 20));
+
+    expect(items).toEqual([{ id: 'untitled', title: 'untitled', artist: '', year: '', coverArt: 'untitled' }]);
+  });
+
+  it('counts no more than the pages that the Archive answers, and asks for none past them', async () => {
+    reply(found(45_000));
+
+    expect(await paced(client().search('live', '', 0, 30))).toMatchObject({ total: 9990 });
+    expect(await paced(client().search('live', '', 9990, 30))).toEqual({ items: [] });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['not JSON', answer('<html>'), /JSON/],
+    ['another shape', json({ error: 'RANGE_OUT_OF_BOUNDS' }), /response/],
+    ['a status outside 200-299', answer('Broken', 500), /archive\.org answered 500/],
+    ['a redirect to another host', redirect('https://evil.example/search'), /somewhere else/],
+  ])('fails for an answer that is %s', async (_what, response, message) => {
+    reply(response);
+
+    await expect(paced(client().search('live', '', 0, 20))).rejects.toThrow(message);
+  });
+
+  it('fails when the Archive does not answer in time', async () => {
+    const sent = outgoing();
+    sent.destroy.mockImplementation((error: Error) => sent.emit('error', error));
+    vi.mocked(request).mockImplementationOnce(() => {
+      queueMicrotask(() => sent.emit('timeout'));
+      return sent as never;
+    });
+
+    await expect(paced(client().search('live', '', 0, 20))).rejects.toThrow('archive.org did not answer');
+  });
+
+  it('fails when the answer starts and does not end', async () => {
+    reply(respond(new PassThrough(), 200, {}));
+    const failure = expect(client().search('live', '', 0, 20)).rejects.toThrow('aborted');
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await failure;
+  });
+
+  it('asks again after the wait that a 429 names', async () => {
+    reply(answer('', 429, { 'retry-after': '3' }));
+    reply(found(0));
+    const page = client().search('live', '', 0, 20);
+
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(request).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await page).toEqual({ total: 0, items: [] });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the tracks of an item', () => {
+  it('are the files of the format, with what the item and the file tell', async () => {
+    const tracks = await tracksOf([{ name: 'disc 1/01:intro.flac', format: 'Flac', title: 'Intro', track: '1/17', length: '96.98' }]);
+
+    expect(asked()).toEqual(['https://archive.org/metadata/gd77']);
+    expect(tracks).toEqual([
+      {
+        path: 'archive:gd77:disc 1/01:intro.flac',
+        title: 'Intro',
+        artist: 'Grateful Dead',
+        album: 'Barton Hall',
+        year: '1977',
+        track: '1',
+        disk: '',
+        genre: '',
+        picture: null,
+        duration: 96.98,
+        codec: 'FLAC',
+        bitrate: null,
+        lossless: 1,
+      },
+    ]);
+  });
+
+  it('fall back to the name of the file, the creator of the file and the identifier', async () => {
+    reply(item([{ name: 'set/t01.flac', format: 'Flac', creator: 'Guest' }], {}));
+
+    expect(await paced(client().tracksOf('gd77'))).toMatchObject([{ title: 't01', artist: 'Guest', album: 'gd77', year: '', track: '', duration: null }]);
+  });
+
+  it.each([
+    ['01:37', 97],
+    ['1:02:03', 3723],
+    ['unknown', null],
+  ])('read the length %s', async (length, duration) => {
+    expect(await tracksOf([{ name: 'a.flac', format: 'Flac', length }])).toMatchObject([{ duration }]);
+  });
+
+  it.each([
+    [['VBR MP3', 'Ogg Vorbis', 'Flac'], 'Flac', 'FLAC', 1],
+    [['Flac', '24bit Flac'], '24bit Flac', 'FLAC', 1],
+    [['64Kbps MP3', 'Ogg Vorbis', 'VBR MP3'], 'VBR MP3', 'MP3', 0],
+    [['64Kbps MP3', '128Kbps MP3'], '128Kbps MP3', 'MP3', 0],
+    [['Shorten', 'Ogg Vorbis'], 'Ogg Vorbis', 'VORBIS', 0],
+  ])('are of one format of %j: %s', async (formats, chosen, codec, lossless) => {
+    const tracks = await tracksOf(formats.map((format) => ({ name: `${format}.audio`, format })));
+
+    expect(tracks).toMatchObject([{ title: chosen, codec, lossless }]);
+    expect(tracks).toHaveLength(1);
+  });
+
+  it('are not the files that the Archive does not hand out', async () => {
+    const tracks = await tracksOf([
+      { name: 'a.flac', format: 'Flac', private: 'true' },
+      { name: 'b.flac', format: 'Flac', private: true },
+      { name: 'a.mp3', format: 'VBR MP3' },
+    ]);
+
+    expect(tracks).toMatchObject([{ path: 'archive:gd77:a.mp3', lossless: 0 }]);
+  });
+
+  it('leave out a file whose name makes no path', async () => {
+    const tracks = await tracksOf([
+      { name: '../secret.flac', format: 'Flac' },
+      { name: 'a.flac', format: 'Flac' },
+    ]);
+
+    expect(tracks).toMatchObject([{ path: 'archive:gd77:a.flac' }]);
+  });
+
+  it('are none for an item with nothing that plays', async () => {
+    expect(await tracksOf([{ name: 'a.shn', format: 'Shorten' }, { name: 'info.txt' }])).toEqual([]);
+  });
+
+  it('follow their numbers when each has its own', async () => {
+    const tracks = await tracksOf([
+      { name: 'ending.flac', format: 'Flac', track: '2' },
+      { name: 'opening.flac', format: 'Flac', track: '1' },
+    ]);
+
+    expect(tracks.map(({ title }) => title)).toEqual(['opening', 'ending']);
+  });
+
+  it('follow their names when the numbers start again on each disc', async () => {
+    const names = ['d2t01.flac', 'd1t10.flac', 'd1t2.flac'];
+
+    const tracks = await tracksOf(names.map((name, index) => ({ name, format: 'Flac', track: String(index % 2) })));
+
+    expect(tracks.map(({ title }) => title)).toEqual(['d1t2', 'd1t10', 'd2t01']);
+  });
+
+  it('are not there for an item that is gone', async () => {
+    reply(json({}));
+
+    await expect(paced(client().tracksOf('gone'))).rejects.toThrow('The Archive has no item gone');
+  });
+
+  it('are not asked for with an id that is none', async () => {
+    await expect(client().tracksOf('../etc')).rejects.toThrow();
+    expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe('the audio of a track', () => {
+  const stream = (id = 'gd77:disc 1/#1?.flac', range?: string) => paced(client().stream(id, range, signal()));
+
+  it('comes from the download address, through its redirect, with the range of the player', async () => {
+    reply(redirect('https://ia800609.us.archive.org/9/items/gd77/a.flac'));
+    reply(answer('audio', 206, { 'content-type': 'audio/flac', 'content-range': 'bytes 10-14/20' }));
+
+    const response = await stream(undefined, 'bytes=10-');
+
+    expect(asked()).toEqual(['https://archive.org/download/gd77/disc%201/%231%3F.flac', 'https://ia800609.us.archive.org/9/items/gd77/a.flac']);
+    expect(askedHeaders(1)).toEqual({ 'User-Agent': 'Tunelle/1.0', Range: 'bytes=10-' });
+    expect(response.status).toBe(206);
+    expect(response.headers.get('content-range')).toBe('bytes 10-14/20');
+    expect(await response.text()).toBe('audio');
+  });
+
+  it('follows a redirect that names no host', async () => {
+    reply(redirect('/other/a.flac'));
+    reply(answer('audio'));
+
+    await stream();
+
+    expect(asked()[1]).toBe('https://archive.org/other/a.flac');
+  });
+
+  it.each([
+    'https://evil.example/a.flac',
+    'https://archive.org.evil.example/a.flac',
+    'https://evilarchive.org/a.flac',
+    'http://ia800609.us.archive.org/a.flac',
+    'https://ia800609.us.archive.org:8443/a.flac',
+    'https://user@archive.org/a.flac',
+    'file:///etc/passwd',
+  ])('is not found when it is redirected to %s, which is not asked', async (location) => {
+    reply(redirect(location));
+
+    expect((await stream()).status).toBe(404);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not found when a later redirect leaves the Archive', async () => {
+    reply(redirect('https://ia1.us.archive.org/a.flac'));
+    reply(redirect('https://evil.example/a.flac'));
+
+    expect((await stream()).status).toBe(404);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not found after too many redirects', async () => {
+    Array.from({ length: 5 }, () => reply(redirect('https://archive.org/again')));
+
+    expect((await stream()).status).toBe(404);
+    expect(request).toHaveBeenCalledTimes(5);
+  });
+
+  it('is not found for a redirect that names no address', async () => {
+    reply(answer('', 302));
+
+    expect((await stream()).status).toBe(404);
+  });
+
+  it.each(['gd77', '../etc:passwd', 'gd77:../../metadata/x', 'gd77:a//b'])('is not asked for the id %s', async (id) => {
+    expect((await stream(id)).status).toBe(404);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('is not found when the answer is a page', async () => {
+    reply(answer('<html>', 503, { 'content-type': 'text/html', 'retry-after': '0' }));
+    reply(answer('<html>', 503, { 'content-type': 'text/html', 'retry-after': '0' }));
+    reply(answer('<html>', 503, { 'content-type': 'text/html' }));
+
+    expect((await stream()).status).toBe(404);
+  });
+
+  it('ends with an error that the reader gets when it fails midway', async () => {
+    const body = new PassThrough();
+    reply(respond(body, 200, { 'content-type': 'audio/flac' }));
+    const response = await stream();
+    const reader = response.body!.getReader();
+    body.write('start');
+    await reader.read();
+
+    body.destroy(new Error('socket hang up'));
+
+    await expect(reader.read()).rejects.toThrow('socket hang up');
+  });
+});
+
+describe('the cover of an item', () => {
+  it('is the picture of the item, also when asked for with a track', async () => {
+    reply(answer('picture', 200, { 'content-type': 'image/jpeg' }));
+
+    const response = await paced(client().cover('gd77:a.flac', signal()));
+
+    expect(asked()).toEqual(['https://archive.org/services/img/gd77']);
+    expect(await response.text()).toBe('picture');
+  });
+
+  it('ends with an error when it is longer than a picture may be', async () => {
+    reply(answer(Buffer.alloc(16 * 1024 ** 2 + 1), 200, { 'content-type': 'image/jpeg' }));
+
+    const response = await paced(client().cover('gd77', signal()));
+
+    await expect(response.arrayBuffer()).rejects.toThrow('too long');
+  });
+
+  it('is not asked for with an id that is none', async () => {
+    expect((await client().cover('..', signal())).status).toBe(404);
+    expect(request).not.toHaveBeenCalled();
+  });
+});

@@ -5,7 +5,11 @@ import { downloadSource, stalled } from './source-download';
 import { servePlayable } from './serve-track';
 import { downloadedFormat } from './source-format';
 import { isHeld } from './held-files';
+import { request as httpsRequest } from 'node:https';
+import type { IncomingMessage } from 'node:http';
+import { createServices } from '../services/sources/services';
 
+vi.mock('node:https', () => ({ request: vi.fn() }));
 vi.mock('./decoded-track', () => ({ arrivalOf: vi.fn() }));
 vi.mock('./source-download', () => ({ downloadSource: vi.fn(), stalled: Symbol('stalled') }));
 vi.mock('./serve-track', () => ({ servePlayable: vi.fn() }));
@@ -14,8 +18,8 @@ vi.mock('./source-format', () => ({ downloadedFormat: vi.fn() }));
 const serverId = '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11';
 const path = `subsonic:${serverId}:song:1`;
 const client = { stream: vi.fn(), cover: vi.fn(), tracksOf: vi.fn() };
-const clientOf = vi.fn();
-const sources = { clientOf };
+const playerOf = vi.fn();
+const sources = { playerOf };
 const ask = (headers: Record<string, string> = {}, query = '') => new Request(`tunelle://app/source/audio${query}`, { headers });
 
 describe('serveSource', () => {
@@ -24,7 +28,7 @@ describe('serveSource', () => {
     vi.mocked(servePlayable).mockReset().mockResolvedValue(new Response('wav'));
     client.stream.mockReset().mockResolvedValue(new Response('audio', { status: 206 }));
     client.cover.mockReset().mockResolvedValue(new Response('cover'));
-    clientOf.mockReset().mockResolvedValue(client);
+    playerOf.mockReset().mockResolvedValue(client);
     vi.mocked(downloadedFormat).mockReset().mockResolvedValue({ codec: 'ALAC', bitDepth: 24 });
   });
 
@@ -33,7 +37,7 @@ describe('serveSource', () => {
 
     const response = await serveSource('audio', path, request, sources);
 
-    expect(clientOf).toHaveBeenCalledWith(serverId);
+    expect(playerOf).toHaveBeenCalledWith(serverId);
     expect(client.stream).toHaveBeenCalledWith('song:1', 'bytes=10-', request.signal);
     expect(response.status).toBe(206);
   });
@@ -143,12 +147,12 @@ describe('serveSource', () => {
     'is not found for the path %j, and no server is asked',
     async (bad) => {
       expect((await serveSource('audio', bad, ask(), sources)).status).toBe(404);
-      expect(clientOf).not.toHaveBeenCalled();
+      expect(playerOf).not.toHaveBeenCalled();
     }
   );
 
   it('is not found for a server that the user has not added', async () => {
-    clientOf.mockResolvedValue(undefined);
+    playerOf.mockResolvedValue(undefined);
 
     expect((await serveSource('audio', path, ask(), sources)).status).toBe(404);
     expect(client.stream).not.toHaveBeenCalled();
@@ -191,7 +195,7 @@ describe('serveSource', () => {
 describe('serveSourceAlbum', () => {
   beforeEach(() => {
     client.tracksOf.mockReset().mockResolvedValue([{ title: 'One' }]);
-    clientOf.mockReset().mockResolvedValue(client);
+    playerOf.mockReset().mockResolvedValue(client);
   });
 
   it('answers the tracks of the album from its server', async () => {
@@ -204,7 +208,7 @@ describe('serveSourceAlbum', () => {
   it('is not found for a path of no server', async () => {
     expect((await serveSourceAlbum('/music', sources)).status).toBe(404);
     expect((await serveSourceAlbum(null, sources)).status).toBe(404);
-    clientOf.mockResolvedValue(undefined);
+    playerOf.mockResolvedValue(undefined);
     expect((await serveSourceAlbum(path, sources)).status).toBe(404);
   });
 
@@ -212,7 +216,37 @@ describe('serveSourceAlbum', () => {
     client.tracksOf.mockRejectedValue(new Error('offline'));
     expect((await serveSourceAlbum(path, sources)).status).toBe(502);
 
-    clientOf.mockRejectedValue(new Error('unreadable'));
+    playerOf.mockRejectedValue(new Error('unreadable'));
     expect((await serveSourceAlbum(path, sources)).status).toBe(502);
   });
+});
+
+describe('serveSource for the Internet Archive', () => {
+  const services = createServices('Tunelle/1.0');
+  const archive = { playerOf: async (id: string) => services.get(id) };
+  const redirectTo = (location: string) =>
+    vi.mocked(httpsRequest).mockImplementationOnce((_url, _options, callback) => {
+      const response = { statusCode: 302, headers: { location }, destroy: vi.fn() } as unknown as IncomingMessage;
+      queueMicrotask(() => (callback as (response: IncomingMessage) => void)(response));
+      return { on: vi.fn(), end: vi.fn(), setTimeout: vi.fn() } as never;
+    });
+
+  beforeEach(() => vi.mocked(httpsRequest).mockReset());
+
+  it('refuses a host that the Archive did not name, also through a redirect', async () => {
+    redirectTo('https://evil.example/a.mp3');
+
+    const response = await serveSource('audio', 'archive:item:a.mp3', ask(), archive);
+
+    expect(response.status).toBe(404);
+    expect(vi.mocked(httpsRequest).mock.calls.map(([url]) => String(url))).toEqual(['https://archive.org/download/item/a.mp3']);
+  });
+
+  it.each(['archive:item:../../a', 'archive:https://evil.example', `archive:${serverId}/..`, 'other:item:a.mp3'])(
+    'asks nothing for the path %s',
+    async (path) => {
+      expect((await serveSource('audio', path, ask(), archive)).status).toBe(404);
+      expect(httpsRequest).not.toHaveBeenCalled();
+    }
+  );
 });

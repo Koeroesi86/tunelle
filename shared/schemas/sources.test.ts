@@ -25,6 +25,29 @@ describe('the path of a track of a server', () => {
   });
 });
 
+describe('the path of the Internet Archive', () => {
+  it.each(['gd77-05-08.sbd.shnf', 'gd77:t01.flac', 'gd77:disc 1/01: intro.flac'])('is archive and the id %j, and goes back to them', (id) => {
+    const path = `archive:${id}`;
+
+    expect(sourcePathSchema.parse(path)).toEqual({ source: 'archive', serverId: 'archive', id });
+    expect(toSourcePath(sourcePathSchema.parse(path))).toBe(path);
+  });
+
+  it.each([
+    'archive:',
+    'archive:..',
+    'archive:.hidden',
+    'archive:a/b',
+    'archive:gd77:',
+    'archive:gd77:../x',
+    'archive:gd77:a/./b',
+    'archive:gd77:/a',
+    `archive:gd77:${'a'.repeat(512)}`,
+  ])('is not the path %j', (path) => {
+    expect(sourcePathSchema.safeParse(path).success).toBe(false);
+  });
+});
+
 describe('a server as the page sends it', () => {
   const input = { id: serverId, kind: 'subsonic', name: ' Home ', url: 'https://music.example.com/navidrome/', username: 'me', password: 'secret' };
 

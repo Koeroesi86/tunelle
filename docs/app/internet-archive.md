@@ -1,0 +1,55 @@
+# The Internet Archive
+
+Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music Archive and the public-domain audio of [archive.org](https://archive.org), with no account or key. It is a service, not a server of the user ([sources.md](sources.md#a-service)). The client, the routes and playback are there; **no page of the app shows it yet**.
+
+## Terms
+
+Read on 2026-11-29:
+
+- The [Terms of Use](https://archive.org/about/terms) are dated 31 December 2014. The page needs JavaScript; its text is also at `https://archive.org/metadata/ia-page-terms`, which is what was read. Access is "provided at no cost to you and is granted for scholarship and research purposes only", use is limited to "noninfringing or fair use under copyright law", use under a declared Creative Commons or other licence is allowed, and research publications are asked to list the Archive. Music, audio, streaming and downloading are not mentioned.
+- The [Live Music Archive help](https://help.archive.org/help/live-music-archive-etree-org/): "All material is strictly noncommercial, both for access here and for any further distribution."
+- The [audio collection](https://archive.org/details/audio) says "Download or listen to free music and audio", and [netlabels](https://archive.org/details/netlabels) calls its catalogues "freely downloadable/streamable".
+- The [automated access page](https://archive.org/developers/bots.html) asks for a descriptive `User-Agent` and for `429` and `Retry-After` to be honoured, and gives no numeric limit.
+- Bands set their own rules. The [Grateful Dead](https://archive.org/details/GratefulDead) collection says "No commercial gain may be sought by websites offering digital files of our music" and asks sites to post the notice. Only this band's statement was read.
+
+What follows from it: the app stays free of charge, credits the Archive and links to each item, and a live album shows the band's notice with a link to its collection. "Scholarship and research purposes only" is narrower than listening in a player; it conflicts with the invitation on the music pages and nothing read says which wins. An email to info@archive.org is still worth sending.
+
+## The calls
+
+`electron/services/sources/archive-client.ts`; every one is a GET with the `User-Agent` that servers get (app name, version, project address).
+
+| What | Address |
+|---|---|
+| Search | `/advancedsearch.php?q=…&fl[]=…&rows=…&page=…&output=json` |
+| An item | `/metadata/<identifier>` |
+| A file | `/download/<identifier>/<file>`, with the `Range` of the player |
+| The cover | `/services/img/<identifier>` |
+
+- The search is limited to `collection:etree` (Live Music Archive) or to `mediatype:audio AND licenseurl:*publicdomain*` (public domain mark, CC0 and the older public domain licence). Only the words of what was typed are sent, in lower case, so they can not hold an operator that widens the choice. Without a word the items come by downloads.
+- Past 10,000 results the search answers an error (status 507 at page 101 of 100 rows), so the total is cut to the last full page below it.
+
+## Formats
+
+An item is an album and plays in one format: 24-bit FLAC, FLAC, MP3 (VBR first, then by bit rate), Ogg Vorbis. Only a FLAC track is marked lossless. Shorten is not played, so an item with nothing but Shorten files has no tracks. All formats are downloaded and decoded as the tracks of a server are ([decoder-sources.md](decoder-sources.md)); when the download fails the track plays as the Archive sends it. The downloaded file is a temporary one for playback, nothing is kept for offline use.
+
+## Hosts, pace and limits
+
+`archive-request.ts` follows the redirects itself, at most 4. Every address, the first and each redirect, must have the protocol and port of `https://archive.org` and be `archive.org` or a host below it, with no user name; anything else is not asked and the route answers 404.
+
+Requests to a host start at least 500 ms apart. `openSource` asks again after a 429 or 503 ([sources-limits.md](sources-limits.md)). A search or an item must be answered whole within 30 s and within 16 MB; a cover is limited to 16 MB and a file to 4 GB. A file or cover that is answered with a document is a 404.
+
+## Found while building
+
+Checked against archive.org on 2026-11-29:
+
+- The items of the Live Music Archive have `mediatype:etree`: `collection:etree AND mediatype:audio` finds nothing.
+- A download answers 302 to a host such as `ia800609.us.archive.org` or `dn720303.ca.archive.org`, which honours `Range` (206). A cover is answered directly (200).
+- A gone item: the metadata answers **200 with `{}`** and a download 503, not 404. Only the metadata tells that it is gone.
+- A show that may only be streamed (`access-restricted-item`) has its originals marked `private: "true"` in the file list; the derived MP3 and Ogg are served. Private files are left out.
+- `length` is seconds (`96.98`) or `mm:ss`, `track` can be `1/17`, and `title` or `creator` can be a list.
+- The track numbers of a show can start again on each disc, so they order an item only when each file has its own; else the names do.
+
+## Not verified
+
+- The tests run against a mocked `https`. The client alone was run once against archive.org on 2026-11-29: both searches, a show that may only be streamed, a public-domain item, a ranged download of each (206), a cover and a gone item.
+- Nothing from the real Archive was played in the running app, and no FLAC item was read from it.

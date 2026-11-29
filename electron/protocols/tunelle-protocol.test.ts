@@ -32,7 +32,7 @@ const ok = (body: string) => new Response(body);
 const getArt = vi.fn();
 const getLogo = vi.fn();
 const radio = { resolveStream: vi.fn(), onTitle: vi.fn(), onSampleRate: vi.fn(), getArt, getLogo };
-const sources = { clientOf: vi.fn() };
+const sources = { playerOf: vi.fn() };
 const handle = handleTunelleRequest({ getDatabase: () => database, radio, sources, appRoot: path.resolve('/app/out'), devOrigin: 'http://localhost:3000' });
 const ask = (path: string, init?: RequestInit & { host?: string }) => handle(new Request(`tunelle://${init?.host ?? 'app'}${path}`, init));
 const key = 'abcdef0123456789';

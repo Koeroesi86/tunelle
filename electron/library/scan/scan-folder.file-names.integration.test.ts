@@ -54,7 +54,7 @@ describe('files with unusual names', () => {
   const ask = (file: string) =>
     handleTunelleRequest({
       getDatabase: () => database,
-      sources: { clientOf: () => Promise.resolve(undefined) },
+      sources: { playerOf: () => Promise.resolve(undefined) },
       appRoot: temp,
       radio: {
         resolveStream: () => Promise.reject(new Error('no radio')),

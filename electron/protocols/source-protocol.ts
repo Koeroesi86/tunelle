@@ -45,22 +45,22 @@ const badGateway = () => new Response(undefined, { status: 502 });
 const albumInTurn = createGate(4);
 
 /** The tracks of an album of a server, for what plays an album that is not shown, such as a favourite */
-export const serveSourceAlbum = async (path: string | null, sources: Pick<Sources, 'clientOf'>) => {
+export const serveSourceAlbum = async (path: string | null, sources: Pick<Sources, 'playerOf'>) => {
   const ref = sourcePathSchema.safeParse(path).data;
   if (!ref) return notFound();
 
   return albumInTurn(ref.serverId, async () => {
-    const client = await sources.clientOf(ref.serverId);
+    const client = await sources.playerOf(ref.serverId);
 
     return client ? Response.json(await client.tracksOf(ref.id)) : notFound();
   }).catch(badGateway);
 };
 
-/** The audio or the cover of a track of a server of the user. The page names the track and never the server's address: the host comes from the stored server, so this is no open proxy. See docs/app/sources.md */
-export const serveSource = async (kind: 'audio' | 'cover', path: string | null, request: RouteRequest, sources: Pick<Sources, 'clientOf'>) => {
+/** The audio or the cover of a track of a source. The page names the track and never an address: the host comes from the stored server or from the service, so this is no open proxy. See docs/app/sources.md */
+export const serveSource = async (kind: 'audio' | 'cover', path: string | null, request: RouteRequest, sources: Pick<Sources, 'playerOf'>) => {
   const codec = toCodecName(formatSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams)).data?.codec);
   const ref = sourcePathSchema.safeParse(path).data;
-  const client = ref && (await sources.clientOf(ref.serverId));
+  const client = ref && (await sources.playerOf(ref.serverId));
   if (!ref || !client) return notFound();
 
   // the place in the queue of the decodes: the download of the next track may end first
