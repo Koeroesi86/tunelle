@@ -3,8 +3,9 @@ import { vi } from 'vitest';
 
 /** What `open` gives: a test that replaces it may give a handle that only reads the whole file */
 interface MemoryHandle {
-  stat: () => Promise<{ size: number; mtimeMs?: number }>;
+  stat: () => Promise<{ size: number; mtimeMs?: number; mtime?: Date }>;
   readFile: () => Promise<Buffer>;
+  utimes?: (atime: Date, mtime: Date) => Promise<void>;
   close: () => Promise<undefined>;
   read?: (buffer: Buffer, offset: number, length: number, position: number) => Promise<{ bytesRead: number; buffer: Buffer }>;
   write?: (buffer: Buffer, offset: number, length: number, position: number) => Promise<{ bytesWritten: number; buffer: Buffer }>;
@@ -174,8 +175,9 @@ const createMemoryFs = () => {
       if (!files.has(target)) throw missing(path);
 
       return {
-        stat: async () => ({ size: current().length }),
+        stat: async () => sync.statSync(target),
         readFile: async () => current(),
+        utimes: async (atime: Date, mtime: Date) => promises.utimes(target, atime, mtime),
         read: async (buffer: Buffer, offset: number, length: number, position: number) => {
           const bytesRead = Math.max(0, Math.min(length, current().length - position));
           current().copy(buffer, offset, position, position + bytesRead);

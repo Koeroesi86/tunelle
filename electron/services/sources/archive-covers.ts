@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'crypto';
-import { readdir, readFile, rename, rm, stat, utimes, writeFile } from 'fs/promises';
+import { open, readdir, rename, rm, stat, writeFile } from 'fs/promises';
+import type { FileHandle } from 'fs/promises';
 import { join } from 'path';
 import { cacheFolder, makeCacheFolder } from '../../protocols/cache-folder';
 import { logError } from '../../utils/log-error';
@@ -28,16 +29,22 @@ const isExpired = (writtenAt: number) => writtenAt <= Date.now() - expiresAfter;
 
 const fileOf = (folder: string, url: URL) => join(folder, `${createHash('sha256').update(url.href).digest('hex').slice(0, 32)}.cover`);
 
-/** The cover of a file, which has its type on the first line and then the picture; none for a file that expired */
-const readKept = async (file: string): Promise<Cover | undefined> => {
-  const { mtime } = await stat(file);
+const readOpen = async (handle: FileHandle): Promise<Cover | undefined> => {
+  const { mtime } = await handle.stat();
   if (isExpired(mtime.getTime())) return undefined;
 
-  const content = await readFile(file);
+  const content = await handle.readFile();
   // the access time orders the covers by their last use
-  await utimes(file, new Date(), mtime);
+  await handle.utimes(new Date(), mtime);
   const end = content.indexOf('\n');
   return { status: 200, type: content.toString('utf8', 0, end), body: new Uint8Array(content.subarray(end + 1)) };
+};
+
+/** The cover of a file, which has its type on the first line and then the picture; none for a file that expired */
+const readKept = async (file: string) => {
+  // one handle, so a file that is replaced meanwhile is not read with the times of the old one; Windows sets times only with `r+`
+  const handle = await open(file, 'r+');
+  return readOpen(handle).finally(() => handle.close());
 };
 
 /** Written to a part file first, so a file that is half written is never served */
