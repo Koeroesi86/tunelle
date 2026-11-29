@@ -1,4 +1,5 @@
 import type { Track } from '@shared/types/library';
+import { isGone } from './gone-items';
 
 interface QueueState {
   nowPlaying: Track[];
@@ -7,23 +8,26 @@ interface QueueState {
   shuffle: boolean;
   played: Track[];
   upNext: Track | null;
+  goneItems: string[];
 }
 
-const sequentialNext = ({ nowPlaying, currentSong, repeat }: QueueState): Track | undefined => {
+const sequentialNext = ({ nowPlaying, currentSong, repeat, goneItems }: QueueState): Track | undefined => {
   const index = nowPlaying.findIndex(({ path }) => path === currentSong?.path);
+  const isThere = ({ path }: Track) => !isGone(goneItems, path);
 
-  return nowPlaying[index + 1] ?? (repeat ? nowPlaying[0] : undefined);
+  return nowPlaying.slice(index + 1).find(isThere) ?? (repeat ? nowPlaying.find(isThere) : undefined);
 };
 
 // the track that was chosen stays while it is still a valid pick, so the next track does not change under a player that loaded it
-const shuffledNext = ({ nowPlaying, currentSong, repeat, played, upNext }: QueueState): Track | undefined => {
+const shuffledNext = ({ nowPlaying, currentSong, repeat, played, upNext, goneItems }: QueueState): Track | undefined => {
   const heard = new Set((repeat ? [] : played).map(({ path }) => path));
-  const candidates = nowPlaying.filter(({ path }) => path !== currentSong?.path && !heard.has(path));
+  const there = nowPlaying.filter(({ path }) => !isGone(goneItems, path));
+  const candidates = there.filter(({ path }) => path !== currentSong?.path && !heard.has(path));
   const kept = candidates.find(({ path }) => path === upNext?.path);
-  const current = nowPlaying.find(({ path }) => path === currentSong?.path);
+  const current = there.find(({ path }) => path === currentSong?.path);
 
   return kept ?? candidates[Math.floor(Math.random() * candidates.length)] ?? (repeat ? current : undefined);
 };
 
-/** The track that follows the current one, undefined when the queue ends there */
+/** The track that follows the current one, past those that are gone; undefined when the queue ends there */
 export const resolveUpNext = (state: QueueState): Track | undefined => (state.shuffle ? shuffledNext(state) : sequentialNext(state));

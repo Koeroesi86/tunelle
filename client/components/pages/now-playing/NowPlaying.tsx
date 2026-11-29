@@ -8,6 +8,7 @@ import { toNowPlaying } from '../../../domain/now-playing';
 import { isSourcePath } from '../../../domain/source-track';
 import { isRemoteTrack } from '../../../domain/remote-track';
 import { radioUuidOf } from '../../../domain/radio-track';
+import { isGone } from '../../../domain/gone-items';
 import type { RadioStation } from '@shared/types/radio';
 import { useTranslation } from '../../../i18n';
 import { useReorder } from '../../../hooks/use-reorder';
@@ -27,6 +28,8 @@ interface NowPlayingProps {
   /** The sample rate found in the stream of the station that plays */
   streamSampleRate: number | null;
   isPlaying: boolean;
+  /** The items of the Internet Archive that are gone, whose tracks can not be played */
+  goneItems: string[];
   /** The station that was played last */
   station?: RadioStation;
   playTrack: (track: Track) => void;
@@ -47,6 +50,7 @@ const NowPlaying = ({
   streamArt,
   streamSampleRate,
   isPlaying,
+  goneItems,
   station,
   playTrack,
   moveTrack,
@@ -131,13 +135,14 @@ const NowPlaying = ({
           <div className={style.tracks} ref={list}>
             {nowPlaying.map((track, index) => {
               const isCurrent = !!currentSong && track.path === currentSong.path;
+              const unavailable = isGone(goneItems, track.path);
 
               return (
                 <div
                   key={`now-playing-track-${slugify(track.path, { remove: /[*+~./()'",!:@\\]/g, lower: true })}`}
                   ref={isCurrent ? current : undefined}
-                  className={classNames(style.track, { [style.current]: isCurrent, [style.dropTarget]: overIndex === index })}
-                  onDoubleClick={() => playTrack(track)}
+                  className={classNames(style.track, { [style.current]: isCurrent, [style.unavailable]: unavailable, [style.dropTarget]: overIndex === index })}
+                  onDoubleClick={() => !unavailable && playTrack(track)}
                   title={`#${index + 1} ${track.title}`}
                   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the row is a stop of the keyboard, for the keys that move it
                   tabIndex={0}
@@ -158,6 +163,7 @@ const NowPlaying = ({
                     <button
                       type="button"
                       className={style.playButton}
+                      disabled={unavailable}
                       aria-label={t('nowPlaying.play', { title: track.title })}
                       onClick={() => playTrack(track)}
                     >
@@ -165,9 +171,7 @@ const NowPlaying = ({
                     </button>
                   </span>
                   <span className={style.name}>{track.title}</span>
-                  <span className={style.format}>
-                    <AudioFormatBadge track={track} />
-                  </span>
+                  <span className={style.format}>{unavailable ? t('nowPlaying.unavailable') : <AudioFormatBadge track={track} />}</span>
                   <span className={style.duration}>{track.duration ? <Time seconds={track.duration} /> : null}</span>
                   {/* the song that plays stays: taking it out would make the next one start from the top of the queue */}
                   <button

@@ -21,6 +21,7 @@ const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
   setOrder: (order: FavouritesOrder) => dispatch({ type: 'SET_FAVOURITES_ORDER', payload: { order } }),
   renderFavourite,
   getFavouriteTracks,
+  checkItems: (paths: string[]) => dispatch({ type: 'CHECK_SOURCE_ITEMS', payload: { paths } }),
   addToQueue: (tracks: Track[], next: boolean) => dispatch({ type: next ? 'PLAY_NEXT' : 'ADD_TO_QUEUE', payload: { tracks } }),
   playStation: (station: RadioStation) => dispatch({ type: 'PLAY_RADIO_STATION', payload: { station } }),
 });

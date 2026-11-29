@@ -4,14 +4,16 @@ import { actionMiddleware, onAction } from '../on-action';
 import type { Store } from '../on-action';
 import type { UiState } from '../types';
 import { resolveUpNext } from '../../domain/up-next';
+import { isGone } from '../../domain/gone-items';
 
 const currentIndexOf = ({ nowPlaying, currentSong }: UiState) => nowPlaying.findIndex((track) => track.path === currentSong?.path);
 
 const pickPrevious = (state: UiState): Track | undefined => {
-  const { nowPlaying, repeat, shuffle, played } = state;
-  if (shuffle) return played[played.length - 1];
+  const { nowPlaying, repeat, shuffle, played, goneItems } = state;
+  const isThere = ({ path }: Track) => !isGone(goneItems, path);
+  if (shuffle) return played.findLast(isThere);
 
-  return nowPlaying[currentIndexOf(state) - 1] ?? (repeat ? nowPlaying[nowPlaying.length - 1] : undefined);
+  return nowPlaying.slice(0, Math.max(currentIndexOf(state), 0)).findLast(isThere) ?? (repeat ? nowPlaying.findLast(isThere) : undefined);
 };
 
 const playNext = (store: Store) => {
@@ -36,6 +38,8 @@ const playPrevious = (store: Store) => {
   store.dispatch({ type: 'PLAY_TRACK', payload: { track: { ...previous } } });
 };
 
+const firstThere = (store: Store, tracks: Track[]) => tracks.find(({ path }) => !isGone(store.getState().uiState.goneItems, path));
+
 const queueMiddleware = actionMiddleware((store) => [
   onAction('TRACK_ENDED', () => store.dispatch({ type: 'NEXT_SONG', payload: {} })),
   onAction('FORCE_PLAY_TRACK', ({ payload }) => {
@@ -45,11 +49,11 @@ const queueMiddleware = actionMiddleware((store) => [
   onAction('PLAY_RADIO_STATION', ({ payload }) => store.dispatch({ type: 'PLAY_TRACKS', payload: { tracks: [toRadioTrack(payload.station)] } })),
   onAction('NEXT_SONG', () => playNext(store)),
   onAction('PREVIOUS_SONG', () => playPrevious(store)),
-  onAction('PLAY_TRACKS', ({ payload }) => store.dispatch({ type: 'PLAY_TRACK', payload: { track: payload.tracks[0] || null } })),
+  onAction('PLAY_TRACKS', ({ payload }) => store.dispatch({ type: 'PLAY_TRACK', payload: { track: firstThere(store, payload.tracks) ?? null } })),
   // with nothing loaded the first track that is added starts playing, as it is the only thing to play
   ...(['ADD_TO_QUEUE', 'PLAY_NEXT'] as const).map((type) =>
     onAction(type, ({ payload }) => {
-      const [first] = payload.tracks;
+      const first = firstThere(store, payload.tracks);
       if (!store.getState().uiState.currentSong && first) store.dispatch({ type: 'PLAY_TRACK', payload: { track: first } });
     })
   ),
@@ -63,6 +67,16 @@ const syncUpNext = (store: Store) => {
   if (upNext?.path !== uiState.upNext?.path) store.dispatch({ type: 'SET_UP_NEXT', payload: { track: upNext } });
 };
 
+/** Asks about the tracks that an action put in the queue, so those of an item that is gone are marked and passed over */
+const checkAdded = (store: Store, before: Track[]) => {
+  const { nowPlaying } = store.getState().uiState;
+  if (nowPlaying === before) return;
+
+  const known = new Set(before.map(({ path }) => path));
+  const paths = nowPlaying.map(({ path }) => path).filter((path) => !known.has(path));
+  if (paths.length > 0) store.dispatch({ type: 'CHECK_SOURCE_ITEMS', payload: { paths } });
+};
+
 const middleware: typeof queueMiddleware = (store) => {
   const withHandlers = queueMiddleware(store);
 
@@ -70,8 +84,10 @@ const middleware: typeof queueMiddleware = (store) => {
     const dispatch = withHandlers(next);
 
     return (action) => {
+      const before = store.getState().uiState.nowPlaying;
       const result = dispatch(action);
       syncUpNext(store);
+      checkAdded(store, before);
       return result;
     };
   };

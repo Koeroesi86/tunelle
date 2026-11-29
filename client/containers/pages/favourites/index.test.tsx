@@ -49,18 +49,22 @@ describe('the container of Favourites', () => {
     const tracks = [aTrack()];
     const station = { uuid: 'abc', name: 'Jazz FM', country: 'Hungary', tags: [], codec: 'MP3', bitrate: 128 };
     const { sent } = renderContainer(<Favourites />);
-    const { playTracks, addToQueue, playStation } = propsOf(View);
+    const { playTracks, addToQueue, playStation, checkItems } = propsOf(View);
 
     playTracks(tracks);
     addToQueue(tracks, false);
     addToQueue(tracks, true);
     playStation(station);
+    checkItems(['archive:gd77']);
 
     expect(sent()).toEqual([
+      // the view asks about what it shows as it opens
+      { type: 'CHECK_SOURCE_ITEMS', payload: { paths: [] } },
       { type: 'PLAY_TRACKS', payload: { tracks } },
       { type: 'ADD_TO_QUEUE', payload: { tracks } },
       { type: 'PLAY_NEXT', payload: { tracks } },
       { type: 'PLAY_RADIO_STATION', payload: { station } },
+      { type: 'CHECK_SOURCE_ITEMS', payload: { paths: ['archive:gd77'] } },
     ]);
   });
 });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyMiddleware, createStore } from 'redux';
 import type { Track } from '@shared/types/library';
 import reducers from '../reducers';
+import { isAppAction } from '../types';
 import type { AppAction } from '../types';
 import middleware from './middleware';
 
@@ -27,6 +28,61 @@ const createTestStore = (uiState: Record<string, unknown>) => {
 };
 
 const dispatch = (store: ReturnType<typeof createTestStore>, action: AppAction) => store.dispatch(action);
+
+describe('the queue with an item of the Archive that is gone', () => {
+  const [there, gone, last] = ['archive:there:1.flac', 'archive:gone:1.flac', 'archive:there:2.flac'].map(track);
+  const goneStore = (uiState: Record<string, unknown>) => {
+    const store = createTestStore(uiState);
+    dispatch(store, { type: 'ARCHIVE_ITEM_GONE', payload: { identifier: 'gone' } });
+    return store;
+  };
+
+  it('steps over it to the next track', () => {
+    const store = goneStore({ nowPlaying: [there, gone, last], currentSong: there });
+    dispatch(store, { type: 'TRACK_ENDED', payload: {} });
+
+    expect(store.getState().uiState.currentSong).toEqual(last);
+  });
+
+  it('steps over it to the previous track', () => {
+    const store = goneStore({ nowPlaying: [there, gone, last], currentSong: last });
+    dispatch(store, { type: 'PREVIOUS_SONG', payload: {} });
+
+    expect(store.getState().uiState.currentSong).toEqual(there);
+  });
+
+  it('steps back over it in what shuffle played', () => {
+    const store = goneStore({ nowPlaying: [there, gone, last], currentSong: last, shuffle: true, played: [there, gone] });
+    dispatch(store, { type: 'PREVIOUS_SONG', payload: {} });
+
+    expect(store.getState().uiState.currentSong).toEqual(there);
+    expect(store.getState().uiState.played).toEqual([]);
+  });
+
+  it.each(['PLAY_TRACKS', 'ADD_TO_QUEUE', 'PLAY_NEXT'] as const)('starts after it on %s', (type) => {
+    const store = goneStore({ nowPlaying: [] });
+    dispatch(store, { type, payload: { tracks: [gone, there] } });
+
+    expect(store.getState().uiState.currentSong).toEqual(there);
+  });
+
+  it('asks about the tracks that are put in the queue, once', () => {
+    const asked: string[][] = [];
+    const store = createStore(
+      reducers,
+      applyMiddleware(middleware, () => (next) => (action) => {
+        if (isAppAction(action) && action.type === 'CHECK_SOURCE_ITEMS') asked.push(action.payload.paths);
+        return next(action);
+      })
+    );
+
+    store.dispatch({ type: 'RESTORE_SETTINGS', payload: { settings: { nowPlaying: [there] } } });
+    store.dispatch({ type: 'ADD_TO_QUEUE', payload: { tracks: [last] } });
+    store.dispatch({ type: 'MOVE_QUEUE_TRACK', payload: { from: 0, to: 1 } });
+
+    expect(asked).toEqual([[there.path], [last.path]]);
+  });
+});
 
 describe('uiState middleware', () => {
   beforeEach(() => {

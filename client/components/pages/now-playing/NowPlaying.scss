@@ -241,6 +241,20 @@
         color: var(--text-faint);
         font-variant-numeric: tabular-nums;
       }
+
+      // a track of an item that is gone keeps its place and can be taken out, its number stays instead of a play button
+      &.unavailable .name,
+      &.unavailable .duration {
+        opacity: 0.45;
+      }
+
+      &.unavailable .playButton {
+        display: none;
+      }
+
+      &.unavailable:hover .numberText {
+        visibility: visible;
+      }
     }
   }
 

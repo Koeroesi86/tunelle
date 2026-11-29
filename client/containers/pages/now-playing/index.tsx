@@ -12,6 +12,7 @@ const mapState = (state: RootState) => ({
   streamArt: state.uiState.streamArt,
   streamSampleRate: state.uiState.streamSampleRate,
   isPlaying: state.uiState.isPlaying,
+  goneItems: state.uiState.goneItems,
   station: state.radio.playing,
   currentSong: state.uiState.currentSong,
   nowPlaying: state.uiState.nowPlaying,

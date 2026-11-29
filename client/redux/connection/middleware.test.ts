@@ -37,6 +37,26 @@ describe('connection middleware', () => {
     expect(send).toHaveBeenCalledWith('APP_READY', 'Ready to receive');
   });
 
+  it('asks the main process about the items of the Archive among the paths, each once', async () => {
+    const { store, send } = await setup();
+
+    store.dispatch({ type: 'CHECK_SOURCE_ITEMS', payload: { paths: ['/music/a.flac'] } });
+    store.dispatch({ type: 'CHECK_SOURCE_ITEMS', payload: { paths: ['archive:gd77:a.flac', 'archive:gd77:b.flac', 'archive:other', 'radio:abc'] } });
+
+    expect(send.mock.calls.filter(([channel]) => channel === 'ARCHIVE_ITEMS_CHECK')).toEqual([['ARCHIVE_ITEMS_CHECK', { identifiers: ['gd77', 'other'] }]]);
+  });
+
+  it('keeps an item that is gone and loads the favourites again, only the first time it is told', async () => {
+    const { store, send, listen } = await setup();
+
+    send.mockClear();
+    listen('ARCHIVE_ITEM_GONE', { identifier: 'gd77' });
+    listen('ARCHIVE_ITEM_GONE', { identifier: 'gd77' });
+
+    expect(store.getState().uiState.goneItems).toEqual(['gd77']);
+    expect(send.mock.calls.filter(([channel]) => channel === 'FAVOURITES_LOAD')).toHaveLength(1);
+  });
+
   it('stores the launcher state the main process reports', async () => {
     const { store, listen } = await setup();
 

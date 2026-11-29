@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import classNames from 'classnames';
 import { MdAlbum, MdFavorite, MdMusicNote, MdPlayArrow as PlayIcon, MdRadio, MdShuffle, MdWarningAmber } from 'react-icons/md';
 import type { Favourite } from '@shared/types/favourites';
@@ -31,6 +32,8 @@ interface FavouritesViewProps {
   order: Order;
   setSource: (source: Source) => void;
   setOrder: (order: Order) => void;
+  /** Asks which of these are gone from their source; the list is loaded again with those marked */
+  checkItems: (paths: string[]) => void;
   /** The heart of an item, which belongs to where the favourites are kept */
   renderFavourite: RenderFavourite;
   /** Puts the tracks at the end of the queue, or right after the song that plays */
@@ -167,9 +170,16 @@ const FavouritesView = ({
   renderFavourite,
   addToQueue,
   getFavouriteTracks,
+  checkItems,
 }: FavouritesViewProps) => {
   const translator = useTranslation();
   const { t } = translator;
+  const paths = favourites.map(({ id }) => id);
+
+  // once for the favourites shown: loading them again with the gone ones marked asks nothing new
+  useEffect(() => {
+    checkItems(paths);
+  }, [paths.join('\n')]);
 
   // a single station plays as the station of the radio, anything else is a queue of what the favourites play
   const play = ([first, ...others]: Favourite[], shuffle = false) =>

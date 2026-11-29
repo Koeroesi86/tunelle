@@ -43,6 +43,7 @@ const messages: { [C in Channel]: z.input<(typeof messageSchemas)[C]> } = {
   SCANNING_FILE: { fileName: 'a.flac', progress: 1, totalCount: 2 },
   SCANNING_FOLDER: { folder: '/music' },
   TRACK_CUT_SHORT: { path: '/music/a.flac' },
+  ARCHIVE_ITEM_GONE: { identifier: 'gd77' },
   RADIO_STATIONS: { query: { offset: 0 }, stations: [station] },
   RADIO_TAGS_LOADED: { tags: [{ name: 'jazz', stationCount: 1 }] },
   RADIO_OPTIONS_LOADED: { kind: 'codecs', options: [{ value: 'mp3', name: 'MP3', stationCount: 1 }] },
