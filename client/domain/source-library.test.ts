@@ -33,7 +33,7 @@ describe('the requests of a list', () => {
 
   it('asks for the page of a library list by its position and for the others as they are', () => {
     expect(pageRequest(library, 2)).toMatchObject({ start: 2 * pageSize, size: pageSize });
-    expect(pageRequest({ what: 'tracks', serverId, id: 'x' }, 2)).toEqual({ what: 'tracks', serverId, id: 'x' });
+    expect(pageRequest({ what: 'albums', serverId, id: 'x' }, 2)).toEqual({ what: 'albums', serverId, id: 'x' });
   });
 
   it('keys a request by what it asks for', () => {

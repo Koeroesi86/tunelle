@@ -192,6 +192,11 @@
     }
   }
 
+  .error {
+    padding-bottom: 12px;
+    color: var(--danger, var(--text));
+  }
+
   .tracks {
     font-size: 14px;
   }

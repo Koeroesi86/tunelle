@@ -305,7 +305,18 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
       return currentTime === state.currentTime ? state : { ...state, currentTime };
     }
     case 'SELECT_ALBUM':
-      return { ...state, selectedAlbum: action.payload.album || null, albumCoverFailure: undefined, albumCoverCandidates: undefined };
+      return {
+        ...state,
+        selectedAlbum: action.payload.album || null,
+        selectedAlbumFailed: action.payload.failed,
+        albumCoverFailure: undefined,
+        albumCoverCandidates: undefined,
+      };
+    // an answer that comes after the album was closed or another was opened is dropped
+    case 'SOURCE_ALBUM_ANSWERED':
+      return state.selectedAlbum?.path === action.payload.album.path
+        ? { ...state, selectedAlbum: action.payload.album, selectedAlbumFailed: action.payload.failed }
+        : state;
     case 'CHANGE_ALBUM_COVER':
     case 'SEARCH_ALBUM_COVERS':
       return { ...state, albumCoverFailure: undefined, albumCoverCandidates: undefined };

@@ -131,6 +131,14 @@ describe('library api', () => {
     expect(fetch).toHaveBeenCalledWith('tunelle://app/library/album?path=%2Fm&title=A%20B');
   });
 
+  it('takes the length of an album from its tracks when the list does not tell it', async () => {
+    respond([{ ...track('/m/1'), duration: 60 }, { ...track('/m/2'), duration: 5 }, track('/m/3')]);
+
+    expect(await fetchAlbum({ ...album, duration: null })).toMatchObject({ duration: 65 });
+    respond([track('/m/1')]);
+    expect(await fetchAlbum({ ...album, duration: null })).toMatchObject({ duration: null });
+  });
+
   it('throws when the response is not ok', async () => {
     respond({}, false);
 

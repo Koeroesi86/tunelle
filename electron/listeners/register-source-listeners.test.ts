@@ -134,7 +134,6 @@ describe('registerSourceListeners', () => {
     it.each([
       [{ what: 'artists', serverId }, 'artists', []],
       [{ what: 'albums', serverId, id: 'b' }, 'albumsOf', ['b']],
-      [{ what: 'tracks', serverId, id: 'a1' }, 'tracksOf', ['a1']],
       [{ what: 'search', serverId, query: 'bach' }, 'search', ['bach']],
       [{ what: 'library', serverId, kind: 'albums', sort: 'recent', start: 50, size: 25 }, 'library', ['albums', 'recent', 50, 25]],
     ] as const)('answers %j from the client', async (request, method, args) => {

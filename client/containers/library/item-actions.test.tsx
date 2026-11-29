@@ -51,6 +51,16 @@ describe('the buttons of an album', () => {
     );
   });
 
+  it('has the favourite only, and no cover menu, in the details of an album of a server', () => {
+    const remote = { ...album, path: 'plex:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:al1' };
+
+    render(<>{albumDetailsActions(remote, { favouriteClass: 'heart', playlistClass: 'list' })}</>);
+
+    expect(screen.getByText('favourite')).toBeTruthy();
+    expect(screen.queryByText('playlist')).toBeNull();
+    expect(albumCoverMenu(remote)).toBe(false);
+  });
+
   it('has a cover menu of its own, which another album does not take over', () => {
     expect(albumCoverMenu(album)).toEqual(<AlbumCoverMenu key="al1" path="/music/Bach" title="Suites" artist="Bach" />);
   });

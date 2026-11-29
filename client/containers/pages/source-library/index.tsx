@@ -9,7 +9,7 @@ import SourceAlbums from '../../library/source-albums';
 import SourceArtists from '../../library/source-artists';
 import SourceTracks from '../../library/source-tracks';
 
-const renderAlbums: ComponentProps<typeof SourceLibrary>['renderAlbums'] = (request, open) => <SourceAlbums request={request} open={open} />;
+const renderAlbums: ComponentProps<typeof SourceLibrary>['renderAlbums'] = (request) => <SourceAlbums request={request} />;
 const renderArtists: ComponentProps<typeof SourceLibrary>['renderArtists'] = (request, open) => <SourceArtists request={request} open={open} />;
 const renderTracks: ComponentProps<typeof SourceLibrary>['renderTracks'] = (request, setTitleOrder) => (
   <SourceTracks request={request} setTitleOrder={setTitleOrder} />

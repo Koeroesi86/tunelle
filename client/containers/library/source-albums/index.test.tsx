@@ -6,13 +6,16 @@ import View from '../../../components/library/album-view/AlbumView';
 import { propsOf, renderContainer } from '../../../test/render-container';
 import Container from './index';
 
-const { loadPage, keepPages, unanswered } = vi.hoisted(() => ({
+const { loadPage, keepPages, openAlbum, playAlbum, unanswered } = vi.hoisted(() => ({
+  openAlbum: vi.fn(),
+  playAlbum: vi.fn(),
   loadPage: vi.fn(),
   keepPages: vi.fn(),
   unanswered: { total: undefined, pages: {}, stale: [] },
 }));
 
 vi.mock('../../../components/library/album-view/AlbumView', () => ({ default: vi.fn(() => null) }));
+vi.mock('../source-album', () => ({ sourceAlbumActions: () => ({ openAlbum, playAlbum }) }));
 vi.mock('../source-list', () => ({ pagesAhead: 2, unanswered, loadSourcePage: vi.fn(() => loadPage), keepSourcePages: vi.fn(() => keepPages) }));
 
 describe('the container of SourceAlbums', () => {
@@ -23,9 +26,7 @@ describe('the container of SourceAlbums', () => {
     { request: search, query: 'bach' },
     { request: artist, query: undefined },
   ])('shows the list of a $request.what request, which marks the text "$query"', ({ request, query }) => {
-    const open = vi.fn();
-
-    renderContainer(<Container request={request} open={open} toolbar="tools" />);
+    renderContainer(<Container request={request} toolbar="tools" />);
 
     expect(propsOf(View)).toMatchObject({
       albums: unanswered,
@@ -33,15 +34,15 @@ describe('the container of SourceAlbums', () => {
       sort: undefined,
       toolbar: 'tools',
       pagesAhead: 2,
-      openAlbum: open,
-      playAlbum: open,
+      openAlbum,
+      playAlbum,
     });
     expect(propsOf(View)).toMatchObject({ loadPage, keepPages });
   });
 
   it('shows what was fetched of its list, loads for its request and sets the size of the covers', () => {
     const albums = { total: 0, pages: {}, stale: [] };
-    const { sent } = renderContainer(<Container request={artist} open={vi.fn()} />, (state) => ({
+    const { sent } = renderContainer(<Container request={artist} />, (state) => ({
       ...state,
       sources: { ...state.sources, lists: { ...state.sources.lists, albums: { [listKey(artist)]: albums } } },
     }));

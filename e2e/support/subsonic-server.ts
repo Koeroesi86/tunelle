@@ -68,6 +68,4 @@ export const playSubsonicAlbum = async (page: Page, url: string) => {
   await shown(page.locator('form').getByRole('button', { name: 'Add', exact: true })).click();
   await page.getByTitle('Subsonic: Albums', { exact: true }).click();
   await shown(page.getByRole('button', { name: 'Play Far Away' })).click();
-  await shown(page.getByRole('button', { name: 'Select All', exact: true })).click();
-  await shown(page.getByRole('button', { name: 'Play selected', exact: true })).click();
 };
