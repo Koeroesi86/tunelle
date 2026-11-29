@@ -1,6 +1,6 @@
 # The ffmpeg build
 
-Part of [#302](https://github.com/Koeroesi86/tunelle/issues/302): a decoder proxy plays the formats that Chromium cannot (FLAC, ALAC, APE, WavPack, AIFF, DSD and others) by decoding them to PCM with ffmpeg. This page is about the build of that ffmpeg and how it is packaged. WAV (also RF64 and Wave64), Opus, MP3, MP2, AC-3, Matroska audio, CAF, FLAC, Ogg Vorbis, ALAC, APE, WavPack, AIFF, DSD, DST and WMA play through it ([decoder-proxy.md](../app/decoder-proxy.md)); the other formats follow.
+Part of [#302](https://github.com/Koeroesi86/tunelle/issues/302): a decoder proxy plays the formats that Chromium cannot (FLAC, ALAC, APE, WavPack, AIFF, DSD and others) by decoding them to PCM with ffmpeg. This page is about the build of that ffmpeg and how it is packaged. WAV (also RF64 and Wave64), Opus, MP3, MP2, AC-3, Matroska audio, CAF, FLAC, Ogg Vorbis, ALAC, APE, WavPack, AIFF, DSD, DST, WMA and Shorten play through it ([decoder-proxy.md](../app/decoder-proxy.md)); the other formats follow.
 
 More: [patents of the codecs in the ffmpeg build](ffmpeg-patents.md).
 
@@ -25,6 +25,10 @@ A decode-only ffmpeg and ffprobe, built by us from the source tarball of ffmpeg.
 - The checked source tarball is kept in a second cache keyed on the system and its sha256 (the folder is the second argument of the script), so a change of the build script or the flags builds again without downloading it.
 
 It can be started by hand too. Updating ffmpeg means changing the version, URL and sha256 together (and the same three in `packaging/ffmpeg/NOTICE.txt`, which `dist.test.ts` checks).
+
+## Shorten
+
+The `shorten` demuxer (ffmpeg calls it `shn`) and decoder play the `.shn` shows of the [Internet Archive](../app/internet-archive.md), in the Flatpak too ([patents](ffmpeg-patents.md#research-for-shorten-2026-11-29)). ffmpeg has no encoder for it, so the fixtures are written by `scripts/tooling/shorten-file.ts`. The app asks `ffmpeg -decoders` whether the program it has can decode it (`electron/protocols/ffmpeg-decoders.ts`).
 
 ## Packaging
 

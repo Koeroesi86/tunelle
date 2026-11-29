@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import isSupported, { isChromiumCodec, isDecodedCodec, isDsdCodec, isSupportedCodec } from './is-supported';
+import isSupported, { isChromiumCodec, isDecodedCodec, isDsdCodec, isFloatCodec, isProgressiveCodec, isSupportedCodec } from './is-supported';
 
 describe('isSupported', () => {
   it.each([
@@ -29,9 +29,12 @@ describe('isSupported', () => {
     expect(isSupported(name)).toBe(true);
   });
 
-  it.each(['a.wmv', 'a.m2a', 'a.m4p', 'a.mp4', 'a.m4v', 'a.3gp', 'a.ogv', 'a.ogx', 'a.txt', 'a'])('rejects %s, which the player cannot play', (name) => {
-    expect(isSupported(name)).toBe(false);
-  });
+  it.each(['a.wmv', 'a.m2a', 'a.m4p', 'a.mp4', 'a.m4v', 'a.3gp', 'a.ogv', 'a.ogx', 'a.shn', 'a.txt', 'a'])(
+    'rejects %s, which the player cannot play',
+    (name) => {
+      expect(isSupported(name)).toBe(false);
+    }
+  );
 });
 
 describe('isSupportedCodec', () => {
@@ -94,9 +97,17 @@ describe('isDecodedCodec', () => {
         'MP2',
         'AC-3',
         'CAF',
+        'SHORTEN',
       ].map(isDecodedCodec)
-    ).toEqual(Array(21).fill(true));
+    ).toEqual(Array(22).fill(true));
     expect(['AAC', 'SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false, false]);
+  });
+});
+
+describe('SHORTEN', () => {
+  // ffprobe gives no length of it, so it is decoded whole, and to integers
+  it('is neither served while it is decoded nor decoded to floats', () => {
+    expect([isProgressiveCodec('SHORTEN'), isFloatCodec('SHORTEN')]).toEqual([false, false]);
   });
 });
 
