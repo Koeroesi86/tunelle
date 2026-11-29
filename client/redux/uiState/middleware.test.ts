@@ -136,6 +136,14 @@ describe('uiState middleware', () => {
     expect(store.getState().uiState.currentSong).toEqual(b);
   });
 
+  it('leaves the queue and the song that plays when PLAY_TRACKS has no track', () => {
+    const store = createTestStore({ nowPlaying: [a], currentSong: a });
+    dispatch(store, { type: 'PLAY_TRACKS', payload: { tracks: [] } });
+
+    expect(store.getState().uiState.currentSong).toEqual(a);
+    expect(store.getState().uiState.nowPlaying).toEqual([a]);
+  });
+
   it('FORCE_PLAY_TRACK clears history and plays the track', () => {
     const store = createTestStore({ played: [a] });
     dispatch(store, { type: 'FORCE_PLAY_TRACK', payload: { track: c } });

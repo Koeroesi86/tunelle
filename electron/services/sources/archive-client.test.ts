@@ -68,7 +68,7 @@ describe('the search of the Internet Archive', () => {
 
     const { origin, pathname, searchParams } = askedUrl();
     expect(origin + pathname).toBe('https://archive.org/advancedsearch.php');
-    expect(searchParams.get('q')).toBe('collection:etree');
+    expect(searchParams.get('q')).toBe('collection:etree AND mediatype:etree');
     expect(searchParams.getAll('fl[]')).toEqual(['identifier', 'title', 'creator', 'date']);
     expect(searchParams.get('sort[]')).toBe('downloads desc');
     expect(Object.fromEntries(searchParams)).toMatchObject({ rows: '20', page: '3', output: 'json' });

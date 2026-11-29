@@ -197,6 +197,10 @@
     color: var(--danger, var(--text));
   }
 
+  .empty {
+    padding-bottom: 12px;
+  }
+
   .tracks {
     font-size: 14px;
   }

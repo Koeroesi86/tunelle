@@ -49,7 +49,9 @@ const queueMiddleware = actionMiddleware((store) => [
   onAction('PLAY_RADIO_STATION', ({ payload }) => store.dispatch({ type: 'PLAY_TRACKS', payload: { tracks: [toRadioTrack(payload.station)] } })),
   onAction('NEXT_SONG', () => playNext(store)),
   onAction('PREVIOUS_SONG', () => playPrevious(store)),
-  onAction('PLAY_TRACKS', ({ payload }) => store.dispatch({ type: 'PLAY_TRACK', payload: { track: firstThere(store, payload.tracks) ?? null } })),
+  onAction('PLAY_TRACKS', ({ payload }) => {
+    if (payload.tracks.length > 0) store.dispatch({ type: 'PLAY_TRACK', payload: { track: firstThere(store, payload.tracks) ?? null } });
+  }),
   // with nothing loaded the first track that is added starts playing, as it is the only thing to play
   ...(['ADD_TO_QUEUE', 'PLAY_NEXT'] as const).map((type) =>
     onAction(type, ({ payload }) => {

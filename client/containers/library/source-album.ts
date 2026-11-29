@@ -6,11 +6,12 @@ import { fetchAlbum } from '../../services/library-api';
 /** Opening or playing an album of a server: its page opens before the server answered, as that can take long, and says when it did not */
 export const sourceAlbumActions = (dispatch: Dispatch<AppAction>) => {
   const unloaded = ({ trackCount: _trackCount, ...album }: AlbumSummary) => ({ ...album, tracks: [] });
-  const select = (album: AlbumSummary, failed?: boolean) => dispatch({ type: 'SELECT_ALBUM', payload: { album: unloaded(album), failed } });
+  const select = (album: AlbumSummary, answer: { failed?: boolean; loading?: boolean }) =>
+    dispatch({ type: 'SELECT_ALBUM', payload: { album: unloaded(album), ...answer } });
 
   return {
     openAlbum: (summary: AlbumSummary) => {
-      select(summary);
+      select(summary, { loading: true });
       return fetchAlbum(summary)
         .then((album) => dispatch({ type: 'SOURCE_ALBUM_ANSWERED', payload: { album } }))
         .catch((error) => {
@@ -20,10 +21,11 @@ export const sourceAlbumActions = (dispatch: Dispatch<AppAction>) => {
     },
     playAlbum: (summary: AlbumSummary) =>
       fetchAlbum(summary)
-        .then(({ tracks }) => dispatch({ type: 'PLAY_TRACKS', payload: { tracks } }))
+        // the page of an album without tracks says that nothing of it can be played
+        .then(({ tracks }) => (tracks.length ? dispatch({ type: 'PLAY_TRACKS', payload: { tracks } }) : select(summary, {})))
         .catch((error) => {
           console.error(error);
-          select(summary, true);
+          select(summary, { failed: true });
         }),
   };
 };

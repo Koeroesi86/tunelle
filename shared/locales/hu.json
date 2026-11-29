@@ -350,6 +350,7 @@
   "album.play": "Album lejátszása",
   "album.close": "Vissza az albumokhoz",
   "album.loadFailed": "Az album számait nem sikerült betölteni a szerverről.",
+  "album.noTracks": "Itt nincs semmi lejátszható.",
   "album.cover": "Album borítója",
   "radio.source": "Az állomások a közösségi radio-browser.info címtárból származnak. A Tunelle nem üzemelteti és nem ellenőrzi őket.",
   "radio.search": "Állomások keresése",

@@ -40,6 +40,8 @@ export interface UiState extends PersistedSettings {
   artistPhotoCandidates: ArtistPhotoCandidates | undefined;
   /** The album page that is open could not load its tracks; not saved */
   selectedAlbumFailed?: boolean;
+  /** The album page that is open waits for its tracks; not saved */
+  selectedAlbumLoading?: boolean;
   /** Why the last cover picked for an album could not be used, undefined when it could or nothing was picked; not saved */
   albumCoverFailure: AlbumCoverFailure | undefined;
   /** What the last search of a cover found, undefined until it answers or when nothing was searched; not saved */
@@ -288,7 +290,7 @@ export type AppAction =
   | PayloadAction<'SET_CURRENT_TIME', { currentTime: number | string }>
   | PayloadAction<'SET_GAIN', { value: number | string; index: number }>
   | PayloadAction<'SET_GAINS', { gains: number[] }>
-  | PayloadAction<'SELECT_ALBUM', { album: Album | null; failed?: boolean }>
+  | PayloadAction<'SELECT_ALBUM', { album: Album | null; failed?: boolean; loading?: boolean }>
   | PayloadAction<'SOURCE_ALBUM_ANSWERED', { album: Album; failed?: boolean }>
   | PayloadAction<'PLAY_TRACKS', { tracks: Track[] }>
   | EmptyAction<'CLEAR_QUEUE'>

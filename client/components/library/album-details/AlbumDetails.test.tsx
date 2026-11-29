@@ -74,6 +74,22 @@ describe('AlbumDetails', () => {
     expect(screen.queryByText('00:00:00')).toBeNull();
   });
 
+  it('says that there is nothing to play once an album without tracks was answered', () => {
+    const empty = { ...album, tracks: [] };
+    const { rerender } = render(<AlbumDetails album={empty} loading {...baseProps} />);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    rerender(<AlbumDetails album={empty} loading={false} {...baseProps} />);
+
+    expect(screen.getByRole('status').textContent).toBe('There is nothing here that can be played.');
+  });
+
+  it('does not add that to an album whose tracks could not be loaded', () => {
+    render(<AlbumDetails album={{ ...album, tracks: [] }} failed {...baseProps} />);
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('shows the format of each track', () => {
     setup({ ...album, tracks: [{ ...album.tracks![0], codec: 'FLAC', lossless: 1, bitDepth: 24, sampleRate: 96000 }] });
 
