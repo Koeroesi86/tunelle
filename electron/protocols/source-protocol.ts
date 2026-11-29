@@ -56,6 +56,17 @@ export const serveSourceAlbum = async (path: string | null, sources: Pick<Source
   }).catch(badGateway);
 };
 
+/** What the page of an item of the Internet Archive credits */
+export const serveSourceCredit = async (path: string | null, sources: Pick<Sources, 'archive'>) => {
+  const ref = sourcePathSchema.safeParse(path).data;
+  if (ref?.source !== 'archive') return notFound();
+
+  return sources.archive.creditOf(ref.id).then(
+    (credit) => Response.json(credit),
+    () => badGateway()
+  );
+};
+
 /** The audio or the cover of a track of a source. The page names the track and never an address: the host comes from the stored server or from the service, so this is no open proxy. See docs/app/sources.md */
 export const serveSource = async (kind: 'audio' | 'cover', path: string | null, request: RouteRequest, sources: Pick<Sources, 'playerOf'>) => {
   const codec = toCodecName(formatSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams)).data?.codec);

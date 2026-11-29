@@ -9,6 +9,8 @@ interface OnlineSourcesProps {
   view: OnlineView;
   setView: (view: OnlineView) => void;
   radio: ReactNode;
+  /** The Internet Archive, which is searched while it is mounted */
+  archive: ReactNode;
   /** The servers of a kind, which open one of the sections of their library */
   renderServers: (kind: SourceKind, openSection: (section: LibraryKind) => void) => ReactNode;
   renderLibrary: (kind: SourceKind, section: LibraryKind) => ReactNode;
@@ -19,10 +21,12 @@ interface OnlineSourcesProps {
 const sourceKinds: SourceKind[] = ['subsonic', 'jellyfin', 'plex'];
 const sections: LibraryKind[] = ['albums', 'artists', 'tracks'];
 
-const OnlineSources = ({ view, setView, radio, renderServers, renderLibrary, nearby }: OnlineSourcesProps) => {
+const OnlineSources = ({ view, setView, radio, archive, renderServers, renderLibrary, nearby }: OnlineSourcesProps) => {
   const { t } = useTranslation();
   const views: ViewItem<OnlineView>[] = [
     { view: 'radio', label: t('online.radio'), panel: radio },
+    // only the shown one asks the Archive
+    { view: 'archive', label: t('nav.archive'), panel: view === 'archive' && archive },
     { view: 'servers', label: t('online.servers'), panel: renderServers('subsonic', (section) => setView(`subsonic:${section}`)) },
     { view: 'jellyfin', label: t('online.jellyfin'), panel: renderServers('jellyfin', (section) => setView(`jellyfin:${section}`)) },
     { view: 'plex', label: t('online.plex'), panel: renderServers('plex', (section) => setView(`plex:${section}`)) },

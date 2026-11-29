@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AlbumSummary, Track } from '@shared/types/library';
-import { fetchAlbum, fetchAlbumPage, fetchGroupCover, fetchGroupPage, fetchLibrary, fetchTrackFormat, fetchTrackPage } from './library-api';
+import { fetchAlbum, fetchArchiveCredit, fetchAlbumPage, fetchGroupCover, fetchGroupPage, fetchLibrary, fetchTrackFormat, fetchTrackPage } from './library-api';
 
 const track = (path: string, picture: string | null = null): Track => ({
   path,
@@ -137,6 +137,13 @@ describe('library api', () => {
     expect(await fetchAlbum({ ...album, duration: null })).toMatchObject({ duration: 65 });
     respond([track('/m/1')]);
     expect(await fetchAlbum({ ...album, duration: null })).toMatchObject({ duration: null });
+  });
+
+  it('asks for the credit of an item of the Archive by its path', async () => {
+    respond({});
+
+    expect(await fetchArchiveCredit('archive:show')).toEqual({});
+    expect(fetch).toHaveBeenCalledWith('tunelle://app/source/credit?path=archive%3Ashow');
   });
 
   it('throws when the response is not ok', async () => {

@@ -1,4 +1,5 @@
 // Needs the real database, files and ffmpeg: each name as the file system gives it back, as SQLite matches it and as the protocol and the decoder open it
+import { createServices } from '../../services/sources/services';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
@@ -54,7 +55,7 @@ describe('files with unusual names', () => {
   const ask = (file: string) =>
     handleTunelleRequest({
       getDatabase: () => database,
-      sources: { playerOf: () => Promise.resolve(undefined) },
+      sources: { playerOf: () => Promise.resolve(undefined), archive: createServices('Tunelle/1.0').archive },
       appRoot: temp,
       radio: {
         resolveStream: () => Promise.reject(new Error('no radio')),

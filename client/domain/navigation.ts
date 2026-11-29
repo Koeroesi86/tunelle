@@ -4,9 +4,9 @@ import type { SourceKind } from '@shared/schemas/sources';
 
 export const libraryViewSchema = z.enum(['albums', 'artists', 'albumArtists', 'genres', 'tracks', 'folders']);
 
-/** A page of the online group: the radio, the page of a kind of server to add and remove them, the nearby devices, or one section of the library of a kind (`plex:albums`) */
+/** A page of the online group: the radio, the Internet Archive, the page of a kind of server to add and remove them, the nearby devices, or one section of the library of a kind (`plex:albums`) */
 export const onlineViewSchema = z.union([
-  z.enum(['radio', 'servers', 'jellyfin', 'plex', 'nearby']),
+  z.enum(['radio', 'archive', 'servers', 'jellyfin', 'plex', 'nearby']),
   z.templateLiteral([z.enum(['subsonic', 'jellyfin', 'plex']), ':', z.enum(['albums', 'artists', 'tracks'])]),
 ]);
 

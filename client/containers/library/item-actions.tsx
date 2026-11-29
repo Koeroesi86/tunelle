@@ -8,6 +8,8 @@ import FavouriteButton from '../ui/favourite-button';
 import AddToPlaylist from './add-to-playlist';
 import { trackLabel } from '../../utils/track-label';
 import { isSourcePath } from '../../domain/source-track';
+import { sourcePathSchema } from '@shared/schemas/sources';
+import ArchiveCredit from './archive-credit';
 import AddToQueue from './add-to-queue';
 import AlbumCoverMenu from './album-cover-menu';
 
@@ -53,3 +55,11 @@ export const albumDetailsActions = (album: Album, { favouriteClass, playlistClas
 /** Another album starts with its own text and results */
 export const albumCoverMenu = (album: Album): ReactNode =>
   !isSourcePath(album.path) && <AlbumCoverMenu key={album.id} path={album.path} title={album.title} artist={album.artist} />;
+
+/** A track of a source can be liked on the page of its album, which is the only list of them that the Internet Archive has */
+export const albumTrackActions = (track: Track, className: string): ReactNode =>
+  isSourcePath(track.path) && <FavouriteButton item={trackFavourite(track)} className={className} />;
+
+/** An item of the Internet Archive is credited under its tracks */
+export const albumFooter = (album: Album): ReactNode =>
+  sourcePathSchema.safeParse(album.path).data?.source === 'archive' && <ArchiveCredit key={album.path} path={album.path} />;

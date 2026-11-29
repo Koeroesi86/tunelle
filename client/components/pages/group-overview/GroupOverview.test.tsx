@@ -14,16 +14,17 @@ describe('GroupOverview', () => {
     expect(openLibraryView).toHaveBeenCalledWith('genres');
   });
 
-  it('lists the radio, the providers and the nearby Tunelles of the online group', () => {
+  it('lists the radio, the Internet Archive, the providers and the nearby Tunelles of the online group', () => {
     const openOnlineView = vi.fn();
     const openOverview = vi.fn();
     render(<GroupOverview group="online" openOnlineView={openOnlineView} openOverview={openOverview} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Radio stations' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nearby Tunelles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Internet Archive' }));
     fireEvent.click(screen.getByRole('button', { name: 'Plex' }));
 
-    expect(openOnlineView.mock.calls).toEqual([['radio'], ['nearby']]);
+    expect(openOnlineView.mock.calls).toEqual([['radio'], ['nearby'], ['archive']]);
     expect(openOverview).toHaveBeenCalledWith('plex');
   });
 

@@ -1,16 +1,18 @@
 import { posix } from 'node:path';
 import { z } from 'zod';
 import type { Track } from '@shared/types/library';
-import { archiveIdSchema, toSourcePath, type SourceAlbum, type SourcePage } from '@shared/schemas/sources';
+import { archiveIdSchema, toSourcePath, type ArchiveCollection, type ArchiveCredit, type SourceAlbum, type SourcePage } from '@shared/schemas/sources';
 import { archiveUrl, openArchive } from './archive-request';
 import { readJson, toResponse, withoutDocument } from './source-request';
 
 /** What each choice of the search is limited to. The items of the Live Music Archive have a media type of their own. See docs/app/internet-archive.md */
-const filters = {
+const filters: Record<ArchiveCollection, string> = {
   live: 'collection:etree',
   publicDomain: 'mediatype:audio AND licenseurl:*publicdomain*',
 };
-export type ArchiveCollection = keyof typeof filters;
+
+/** The collections every show of the Live Music Archive can be in, none of them the one of its band */
+const sharedCollections = ['etree', 'stream_only'];
 
 /** The search answers an error past this many results */
 const searchLimit = 10_000;
@@ -59,6 +61,20 @@ const itemSchema = z.object({
 
 /** What the Archive answers for an item that is gone, with the status 200 */
 const goneSchema = z.strictObject({});
+
+// the metadata alone of an item: a collection can be one name or a list of them, and an item that is gone has no result
+const creditSchema = z.object({
+  result: z
+    .object({
+      title: text,
+      rights: text,
+      collection: z
+        .union([z.string().transform((name) => [name]), z.array(z.string())])
+        .optional()
+        .catch(undefined),
+    })
+    .optional(),
+});
 
 const searchSchema = z.object({
   response: z.object({
@@ -164,7 +180,21 @@ export const createArchiveClient = (userAgent: string) => {
     return response ? withoutDocument(limitedTo(toResponse(response), limit)) : notFound();
   };
 
+  const metadataOf = async (identifier: string) => creditSchema.parse(await getJson(archiveUrl(`/metadata/${identifier}/metadata`))).result;
+
   return {
+    /** The collection of the band of a live show, whose rights notice its page shows; none for any other item */
+    creditOf: async (id: string): Promise<ArchiveCredit> => {
+      const collections = (await metadataOf(archiveIdSchema.parse(id).identifier))?.collection ?? [];
+      if (!collections.includes('etree')) return {};
+
+      const band = collections.find((name) => !sharedCollections.includes(name) && !name.startsWith('fav-'));
+      const identifier = archiveIdSchema.safeParse(band).data?.identifier;
+      if (!identifier) return {};
+
+      const collection = await metadataOf(identifier);
+      return { collection: { identifier, name: collection?.title ?? identifier, notice: collection?.rights } };
+    },
     /** A page of the items of a choice: what the words find, or the most downloaded ones without a word */
     search: async (collection: ArchiveCollection, typed: string, start: number, size: number): Promise<SourcePage> => {
       const reachable = Math.floor(searchLimit / size) * size;

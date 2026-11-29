@@ -30,18 +30,16 @@ const isTrack = (item: unknown): item is Track => isObject(item) && 'path' in it
 
 /** A server that tells no total has more while the page is full: the list is one item longer than what is fetched, which asks for the next page */
 const totalOf = (request: SourceBrowse, result: SourceBrowseResult | undefined, count: number) => {
-  const start = request.what === 'library' ? request.start : 0;
+  const start = 'start' in request ? request.start : 0;
   if (isObject(result) && 'total' in result && typeof result.total === 'number') return result.total;
-  return start + count + (request.what === 'library' && count >= pageSize ? 1 : 0);
+  return start + count + ('start' in request && count >= pageSize ? 1 : 0);
 };
 
 const storeList = <T>(lists: Record<string, PageCache<T>>, key: string, request: SourceBrowse, items: T[], total: number) => {
-  const first = request.what === 'library' ? request.start / pageSize : 0;
+  const first = 'start' in request ? request.start / pageSize : 0;
   // a list that is not in pages is one answer, cut into the pages of the views
   const pages =
-    request.what === 'library'
-      ? [items]
-      : Array.from({ length: Math.ceil(items.length / pageSize) }, (_, page) => items.slice(page * pageSize, (page + 1) * pageSize));
+    'start' in request ? [items] : Array.from({ length: Math.ceil(items.length / pageSize) }, (_, page) => items.slice(page * pageSize, (page + 1) * pageSize));
 
   return {
     ...lists,
@@ -53,12 +51,13 @@ const storeList = <T>(lists: Record<string, PageCache<T>>, key: string, request:
 const kindsOf = (request: SourceBrowse): LibraryKind[] => {
   if (request.what === 'library') return [request.kind];
   if (request.what === 'search') return ['albums', 'artists', 'tracks'];
+  if (request.what === 'archive') return ['albums'];
   return [request.what];
 };
 
 /** The answer of a request put into the lists of its kind */
 export const storeAnswer = (lists: SourceLists, servers: SourceServerInfo[], request: SourceBrowse, result: SourceBrowseResult | undefined): SourceLists => {
-  const kind = servers.find(({ id }) => id === request.serverId)?.kind;
+  const kind = request.what === 'archive' ? request.serverId : servers.find(({ id }) => id === request.serverId)?.kind;
   if (!kind || !result) return lists;
 
   const key = listKey(request);

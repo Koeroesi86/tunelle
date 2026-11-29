@@ -1,5 +1,11 @@
 import type { IconType } from 'react-icons';
-import { MdDns as ServersIcon, MdPlaylistPlay as PlaylistIcon, MdRadio as RadioIcon, MdWifiTethering as NearbyIcon } from 'react-icons/md';
+import {
+  MdAccountBalance as ArchiveIcon,
+  MdDns as ServersIcon,
+  MdPlaylistPlay as PlaylistIcon,
+  MdRadio as RadioIcon,
+  MdWifiTethering as NearbyIcon,
+} from 'react-icons/md';
 import type { Playlist } from '@shared/types/playlists';
 import { sourceCapabilities, type SourceKind } from '@shared/schemas/sources';
 import type { LibraryView, NavigationGroup, OnlineView } from '../../../domain/navigation';
@@ -56,6 +62,7 @@ function GroupOverview({
     ...(group === 'online'
       ? [
           { key: 'radio', label: t('nav.radio'), Icon: RadioIcon, onClick: () => openOnlineView('radio') },
+          { key: 'archive', label: t('nav.archive'), Icon: ArchiveIcon, onClick: () => openOnlineView('archive') },
           ...providers.map((provider) => ({
             key: provider.kind,
             label: sourceNames[provider.kind],

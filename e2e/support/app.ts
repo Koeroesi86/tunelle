@@ -268,6 +268,7 @@ const groupOf: Record<string, string> = {
   Folders: 'Library',
   'Radio stations': 'Online',
   'Nearby Tunelles': 'Online',
+  'Internet Archive': 'Online',
 };
 
 /** Opens a page from the navigation (the same words are headings of the pages themselves) */

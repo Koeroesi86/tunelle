@@ -45,3 +45,24 @@ describe('the pace of the requests to the Archive', () => {
     expect(started()).toEqual(['https://archive.org/first', 'https://archive.org/last']);
   });
 });
+
+describe('the address that TUNELLE_ARCHIVE_URL names', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv('TUNELLE_ARCHIVE_URL', 'http://127.0.0.1:4567');
+    vi.mocked(openSource)
+      .mockReset()
+      .mockResolvedValue({ statusCode: 200, headers: {} } as IncomingMessage);
+  });
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('is the whole Archive, and the real one is not asked', async () => {
+    const named = await import('./archive-request');
+    const ask = (url: URL) => named.openArchive(url, {}, new AbortController().signal);
+
+    expect(await ask(named.archiveUrl('/metadata/item'))).toBeDefined();
+    expect(await ask(new URL('https://archive.org/metadata/item'))).toBeUndefined();
+    expect(await ask(new URL('http://127.0.0.1:1/metadata/item'))).toBeUndefined();
+    expect(started()).toEqual(['http://127.0.0.1:4567/metadata/item']);
+  });
+});

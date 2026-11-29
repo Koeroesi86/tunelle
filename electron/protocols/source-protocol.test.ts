@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveSource, serveSourceAlbum } from './source-protocol';
+import { serveSource, serveSourceAlbum, serveSourceCredit } from './source-protocol';
 import { arrivalOf } from './decoded-track';
 import { downloadSource, stalled } from './source-download';
 import { servePlayable } from './serve-track';
@@ -223,7 +223,7 @@ describe('serveSourceAlbum', () => {
 
 describe('serveSource for the Internet Archive', () => {
   const services = createServices('Tunelle/1.0');
-  const archive = { playerOf: async (id: string) => services.get(id) };
+  const archive = { playerOf: async (id: string) => services.players.get(id) };
   const redirectTo = (location: string) =>
     vi.mocked(httpsRequest).mockImplementationOnce((_url, _options, callback) => {
       const response = { statusCode: 302, headers: { location }, destroy: vi.fn() } as unknown as IncomingMessage;
@@ -249,4 +249,29 @@ describe('serveSource for the Internet Archive', () => {
       expect(httpsRequest).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('serveSourceCredit', () => {
+  const creditOf = vi.fn();
+  const credits = { archive: { ...createServices('Tunelle/1.0').archive, creditOf } };
+
+  beforeEach(() => void creditOf.mockReset().mockResolvedValue({ collection: { identifier: 'SineWaves', name: 'The Sine Waves' } }));
+
+  it('answers the credit of an item of the Archive', async () => {
+    const response = await serveSourceCredit('archive:show', credits);
+
+    expect(await response.json()).toEqual({ collection: { identifier: 'SineWaves', name: 'The Sine Waves' } });
+    expect(creditOf).toHaveBeenCalledWith('show');
+  });
+
+  it.each([null, '/music', path])('is not found for %s', async (asked) => {
+    expect((await serveSourceCredit(asked, credits)).status).toBe(404);
+    expect(creditOf).not.toHaveBeenCalled();
+  });
+
+  it('is a bad gateway when the Archive fails', async () => {
+    creditOf.mockRejectedValue(new Error('offline'));
+
+    expect((await serveSourceCredit('archive:show', credits)).status).toBe(502);
+  });
 });

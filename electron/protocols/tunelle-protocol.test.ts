@@ -1,4 +1,5 @@
 import path from 'path';
+import { createServices } from '../services/sources/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { protocol } from 'electron';
 import { unusualNames } from '../../shared/test-unusual-names';
@@ -8,7 +9,7 @@ import { serveRemoteAudio, serveRemoteCover } from '../remote/remote-media';
 import { fakeDatabase } from '../test-fake-database';
 import { libraryRoutes } from './library-routes';
 import { serveRadio } from './radio-protocol';
-import { serveSource, serveSourceAlbum } from './source-protocol';
+import { serveSource, serveSourceAlbum, serveSourceCredit } from './source-protocol';
 import { notFound, serveFile } from './serve-file';
 import { serveTrack } from './serve-track';
 import { handleTunelleProtocol, handleTunelleRequest, registerTunelleScheme, tunelleOrigin } from './tunelle-protocol';
@@ -23,7 +24,7 @@ vi.mock('../library/art/album-art-accents', () => ({ getCoverAccent: vi.fn() }))
 vi.mock('../remote/remote-media', () => ({ serveRemoteAudio: vi.fn(), serveRemoteCover: vi.fn() }));
 vi.mock('./library-routes', () => ({ libraryRoutes: { '/library': vi.fn() } }));
 vi.mock('./radio-protocol', () => ({ serveRadio: vi.fn() }));
-vi.mock('./source-protocol', () => ({ serveSource: vi.fn(), serveSourceAlbum: vi.fn() }));
+vi.mock('./source-protocol', () => ({ serveSource: vi.fn(), serveSourceAlbum: vi.fn(), serveSourceCredit: vi.fn() }));
 vi.mock('./serve-file', () => ({ notFound: vi.fn(), serveFile: vi.fn() }));
 vi.mock('./serve-track', () => ({ serveTrack: vi.fn() }));
 
@@ -32,7 +33,7 @@ const ok = (body: string) => new Response(body);
 const getArt = vi.fn();
 const getLogo = vi.fn();
 const radio = { resolveStream: vi.fn(), onTitle: vi.fn(), onSampleRate: vi.fn(), getArt, getLogo };
-const sources = { playerOf: vi.fn() };
+const sources = { playerOf: vi.fn(), archive: createServices('Tunelle/1.0').archive };
 const handle = handleTunelleRequest({ getDatabase: () => database, radio, sources, appRoot: path.resolve('/app/out'), devOrigin: 'http://localhost:3000' });
 const ask = (path: string, init?: RequestInit & { host?: string }) => handle(new Request(`tunelle://${init?.host ?? 'app'}${path}`, init));
 const key = 'abcdef0123456789';
@@ -93,6 +94,13 @@ describe('the tunelle protocol', () => {
 
     expect((await ask(`/source/album?path=${encodeURIComponent(path)}`)).status).toBe(200);
     expect(serveSourceAlbum).toHaveBeenCalledWith(path, sources);
+  });
+
+  it('serves the credit of an item of a service by its path', async () => {
+    vi.mocked(serveSourceCredit).mockResolvedValue(ok('credit'));
+
+    expect((await ask('/source/credit?path=archive%3Ashow')).status).toBe(200);
+    expect(serveSourceCredit).toHaveBeenCalledWith('archive:show', sources);
   });
 
   it('gives the routes a signal that aborts when the page lets the request go', async () => {

@@ -4,7 +4,8 @@ import { openSource } from './source-request';
 
 // the requests to the Internet Archive: paced, and kept on its own hosts. See docs/app/internet-archive.md
 
-const base = new URL('https://archive.org');
+// TUNELLE_ARCHIVE_URL names another host for the whole Archive, as the end to end tests do
+const base = new URL(process.env.TUNELLE_ARCHIVE_URL || 'https://archive.org');
 const redirects = [301, 302, 303, 307, 308];
 const maxRedirects = 4;
 /** About two requests per second per host, as the Archive names no limit */

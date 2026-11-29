@@ -63,6 +63,9 @@ export const screenshotTest = base.extend<object, { session: { page: Page; resiz
 
 export const visible = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true }).first();
 
+// the title of a tile of Albums: the same words are in the rows of Songs, which can still be there while the page changes
+export const albumTile = (page: Page, title: string) => page.locator('[data-tile-index]').getByText(title, { exact: true }).filter({ visible: true }).first();
+
 export const currentTime = (page: Page) => page.evaluate(() => window.activeAudio?.()?.currentTime ?? 0);
 
 // the page of an album is there only while an album is open, its back button is the one that can be seen
@@ -71,7 +74,7 @@ export const closeDialog = (page: Page) => page.locator('[class*="AlbumDetails__
 // plays a whole album from its page: the page has its tracks before the button is pressed, the first track runs before it is left again
 export const playAlbum = async (page: Page, { title, tracks }: Album) => {
   await navigate(page, 'Albums');
-  await visible(page, title).click();
+  await albumTile(page, title).click();
   await expect(visible(page, tracks.at(-1) ?? '')).toBeVisible();
   // a click the page was not ready for does nothing: it is made again until the track runs
   await expect(async () => {

@@ -17,6 +17,7 @@ import {
   MdDns as ServersIcon,
   MdWifiTethering as NearbyIcon,
   MdPublic as OnlineIcon,
+  MdAccountBalance as ArchiveIcon,
   MdSettings as SettingsIcon,
 } from 'react-icons/md';
 import type { NavigationGroup, LibraryView, OnlineView, Tab } from '../../../domain/navigation';
@@ -282,6 +283,7 @@ function Navigation({
         {onlineOpen && (
           <>
             <OnlineItem label={t('nav.radio')} Icon={RadioIcon} current={isOnline('radio')} onClick={() => openOnlineView('radio')} />
+            <OnlineItem label={t('nav.archive')} Icon={ArchiveIcon} current={isOnline('archive')} onClick={() => openOnlineView('archive')} />
             {providers.map(providerRows)}
             <OnlineItem label={t('nav.nearby')} Icon={NearbyIcon} current={isOnline('nearby')} onClick={() => openOnlineView('nearby')} />
           </>

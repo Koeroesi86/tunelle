@@ -2,7 +2,7 @@ import { prettifyError, z, type ZodType } from 'zod';
 import type { Album, AlbumSummary, Track } from '@shared/types/library';
 import { albumSummarySchema, groupSummarySchema, trackFormatSchema, trackSchema } from '@shared/schemas/library';
 import { loudnessAnalysisSchema } from '@shared/schemas/loudness';
-import { sourcePathSchema } from '@shared/schemas/sources';
+import { archiveCreditSchema, sourcePathSchema } from '@shared/schemas/sources';
 import type { AlbumQuery, AlbumSort, GroupKind, GroupQuery, GroupSort, LibraryQuery, TrackSort } from '@shared/types/library-query';
 import { localUrl } from './local-url';
 import { pageSize } from '../constants/library';
@@ -82,6 +82,9 @@ export const fetchAlbum = ({ trackCount: _trackCount, ...album }: AlbumSummary):
     duration: album.duration ?? (tracks.reduce((total, track) => total + (track.duration ?? 0), 0) || null),
     tracks: tracks.map(toTrack),
   }));
+
+/** What the page of an item of the Internet Archive credits */
+export const fetchArchiveCredit = (path: string) => getJson(`/source/credit?path=${encodeURIComponent(path)}`, archiveCreditSchema);
 
 /** The format and the loudness of a track as the player takes them, undefined for a track the library does not have or when the answer fails: a track plays as it is then */
 export const fetchTrackFormat = (path: string) => getJson(`/library/track?path=${encodeURIComponent(path)}`, trackFormatSchema).catch(() => undefined);

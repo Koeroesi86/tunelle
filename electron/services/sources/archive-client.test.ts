@@ -252,6 +252,39 @@ describe('the tracks of an item', () => {
   });
 });
 
+describe('the credit of an item', () => {
+  const metadata = (result: object) => json({ result });
+
+  it('is the collection of the band of a live show, with its name and rights notice', async () => {
+    reply(metadata({ collection: ['fav-someone', 'stream_only', 'GratefulDead', 'etree'] }));
+    reply(metadata({ title: 'Grateful Dead', rights: 'No commercial gain.' }));
+
+    const credit = await paced(client().creditOf('gd77:a.flac'));
+
+    expect(asked()).toEqual(['https://archive.org/metadata/gd77/metadata', 'https://archive.org/metadata/GratefulDead/metadata']);
+    expect(credit).toEqual({ collection: { identifier: 'GratefulDead', name: 'Grateful Dead', notice: 'No commercial gain.' } });
+  });
+
+  it('names a collection with no title after its identifier', async () => {
+    reply(metadata({ collection: ['SineWaves', 'etree'] }));
+    reply(json({}));
+
+    expect(await paced(client().creditOf('show'))).toEqual({ collection: { identifier: 'SineWaves', name: 'SineWaves', notice: undefined } });
+  });
+
+  it.each([
+    ['an item of no live collection', { result: { collection: 'netlabels' } }],
+    ['a show in the shared collections only', { result: { collection: ['etree', 'stream_only'] } }],
+    ['a collection whose name makes no path', { result: { collection: ['..', 'etree'] } }],
+    ['an item that is gone', {}],
+  ])('has no collection for %s', async (_what, body) => {
+    reply(json(body));
+
+    expect(await paced(client().creditOf('gd77'))).toEqual({});
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the audio of a track', () => {
   const stream = (id = 'gd77:disc 1/#1?.flac', range?: string) => paced(client().stream(id, range, signal()));
 
