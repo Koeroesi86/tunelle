@@ -31,8 +31,12 @@ const orders: Record<ArchiveSort, string> = {
   oldest: 'date asc',
 };
 
-/** A show that may only be streamed holds its FLAC files private, so it would play as MP3 */
-const losslessFilter = 'format:("Flac" OR "24bit Flac") AND NOT collection:stream_only';
+/** A show that may only be streamed holds its lossless files private. Shorten only where ffmpeg decodes it */
+const losslessFilter = async () => {
+  const shorten = (await hasDecoder('shorten')) ? ' OR "Shorten"' : '';
+
+  return `format:("Flac" OR "24bit Flac"${shorten}) AND NOT collection:stream_only`;
+};
 
 /** The collections every show of the Live Music Archive can be in, none of them the one of its band */
 const sharedCollections = ['etree', 'stream_only'];
@@ -286,7 +290,8 @@ export const createArchiveClient = (userAgent: string) => {
       if (start >= reachable) return { items: [] };
 
       const words = wordsOf(query);
-      const clauses = [words && `(${words})`, filters[collection], lossless && losslessFilter, decade && `year:[${decade} TO ${decade + 9}]`];
+      const limit = lossless && (await losslessFilter());
+      const clauses = [words && `(${words})`, filters[collection], limit, decade && `year:[${decade} TO ${decade + 9}]`];
       const unchosen = words ? undefined : 'downloads desc';
       const order = sort ? orders[sort] : unchosen;
       const url = archiveUrl('/advancedsearch.php');

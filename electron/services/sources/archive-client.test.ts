@@ -118,8 +118,18 @@ describe('the search of the Internet Archive', () => {
     await paced(search({ query: 'dead', lossless: true, decade: 1990 }));
 
     expect(askedUrl().searchParams.get('q')).toBe(
-      '(dead) AND collection:etree AND mediatype:etree AND format:("Flac" OR "24bit Flac") AND NOT collection:stream_only AND year:[1990 TO 1999]'
+      '(dead) AND collection:etree AND mediatype:etree AND format:("Flac" OR "24bit Flac" OR "Shorten") AND NOT collection:stream_only AND year:[1990 TO 1999]'
     );
+    expect(hasDecoder).toHaveBeenCalledWith('shorten');
+  });
+
+  it('does not ask for Shorten as lossless where ffmpeg has no decoder for it', async () => {
+    vi.mocked(hasDecoder).mockResolvedValue(false);
+    reply(found(0));
+
+    await paced(search({ lossless: true }));
+
+    expect(askedUrl().searchParams.get('q')).toBe('collection:etree AND mediatype:etree AND format:("Flac" OR "24bit Flac") AND NOT collection:stream_only');
   });
 
   it('adds nothing for a filter that is off', async () => {

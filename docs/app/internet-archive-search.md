@@ -11,10 +11,10 @@ Part of [The Internet Archive](internet-archive.md). Each page (`client/componen
 
 | Filter | Pages | Asked as |
 |---|---|---|
-| Lossless only | Both | `format:("Flac" OR "24bit Flac") AND NOT collection:stream_only` |
+| Lossless only | Both | `format:("Flac" OR "24bit Flac" OR "Shorten") AND NOT collection:stream_only` |
 | A decade, 2020s to 1950s (the earliest show is of 1959) | Live Music Archive | `year:[1990 TO 1999]` |
 
-**Lossless only** does not ask for Shorten, so it leaves out a show that plays as Shorten and has no FLAC, although its tracks are marked lossless ([internet-archive.md](internet-archive.md)).
+**Lossless only** asks for `Shorten` only where the bundled ffmpeg has the decoder (`hasDecoder`), as the other builds do not play those files ([internet-archive.md](internet-archive.md#formats)).
 
 ## The order
 
@@ -40,12 +40,14 @@ Measured against archive.org on 2026-11-29; `numFound` of the query tells each n
 | Matches | Live Music Archive | Public domain |
 |---|---|---|
 | FLAC by `format` | 268,394 | 47,653 |
-| Lossless only | 263,108 | 47,651 |
+| Lossless only without Shorten | 263,109 | 47,652 |
+| Lossless only | 281,777 | 47,662 |
 | 1990s | 26,667 | 5,317 |
 
 - The dates of the public domain hold junk: `date asc` starts with the year 0000 and `date desc` with 9999, 2211 and 2207. It has no order by date.
 - `avg_rating desc` is topped by items with 1 to 4 reviews, so there is no order by rating.
 - `format` alone is not enough for **Lossless only**: it counts files that are marked private, which are not played ([internet-archive.md](internet-archive.md#found-while-building)), so such a show plays as MP3. 5,286 live shows with FLAC were in `stream_only`, 13 of the 100 most downloaded ones; none of the 15 most downloaded of them had a public FLAC file, and the one of the public domain had none either. Without `stream_only`, all of the 15 most downloaded and the 15 newest matches of each page had one. Check: read `/metadata/<identifier>` of results and look for a `Flac` or `24bit Flac` file that is not `private`.
+- The matches that only `Shorten` adds had a public Shorten file: the 15 most downloaded and the 15 newest live ones, and all 10 of the public domain. Check: as above, for `format:"Shorten" AND NOT format:("Flac" OR "24bit Flac") AND NOT collection:stream_only`.
 
 ## Testing
 
