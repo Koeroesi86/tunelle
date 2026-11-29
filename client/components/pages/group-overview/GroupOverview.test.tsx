@@ -21,7 +21,7 @@ describe('GroupOverview', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Radio stations' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nearby Tunelles' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Internet Archive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive.org' }));
     fireEvent.click(screen.getByRole('button', { name: 'Plex' }));
 
     expect(openOnlineView.mock.calls).toEqual([['radio'], ['nearby']]);
@@ -32,9 +32,9 @@ describe('GroupOverview', () => {
     const openOnlineView = vi.fn();
     render(<GroupOverview group="archive" openOnlineView={openOnlineView} />);
 
-    expect(screen.getByRole('heading', { name: 'Internet Archive' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Archive.org' })).toBeTruthy();
     expect(screen.getByText('Search the live shows and the public-domain audio of archive.org.')).toBeTruthy();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Live Music Archive', 'Public domain']);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Live music', 'Public domain']);
     screen.getAllByRole('button').forEach((button) => fireEvent.click(button));
 
     expect(openOnlineView.mock.calls).toEqual([['archive:live'], ['archive:publicDomain']]);

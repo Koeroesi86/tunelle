@@ -106,7 +106,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const archive = await startArchive();
     const { page } = await start({ env: { TUNELLE_ARCHIVE_URL: archive.url } });
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    await navigate(page, 'Live Music Archive');
+    await navigate(page, 'Live music');
     const item = page.getByText('Far Field Live', { exact: true }).filter({ visible: true });
     await expect(item).toBeVisible();
 
