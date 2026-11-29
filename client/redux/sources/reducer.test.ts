@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SourceBrowse } from '@shared/schemas/sources';
 import { browseKey } from '../../domain/source-library';
 import reducer from './reducer';
@@ -27,6 +27,18 @@ describe('the sources reducer', () => {
     const failed = reducer(start, { type: 'SOURCE_BROWSED', payload: { request, error: 'down' } });
     expect(failed.browsed[browseKey(request)]).toEqual({ error: 'down' });
     expect(reducer(failed, { type: 'BROWSE_SOURCE', payload: { request } }).browsed[browseKey(request)]).toBeUndefined();
+  });
+
+  it('marks a list out of date that a view shows after an hour', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const search: SourceBrowse = { what: 'archive', serverId: 'archive', collection: 'live', query: '', start: 0, size: 100 };
+    const answered = reducer(start, { type: 'SOURCE_BROWSED', payload: { request: search, result: { total: 0, items: [] } } });
+    const keep = { type: 'KEEP_SOURCE_PAGES' as const, payload: { request: search, pages: [0] } };
+
+    expect(reducer(answered, keep)).toBe(answered);
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(reducer(answered, keep).lists.albums[listKey(search)].stale).toEqual([0]);
+    vi.useRealTimers();
   });
 
   it('marks the lists out of date when the servers are loaded again', () => {

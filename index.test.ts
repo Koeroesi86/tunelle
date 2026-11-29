@@ -60,6 +60,7 @@ vi.mock('./electron/database/create-database', () => ({ default: vi.fn(async () 
 vi.mock('./electron/utils/library-error-message', () => ({ libraryErrorMessage: vi.fn(() => 'the library can not be opened') }));
 vi.mock('./electron/listeners/setup-listeners', () => ({ default: vi.fn() }));
 vi.mock('./electron/protocols/cache-folder', () => ({ removeOldCache: vi.fn(async () => undefined) }));
+vi.mock('./electron/services/sources/archive-covers', () => ({ pruneCovers: vi.fn(async () => undefined) }));
 vi.mock('./electron/protocols/decoded-track', () => ({ stopDecodes: vi.fn() }));
 vi.mock('./electron/protocols/tunelle-protocol', () => ({
   tunelleOrigin: 'tunelle://app',
@@ -133,6 +134,7 @@ describe('the start of the app', () => {
       radioArt: await import('./electron/services/radio/radio-art'),
       appId: await import('./electron/app-user-model-id'),
       removeOldCache: (await import('./electron/protocols/cache-folder')).removeOldCache,
+      pruneCovers: (await import('./electron/services/sources/archive-covers')).pruneCovers,
       stopDecodes: (await import('./electron/protocols/decoded-track')).stopDecodes,
     };
 
@@ -218,6 +220,7 @@ describe('the start of the app', () => {
     expect(memoryFs.sync.existsSync('/data/tunelle')).toBe(true);
     expect(modules.singleInstance.holdSingleInstance).toHaveBeenCalled();
     expect(modules.removeOldCache).toHaveBeenCalled();
+    expect(modules.pruneCovers).toHaveBeenCalled();
     expect(mocks.app.commandLine.appendSwitch).toHaveBeenCalledWith('disable-features', 'MediaSessionService');
   });
 

@@ -330,7 +330,7 @@ describe('registerSourceListeners', () => {
   });
 
   describe('checking items of the Internet Archive', () => {
-    it('names the ones that are gone, and goes on after one that can not be asked about', async () => {
+    it('tells which are gone and which are there, and goes on after one that can not be asked about', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       isGone.mockImplementation((identifier: string) =>
         identifier === 'offline' ? Promise.reject(new Error('offline')) : Promise.resolve(identifier === 'gone')
@@ -338,8 +338,11 @@ describe('registerSourceListeners', () => {
 
       await fire('ARCHIVE_ITEMS_CHECK', { identifiers: ['offline', 'there', 'gone:a.flac'] });
 
-      await vi.waitFor(() => expect(send).toHaveBeenCalled());
-      expect(send.mock.calls).toEqual([['ARCHIVE_ITEM_GONE', { identifier: 'gone' }]]);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      expect(send.mock.calls).toEqual([
+        ['ARCHIVE_ITEM_THERE', { identifier: 'there' }],
+        ['ARCHIVE_ITEM_GONE', { identifier: 'gone' }],
+      ]);
       expect(warn).toHaveBeenCalledWith('The item offline of the Archive could not be checked: offline');
       warn.mockRestore();
     });

@@ -2,7 +2,9 @@ import { posix } from 'node:path';
 import { z } from 'zod';
 import type { Track } from '@shared/types/library';
 import { archiveIdSchema, toSourcePath, type ArchiveCollection, type ArchiveCredit, type SourceAlbum, type SourcePage } from '@shared/schemas/sources';
+import { createCoverCache } from './archive-covers';
 import { archiveUrl, openArchive } from './archive-request';
+import { createCachedLoad, createExpiringCache } from './expiring-cache';
 import { readJson, toResponse, withoutDocument } from './source-request';
 
 /** What each choice of the search is limited to. The media type of a show leaves out the collections of the bands. See docs/app/internet-archive.md */
@@ -20,6 +22,12 @@ const searchLimit = 10_000;
 const jsonTimeout = 30_000;
 const maxCoverBytes = 16 * 1024 ** 2;
 const maxAudioBytes = 4 * 1024 ** 3;
+
+/** How long each answer is kept, and how many of them. See docs/app/internet-archive.md */
+const hour = 60 * 60_000;
+const itemCache = { expiresAfter: hour, limit: 50 };
+const bandCache = { expiresAfter: 24 * hour, limit: 100 };
+const goneCache = { expiresAfter: hour, limit: 1000 };
 
 /** An item plays in one format, the first of these that it has files in: lossless first. Shorten is not played */
 const formats = [
@@ -54,26 +62,23 @@ const fileSchema = z.object({
   length: text,
 });
 
+// a collection of an item can be one name or a list of them
+const names = z
+  .union([z.string().transform((name) => [name]), z.array(z.string())])
+  .optional()
+  .catch(undefined);
+
 const itemSchema = z.object({
-  metadata: z.object({ title: text, creator: text, date: text }),
+  metadata: z.object({ title: text, creator: text, date: text, collection: names }),
   files: z.array(fileSchema),
 });
 
 /** What the Archive answers for an item that is gone, with the status 200 */
 const goneSchema = z.strictObject({});
 
-// the metadata alone of an item: a collection can be one name or a list of them, and an item that is gone has no result
-const creditSchema = z.object({
-  result: z
-    .object({
-      title: text,
-      rights: text,
-      collection: z
-        .union([z.string().transform((name) => [name]), z.array(z.string())])
-        .optional()
-        .catch(undefined),
-    })
-    .optional(),
+// the metadata alone of the collection of a band: one that is gone has no result
+const bandSchema = z.object({
+  result: z.object({ title: text, rights: text }).optional(),
 });
 
 const searchSchema = z.object({
@@ -160,8 +165,8 @@ const limitedTo = (response: Response, limit: number) => {
 /** The calls of the Internet Archive, which has no account or key. An item is an album. See docs/app/internet-archive.md */
 export const createArchiveClient = (userAgent: string) => {
   const headers = { 'User-Agent': userAgent };
-  /** Whether each item that was asked for is gone, kept while the app runs */
-  const gone = new Map<string, boolean>();
+  /** Whether each item that was asked for is gone */
+  const gone = createExpiringCache<boolean>(goneCache);
 
   const getJson = async (url: URL) => {
     const abort = new AbortController();
@@ -182,32 +187,41 @@ export const createArchiveClient = (userAgent: string) => {
     return response ? withoutDocument(limitedTo(toResponse(response), limit)) : notFound();
   };
 
-  const metadataOf = async (identifier: string) => creditSchema.parse(await getJson(archiveUrl(`/metadata/${identifier}/metadata`))).result;
+  const covers = createCoverCache((url, signal) => media(url, maxCoverBytes, signal));
 
-  /** The metadata of an item with its files; none for an item that is gone */
-  const itemOf = async (identifier: string) => {
+  /** The metadata of an item with its files, which all that is told of an item comes from; none for an item that is gone */
+  const itemOf = createCachedLoad(itemCache, async (identifier) => {
     const body = await getJson(archiveUrl(`/metadata/${identifier}`));
     const isEmpty = goneSchema.safeParse(body).success;
     gone.set(identifier, isEmpty);
 
-    return isEmpty ? undefined : body;
-  };
+    return isEmpty ? undefined : itemSchema.parse(body);
+  });
+
+  const bandOf = createCachedLoad(bandCache, async (identifier) => bandSchema.parse(await getJson(archiveUrl(`/metadata/${identifier}/metadata`))).result);
+
+  // an answer that is not empty says that the item is there, also when nothing else of it can be read
+  const askWhetherGone = (identifier: string) =>
+    itemOf(identifier).then(
+      (item) => item === undefined,
+      (error: unknown) => (gone.get(identifier) === false ? false : Promise.reject(error))
+    );
 
   return {
-    /** Asks the Archive once for each item; fails when it can not be asked */
-    isGone: async (identifier: string) => gone.get(identifier) ?? (await itemOf(identifier)) === undefined,
-    /** Whether an answer said that the item is gone, without asking the Archive */
-    wasFoundGone: (identifier: string) => gone.get(identifier) === true,
+    /** Asks the Archive when no answer is fresh; fails when it can not be asked */
+    isGone: async (identifier: string) => gone.get(identifier) ?? askWhetherGone(identifier),
+    /** Whether the last answer said that the item is gone, without asking the Archive */
+    wasFoundGone: (identifier: string) => gone.last(identifier) === true,
     /** The collection of the band of a live show, whose rights notice its page shows; none for any other item */
     creditOf: async (id: string): Promise<ArchiveCredit> => {
-      const collections = (await metadataOf(archiveIdSchema.parse(id).identifier))?.collection ?? [];
+      const collections = (await itemOf(archiveIdSchema.parse(id).identifier))?.metadata.collection ?? [];
       if (!collections.includes('etree')) return {};
 
       const band = collections.find((name) => !sharedCollections.includes(name) && !name.startsWith('fav-'));
       const identifier = archiveIdSchema.safeParse(band).data?.identifier;
       if (!identifier) return {};
 
-      const collection = await metadataOf(identifier);
+      const collection = await bandOf(identifier);
       return { collection: { identifier, name: collection?.title ?? identifier, notice: collection?.rights } };
     },
     /** A page of the items of a choice: what the words find, or the most downloaded ones without a word */
@@ -231,10 +245,10 @@ export const createArchiveClient = (userAgent: string) => {
     },
     tracksOf: async (id: string) => {
       const { identifier } = archiveIdSchema.parse(id);
-      const body = await itemOf(identifier);
-      if (body === undefined) throw new Error(`The Archive has no item ${identifier}`);
+      const item = await itemOf(identifier);
+      if (!item) throw new Error(`The Archive has no item ${identifier}`);
 
-      return toTracks(identifier, itemSchema.parse(body));
+      return toTracks(identifier, item);
     },
     /** The file as the Archive holds it, with the range of the request */
     stream: async (id: string, range: string | undefined, signal: AbortSignal) => {
@@ -247,7 +261,7 @@ export const createArchiveClient = (userAgent: string) => {
     cover: async (id: string, signal: AbortSignal) => {
       const identifier = archiveIdSchema.safeParse(id).data?.identifier;
 
-      return identifier ? media(archiveUrl(`/services/img/${identifier}`), maxCoverBytes, signal) : notFound();
+      return identifier ? covers(archiveUrl(`/services/img/${identifier}`), signal) : notFound();
     },
   };
 };

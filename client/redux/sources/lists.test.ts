@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SourceBrowse, SourceServerInfo } from '@shared/schemas/sources';
 import { pageSize } from '../../constants/library';
-import { listKey, markListsStale, noSourceLists, storeAnswer } from './lists';
+import { listKey, markListsStale, noSourceLists, showList, storeAnswer } from './lists';
+import type { SourceLists } from './lists';
 
 const serverId = '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11';
 const servers: SourceServerInfo[] = [{ id: serverId, kind: 'jellyfin', name: 'Home', url: 'http://home', username: 'a', protected: true }];
@@ -75,5 +76,83 @@ describe('the lists of a source', () => {
     const lists = storeAnswer(noSourceLists, servers, library(0), { total: 3, items: albums(3) });
 
     expect(markListsStale(lists).albums[listKey(library(0))].stale).toEqual([0]);
+  });
+});
+
+describe('the lists that are kept', () => {
+  const hour = 60 * 60_000;
+  const search = (query: string): SourceBrowse => ({ what: 'archive', serverId: 'archive', collection: 'live', query, start: 0, size: pageSize });
+  const answered = (lists: SourceLists, request: SourceBrowse) => storeAnswer(lists, [], request, { total: 2 * pageSize, items: albums(pageSize) });
+  const staleOf = (lists: SourceLists, request: SourceBrowse) => lists.albums[listKey(request)].stale;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('are as they are when shown again within an hour', () => {
+    const lists = answered(noSourceLists, search('a'));
+    vi.setSystemTime(hour - 1);
+
+    expect(showList(lists, search('a'))).toBe(lists);
+  });
+
+  it('are out of date when shown after an hour, once', () => {
+    const lists = answered(noSourceLists, search('a'));
+    vi.setSystemTime(hour);
+
+    const shown = showList(lists, search('a'));
+
+    expect(staleOf(shown, search('a'))).toEqual([0]);
+    expect(showList(shown, search('a'))).toBe(shown);
+  });
+
+  it('count their hour from the first page that arrived since they were out of date', () => {
+    const lists = answered(noSourceLists, search('a'));
+    vi.setSystemTime(hour);
+    const again = answered(showList(lists, search('a')), search('a'));
+    vi.setSystemTime(2 * hour - 1);
+
+    expect(showList(again, search('a'))).toBe(again);
+    vi.setSystemTime(2 * hour);
+    expect(staleOf(showList(again, search('a')), search('a'))).toEqual([0]);
+  });
+
+  it('count their hour from the first page, also when more pages arrive', () => {
+    const first = answered(noSourceLists, search('a'));
+    vi.setSystemTime(hour - 1);
+    const second = storeAnswer(
+      first,
+      [],
+      { what: 'archive', serverId: 'archive', collection: 'live', query: 'a', start: pageSize, size: pageSize },
+      { total: 2 * pageSize, items: albums(pageSize) }
+    );
+    vi.setSystemTime(hour);
+
+    expect(staleOf(showList(second, search('a')), search('a'))).toEqual([0, 1]);
+  });
+
+  it('keep what they have when asking again fails', () => {
+    const lists = answered(noSourceLists, search('a'));
+    vi.setSystemTime(hour);
+    const shown = showList(lists, search('a'));
+
+    expect(storeAnswer(shown, [], search('a'), undefined)).toBe(shown);
+  });
+
+  it('are fifty at most, without the one that was shown the longest ago', () => {
+    const fifty = Array.from({ length: 50 }, (_, index) => search(`q${index}`)).reduce(answered, noSourceLists);
+
+    const lists = answered(showList(fifty, search('q0')), search('new'));
+
+    expect(Object.keys(lists.albums)).toHaveLength(50);
+    expect(lists.used).toHaveLength(50);
+    expect(lists.albums[listKey(search('q1'))]).toBeUndefined();
+    expect(lists.albums[listKey(search('q0'))]).toBeDefined();
+  });
+
+  it('are none for a request that nothing answered', () => {
+    expect(showList(noSourceLists, search('a'))).toBe(noSourceLists);
   });
 });

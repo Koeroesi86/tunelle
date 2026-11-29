@@ -234,6 +234,10 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
     // not saved: the Archive is asked again in the next session
     case 'ARCHIVE_ITEM_GONE':
       return state.goneItems.includes(action.payload.identifier) ? state : { ...state, goneItems: [...state.goneItems, action.payload.identifier] };
+    case 'ARCHIVE_ITEM_THERE':
+      return state.goneItems.includes(action.payload.identifier)
+        ? { ...state, goneItems: state.goneItems.filter((identifier) => identifier !== action.payload.identifier) }
+        : state;
     // an empty list, as an item without a file that is played has, leaves the queue
     case 'PLAY_TRACKS':
       return action.payload.tracks.length ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [] } : state;

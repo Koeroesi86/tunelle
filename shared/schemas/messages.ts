@@ -71,6 +71,7 @@ export const messageSchemas = {
   TRACK_CUT_SHORT: z.object({ path: z.string() }),
   /** An item that the page asked about and that the Archive no longer has */
   ARCHIVE_ITEM_GONE: z.object({ identifier: z.string() }),
+  ARCHIVE_ITEM_THERE: z.object({ identifier: z.string() }),
   PLAYLIST_IMPORT_REPORT: z.object({ reports: z.array(playlistImportReportSchema) }),
 };
 

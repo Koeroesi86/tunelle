@@ -3,8 +3,9 @@ import { vi } from 'vitest';
 
 /** What `open` gives: a test that replaces it may give a handle that only reads the whole file */
 interface MemoryHandle {
-  stat: () => Promise<{ size: number; mtimeMs?: number }>;
+  stat: () => Promise<{ size: number; mtimeMs?: number; mtime?: Date }>;
   readFile: () => Promise<Buffer>;
+  utimes?: (atime: Date, mtime: Date) => Promise<void>;
   close: () => Promise<undefined>;
   read?: (buffer: Buffer, offset: number, length: number, position: number) => Promise<{ bytesRead: number; buffer: Buffer }>;
   write?: (buffer: Buffer, offset: number, length: number, position: number) => Promise<{ bytesWritten: number; buffer: Buffer }>;
@@ -16,6 +17,8 @@ const missing = (path: string) => Object.assign(new Error(`ENOENT: no such file 
 const createMemoryFs = () => {
   const files = new Map<string, Buffer>();
   const modified = new Map<string, number>();
+  /** When a file was used last, which only `utimes` sets apart from its writing */
+  const accessed = new Map<string, number>();
   const links = new Map<string, string>();
   const folders = new Set<string>();
   /** The owner and the mode of a folder that `mkdir` or `chmod` of the promises gave one */
@@ -70,6 +73,7 @@ const createMemoryFs = () => {
       files.set(clean(path), content(data));
       links.delete(clean(path));
       modified.set(clean(path), Date.now());
+      accessed.set(clean(path), Date.now());
     },
     readFileSync: (path: string, encoding?: BufferEncoding | { encoding?: BufferEncoding | null }) => {
       const data = files.get(followed(path));
@@ -91,7 +95,16 @@ const createMemoryFs = () => {
       const data = files.get(target);
       if (!data && !folders.has(target)) throw missing(path);
 
-      return { size: data?.length ?? 0, mtimeMs: modified.get(target) ?? 0, isFile: () => data !== undefined, isDirectory: () => data === undefined };
+      const mtimeMs = modified.get(target) ?? 0;
+
+      return {
+        size: data?.length ?? 0,
+        mtimeMs,
+        mtime: new Date(mtimeMs),
+        atime: new Date(accessed.get(target) ?? 0),
+        isFile: () => data !== undefined,
+        isDirectory: () => data === undefined,
+      };
     },
     readdirSync: list,
     copyFileSync: (from: string, to: string) => sync.writeFileSync(to, sync.readFileSync(from)),
@@ -149,8 +162,9 @@ const createMemoryFs = () => {
       folders.delete(target);
     },
     stat: async (path: string) => sync.statSync(path),
-    utimes: async (path: string, _atime: Date, mtime: Date) => {
+    utimes: async (path: string, atime: Date, mtime: Date) => {
       if (!sync.existsSync(path)) throw missing(path);
+      accessed.set(clean(path), atime.getTime());
       modified.set(clean(path), mtime.getTime());
     },
     /** `w` creates the file empty; the handle reads and writes at a position, as a `FileHandle` does */
@@ -161,8 +175,9 @@ const createMemoryFs = () => {
       if (!files.has(target)) throw missing(path);
 
       return {
-        stat: async () => ({ size: current().length }),
+        stat: async () => sync.statSync(target),
         readFile: async () => current(),
+        utimes: async (atime: Date, mtime: Date) => promises.utimes(target, atime, mtime),
         read: async (buffer: Buffer, offset: number, length: number, position: number) => {
           const bytesRead = Math.max(0, Math.min(length, current().length - position));
           current().copy(buffer, offset, position, position + bytesRead);
@@ -186,6 +201,7 @@ const createMemoryFs = () => {
   const reset = () => {
     files.clear();
     modified.clear();
+    accessed.clear();
     links.clear();
     folders.clear();
     owners.clear();

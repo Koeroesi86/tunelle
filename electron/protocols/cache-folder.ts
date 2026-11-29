@@ -4,7 +4,7 @@ import { app } from 'electron';
 import { logError } from '../utils/log-error';
 
 // See docs/app/decoder-cache.md for the folders of the caches
-const cacheNames = ['whole-decodes', 'source'] as const;
+const cacheNames = ['whole-decodes', 'source', 'archive-covers'] as const;
 type CacheName = (typeof cacheNames)[number];
 
 const oldNames = ['tunelle-decoded', 'tunelle-whole-decodes', 'tunelle-source'];

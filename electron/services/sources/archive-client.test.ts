@@ -3,9 +3,12 @@ import { PassThrough, Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { request } from 'node:https';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryFs } from '../../test-memory-fs';
 import { createArchiveClient } from './archive-client';
 
 vi.mock('node:https', () => ({ request: vi.fn() }));
+vi.mock('fs/promises', () => ({ ...memoryFs.promises }));
+vi.mock('electron', () => ({ app: { getPath: () => '/home/me' } }));
 
 const respond = (body: Readable, statusCode: number, headers: IncomingMessage['headers']) =>
   Object.assign(body, { statusCode, headers }) as unknown as IncomingMessage;
@@ -54,9 +57,10 @@ let test = 0;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-  // a day of its own, so the turns that an earlier test took are long over
-  vi.setSystemTime(++test * 86_400_000);
+  // days of its own, so the turns that an earlier test took are long over, also one that moved the clock
+  vi.setSystemTime(++test * 10 * 86_400_000);
   vi.mocked(request).mockReset();
+  memoryFs.reset();
 });
 afterEach(() => void vi.useRealTimers());
 
@@ -287,35 +291,173 @@ describe('the tracks of an item', () => {
 });
 
 describe('the credit of an item', () => {
-  const metadata = (result: object) => json({ result });
+  const live = (collection: string[] | string) => item([], { collection });
+  const band = (result: object) => json({ result });
 
   it('is the collection of the band of a live show, with its name and rights notice', async () => {
-    reply(metadata({ collection: ['fav-someone', 'stream_only', 'GratefulDead', 'etree'] }));
-    reply(metadata({ title: 'Grateful Dead', rights: 'No commercial gain.' }));
+    reply(live(['fav-someone', 'stream_only', 'GratefulDead', 'etree']));
+    reply(band({ title: 'Grateful Dead', rights: 'No commercial gain.' }));
 
     const credit = await paced(client().creditOf('gd77:a.flac'));
 
-    expect(asked()).toEqual(['https://archive.org/metadata/gd77/metadata', 'https://archive.org/metadata/GratefulDead/metadata']);
+    expect(asked()).toEqual(['https://archive.org/metadata/gd77', 'https://archive.org/metadata/GratefulDead/metadata']);
     expect(credit).toEqual({ collection: { identifier: 'GratefulDead', name: 'Grateful Dead', notice: 'No commercial gain.' } });
   });
 
   it('names a collection with no title after its identifier', async () => {
-    reply(metadata({ collection: ['SineWaves', 'etree'] }));
+    reply(live(['SineWaves', 'etree']));
     reply(json({}));
 
     expect(await paced(client().creditOf('show'))).toEqual({ collection: { identifier: 'SineWaves', name: 'SineWaves', notice: undefined } });
   });
 
   it.each([
-    ['an item of no live collection', { result: { collection: 'netlabels' } }],
-    ['a show in the shared collections only', { result: { collection: ['etree', 'stream_only'] } }],
-    ['a collection whose name makes no path', { result: { collection: ['..', 'etree'] } }],
+    ['an item of no live collection', { metadata: { collection: 'netlabels' }, files: [] }],
+    ['a show in the shared collections only', { metadata: { collection: ['etree', 'stream_only'] }, files: [] }],
+    ['a collection whose name makes no path', { metadata: { collection: ['..', 'etree'] }, files: [] }],
     ['an item that is gone', {}],
   ])('has no collection for %s', async (_what, body) => {
     reply(json(body));
 
     expect(await paced(client().creditOf('gd77'))).toEqual({});
     expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the answers that are kept', () => {
+  const hour = 60 * 60_000;
+  const show = () => item([{ name: 'a.flac', format: 'Flac' }], { collection: ['GratefulDead', 'etree'] });
+  const band = () => json({ result: { title: 'Grateful Dead' } });
+  const later = (milliseconds: number) => vi.setSystemTime(Date.now() + milliseconds);
+
+  it('give the tracks, the gone check and the credit of an item from one request, also when they ask at the same time', async () => {
+    const archive = client();
+    reply(show());
+    reply(band());
+
+    const [tracks, credit, gone] = await paced(Promise.all([archive.tracksOf('gd77'), archive.creditOf('gd77:a.flac'), archive.isGone('gd77')]));
+
+    expect([tracks.length, credit.collection?.name, gone]).toEqual([1, 'Grateful Dead', false]);
+    expect(asked()).toEqual(['https://archive.org/metadata/gd77', 'https://archive.org/metadata/GratefulDead/metadata']);
+  });
+
+  it('keep an item for an hour, and then ask again', async () => {
+    const archive = client();
+    reply(show());
+    await paced(archive.tracksOf('gd77'));
+    later(hour - 10_000);
+    await archive.tracksOf('gd77');
+    expect(request).toHaveBeenCalledTimes(1);
+
+    later(10_000);
+    reply(show());
+    await paced(archive.tracksOf('gd77'));
+
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('keep the collection of a band for a day', async () => {
+    const archive = client();
+    reply(show());
+    reply(band());
+    await paced(archive.creditOf('gd77'));
+    later(23 * hour);
+    reply(show());
+    await paced(archive.creditOf('gd77'));
+    expect(request).toHaveBeenCalledTimes(3);
+
+    later(hour);
+    reply(show());
+    reply(band());
+    await paced(archive.creditOf('gd77'));
+
+    expect(request).toHaveBeenCalledTimes(5);
+  });
+
+  it('do not keep a collection that could not be asked about', async () => {
+    const archive = client();
+    reply(show());
+    reply(answer('', 500));
+    await expect(paced(archive.creditOf('gd77'))).rejects.toThrow();
+    reply(band());
+
+    expect((await paced(archive.creditOf('gd77'))).collection?.name).toBe('Grateful Dead');
+  });
+
+  it('do not keep an item that could not be asked about', async () => {
+    const archive = client();
+    reply(answer('', 500));
+    await expect(paced(archive.tracksOf('gd77'))).rejects.toThrow();
+    reply(show());
+
+    expect(await paced(archive.tracksOf('gd77'))).toHaveLength(1);
+  });
+
+  it('take an item for there whose answer is not empty and has nothing that can be read', async () => {
+    reply(json({ is_dark: true }));
+
+    await expect(paced(client().isGone('dark'))).resolves.toBe(false);
+  });
+
+  it('ask whether an item is gone again after an hour, and remember the last answer until then', async () => {
+    const archive = client();
+    reply(json({}));
+    await paced(archive.isGone('gd77'));
+    later(hour);
+
+    expect(archive.wasFoundGone('gd77')).toBe(true);
+    reply(show());
+    await expect(paced(archive.isGone('gd77'))).resolves.toBe(false);
+    expect(archive.wasFoundGone('gd77')).toBe(false);
+  });
+
+  /** Asks about as many other items as there are, one after the other */
+  const askAbout = async (archive: ReturnType<typeof client>, count: number, prefix: string) => {
+    for (const index of Array.from({ length: count }, (_, number) => number)) {
+      reply(show());
+      await paced(archive.tracksOf(`${prefix}${index}`));
+    }
+  };
+
+  it('are of a hundred bands at most, without the one that was used the longest ago', async () => {
+    const archive = client();
+    const showOf = (index: number) => item([], { collection: [`band${index}`, 'etree'] });
+    for (const index of Array.from({ length: 101 }, (_, number) => number)) {
+      reply(showOf(index));
+      reply(band());
+      await paced(archive.creditOf(`show${index}`));
+    }
+
+    reply(showOf(100));
+    await paced(archive.creditOf('again100'));
+    expect(request).toHaveBeenCalledTimes(203);
+    reply(showOf(0));
+    reply(band());
+    await paced(archive.creditOf('again0'));
+    expect(request).toHaveBeenCalledTimes(205);
+  });
+
+  it('say whether an item is gone for a thousand items at most, without the one that was used the longest ago', async () => {
+    const archive = client();
+    for (const index of Array.from({ length: 1001 }, (_, number) => number)) {
+      reply(json({}));
+      await paced(archive.isGone(`item${index}`));
+    }
+
+    expect(['item0', 'item1', 'item1000'].map(archive.wasFoundGone)).toEqual([false, true, true]);
+  });
+
+  it('are of fifty items at most, without the one that was used the longest ago', async () => {
+    const archive = client();
+    await askAbout(archive, 50, 'item');
+    await archive.tracksOf('item0');
+    await askAbout(archive, 1, 'new');
+
+    await archive.tracksOf('item0');
+    expect(request).toHaveBeenCalledTimes(51);
+    reply(show());
+    await paced(archive.tracksOf('item1'));
+    expect(request).toHaveBeenCalledTimes(52);
   });
 });
 
@@ -417,12 +559,21 @@ describe('the cover of an item', () => {
     expect(await response.text()).toBe('picture');
   });
 
-  it('ends with an error when it is longer than a picture may be', async () => {
+  it('fails when it is longer than a picture may be', async () => {
     reply(answer(Buffer.alloc(16 * 1024 ** 2 + 1), 200, { 'content-type': 'image/jpeg' }));
 
-    const response = await paced(client().cover('gd77', signal()));
+    await expect(paced(client().cover('gd77', signal()))).rejects.toThrow('too long');
+  });
 
-    await expect(response.arrayBuffer()).rejects.toThrow('too long');
+  it('is one for all the tracks of an item', async () => {
+    const archive = client();
+    reply(answer('picture', 200, { 'content-type': 'image/jpeg' }));
+
+    const responses = await paced(Promise.all([archive.cover('gd77:a.flac', signal()), archive.cover('gd77:b.flac', signal())]));
+    const third = await archive.cover('gd77:c.flac', signal());
+
+    expect(await Promise.all([...responses, third].map((response) => response.text()))).toEqual(['picture', 'picture', 'picture']);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('is not asked for with an id that is none', async () => {
