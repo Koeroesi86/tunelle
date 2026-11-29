@@ -4,11 +4,13 @@ import type { IncomingMessage } from 'node:http';
 import { request } from 'node:https';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryFs } from '../../test-memory-fs';
+import { hasDecoder } from '../../protocols/ffmpeg-decoders';
 import { createArchiveClient } from './archive-client';
 
 vi.mock('node:https', () => ({ request: vi.fn() }));
 vi.mock('fs/promises', () => ({ ...memoryFs.promises }));
 vi.mock('electron', () => ({ app: { getPath: () => '/home/me' } }));
+vi.mock('../../protocols/ffmpeg-decoders', () => ({ hasDecoder: vi.fn() }));
 
 const respond = (body: Readable, statusCode: number, headers: IncomingMessage['headers']) =>
   Object.assign(body, { statusCode, headers }) as unknown as IncomingMessage;
@@ -60,6 +62,7 @@ beforeEach(() => {
   // days of its own, so the turns that an earlier test took are long over, also one that moved the clock
   vi.setSystemTime(++test * 10 * 86_400_000);
   vi.mocked(request).mockReset();
+  vi.mocked(hasDecoder).mockReset().mockResolvedValue(true);
   memoryFs.reset();
 });
 afterEach(() => void vi.useRealTimers());
@@ -215,12 +218,43 @@ describe('the tracks of an item', () => {
     [['Flac', '24bit Flac'], '24bit Flac', 'FLAC', 1],
     [['64Kbps MP3', 'Ogg Vorbis', 'VBR MP3'], 'VBR MP3', 'MP3', 0],
     [['64Kbps MP3', '128Kbps MP3'], '128Kbps MP3', 'MP3', 0],
-    [['Shorten', 'Ogg Vorbis'], 'Ogg Vorbis', 'VORBIS', 0],
+    [['Shorten', 'Flac'], 'Flac', 'FLAC', 1],
+    [['Shorten', '24bit Flac'], '24bit Flac', 'FLAC', 1],
+    [['VBR MP3', 'Ogg Vorbis', 'Shorten'], 'Shorten', 'SHORTEN', 1],
+    [['Shorten'], 'Shorten', 'SHORTEN', 1],
   ])('are of one format of %j: %s', async (formats, chosen, codec, lossless) => {
     const tracks = await tracksOf(formats.map((format) => ({ name: `${format}.audio`, format })));
 
     expect(tracks).toMatchObject([{ title: chosen, codec, lossless }]);
     expect(tracks).toHaveLength(1);
+  });
+
+  it.each([
+    ['the derived MP3', ['Shorten', 'VBR MP3'], [{ path: 'archive:gd77:VBR MP3.audio', codec: 'MP3', lossless: 0 }]],
+    ['the derived Ogg', ['Shorten', 'Ogg Vorbis'], [{ path: 'archive:gd77:Ogg Vorbis.audio', codec: 'VORBIS', lossless: 0 }]],
+    ['none for Shorten alone', ['Shorten'], []],
+  ])('are, where ffmpeg has no Shorten decoder, %s', async (_what, formats, expected) => {
+    vi.mocked(hasDecoder).mockResolvedValue(false);
+
+    const tracks = await tracksOf(formats.map((format) => ({ name: `${format}.audio`, format })));
+
+    expect(tracks).toMatchObject(expected);
+    expect(tracks).toHaveLength(expected.length);
+    expect(hasDecoder).toHaveBeenCalledWith('shorten');
+  });
+
+  it.each([
+    ['without Shorten files', [{ name: 'a.flac', format: 'Flac' }]],
+    [
+      'whose Shorten files are not handed out',
+      [
+        { name: 'a.shn', format: 'Shorten', private: 'true' },
+        { name: 'a.mp3', format: 'VBR MP3' },
+      ],
+    ],
+  ])('do not ask ffmpeg about Shorten for an item %s', async (_what, files) => {
+    await expect(tracksOf(files)).resolves.toHaveLength(1);
+    expect(hasDecoder).not.toHaveBeenCalled();
   });
 
   it('are not the files that the Archive does not hand out', async () => {
@@ -243,7 +277,7 @@ describe('the tracks of an item', () => {
   });
 
   it('are none for an item with nothing that plays', async () => {
-    expect(await tracksOf([{ name: 'a.shn', format: 'Shorten' }, { name: 'info.txt' }])).toEqual([]);
+    expect(await tracksOf([{ name: 'a.wav', format: 'WAVE' }, { name: 'info.txt' }])).toEqual([]);
   });
 
   it('follow their numbers when each has its own', async () => {

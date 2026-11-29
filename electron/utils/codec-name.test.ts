@@ -8,6 +8,8 @@ describe('toCodecName', () => {
     ['ape', "MONKEY'S"],
     ['wv', 'WAVPACK'],
     ['wavpack', 'WAVPACK'],
+    ['shn', 'SHORTEN'],
+    ['shorten', 'SHORTEN'],
     ['aif', 'AIFF'],
     ['AIFC', 'AIFF'],
     ['dsf', 'DSD'],
@@ -29,7 +31,7 @@ describe('toCodecName', () => {
     expect(toCodecName(given)).toBe(name);
   });
 
-  it.each(["MONKEY'S", 'WAVPACK', 'AIFF-C', 'AC-3', 'IEEE_FLOAT', 'DVI_ADPCM', 'M4A', 'MATROSKA'])('keeps %s, a name that it gave', (name) => {
+  it.each(["MONKEY'S", 'WAVPACK', 'SHORTEN', 'AIFF-C', 'AC-3', 'IEEE_FLOAT', 'DVI_ADPCM', 'M4A', 'MATROSKA'])('keeps %s, a name that it gave', (name) => {
     expect(toCodecName(name)).toBe(name);
   });
 

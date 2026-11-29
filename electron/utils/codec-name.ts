@@ -2,6 +2,7 @@
 const aliases: Record<string, string[]> = {
   "MONKEY'S": ['ape'],
   WAVPACK: ['wv', 'wavpack'],
+  SHORTEN: ['shn', 'shorten'],
   AIFF: ['aif', 'aiff', 'aifc'],
   DSD: ['dsd', 'dsf', 'dff', 'dsdiff', 'iff'],
   WMA: ['wma', 'asf', 'wmav1', 'wmav2', 'wmapro', 'wmalossless'],

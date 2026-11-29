@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 import { z } from 'zod';
 import type { Track } from '@shared/types/library';
 import { archiveIdSchema, toSourcePath, type ArchiveCollection, type ArchiveCredit, type SourceAlbum, type SourcePage } from '@shared/schemas/sources';
+import { hasDecoder } from '../../protocols/ffmpeg-decoders';
 import { createCoverCache } from './archive-covers';
 import { archiveUrl, openArchive } from './archive-request';
 import { createCachedLoad, createExpiringCache } from './expiring-cache';
@@ -32,10 +33,11 @@ const itemCache = { expiresAfter: hour, limit: 50 };
 const bandCache = { expiresAfter: 24 * hour, limit: 100 };
 const goneCache = { expiresAfter: hour, limit: 1000 };
 
-/** An item plays in one format, the first of these that it has files in: lossless first. Shorten is not played */
+/** An item plays in one format, the first of these that it has files in: lossless first. Shorten only where ffmpeg decodes it */
 const formats = [
   ['24bit Flac', 'FLAC'],
   ['Flac', 'FLAC'],
+  ['Shorten', 'SHORTEN'],
   ['VBR MP3', 'MP3'],
   ['320Kbps MP3', 'MP3'],
   ['256Kbps MP3', 'MP3'],
@@ -114,8 +116,13 @@ const inOrder = (files: File[]) => {
   return [...files].sort(numbered ? (a, b) => Number(numberOf(a)) - Number(numberOf(b)) : byName);
 };
 
-const toTracks = (identifier: string, { metadata, files }: Item): Track[] => {
-  const playable = files.filter((file) => String(file.private) !== 'true' && archiveIdSchema.safeParse(`${identifier}:${file.name}`).success);
+/** Whether there are Shorten files and the bundled ffmpeg has the decoder, which it is only asked about for them */
+const playsShorten = async (files: File[]) => files.some(({ format }) => format === 'Shorten') && hasDecoder('shorten');
+
+const toTracks = async (identifier: string, { metadata, files }: Item): Promise<Track[]> => {
+  const handedOut = files.filter((file) => String(file.private) !== 'true' && archiveIdSchema.safeParse(`${identifier}:${file.name}`).success);
+  const shorten = await playsShorten(handedOut);
+  const playable = handedOut.filter((file) => shorten || file.format !== 'Shorten');
   const [format, codec] = formats.find(([name]) => playable.some((file) => file.format === name)) ?? [];
 
   return inOrder(playable.filter((file) => format && file.format === format)).map((file) => ({
@@ -131,7 +138,7 @@ const toTracks = (identifier: string, { metadata, files }: Item): Track[] => {
     duration: secondsOf(file.length),
     codec: codec ?? null,
     bitrate: null,
-    lossless: Number(codec === 'FLAC'),
+    lossless: Number(codec === 'FLAC' || codec === 'SHORTEN'),
   }));
 };
 

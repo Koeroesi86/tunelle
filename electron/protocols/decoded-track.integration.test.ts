@@ -1,4 +1,4 @@
-// Needs the real ffmpeg: each format is scanned and decodes to its tone
+// Needs the real ffmpeg: each format is scanned and decodes to its tone, and Shorten, which no scan reads, to the very samples
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
@@ -10,6 +10,7 @@ import executeQuery from '../database/execute-query';
 import scanFolder from '../library/scan/scan-folder';
 import { createTestDatabase } from '../test-database';
 import { readWav, toneShare } from '../test-wav';
+import { toTone } from '../../scripts/tooling/shorten-file';
 
 const root = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-integration-'));
@@ -26,6 +27,8 @@ vi.mock('electron', async () => {
 });
 
 const { playableFile } = await import('./decoded-track');
+const { probeFormat } = await import('./probe-audio');
+const { hasDecoder } = await import('./ffmpeg-decoders');
 
 const trackSchema = z.object({ path: z.string(), title: z.string(), codec: z.string(), bitDepth: z.number().nullable() });
 
@@ -98,6 +101,25 @@ describe('scanning and decoding the formats that Chromium does not play', () => 
       ]);
     }
   );
+
+  it.each([
+    ['1-concert-a', 440],
+    ['2-octave-up', 880],
+  ])('decodes the Shorten download %s to 24 bit with exactly its samples', async (name, frequency) => {
+    // a download is named without the suffix of its format
+    const download = path.join(temp, `${name}.src`);
+    fs.copyFileSync(path.join(root, 'e2e', 'fixtures', 'shorten', `${name}.shn`), download);
+
+    const format = await probeFormat(download);
+    const wav = await playableFile({ path: download, codec: format?.codec ?? null, bitDepth: format?.bitDepth ?? null }, new AbortController().signal);
+    const { channels, sampleRate, bytes, float, pcm } = readWav(wav ?? 'missing');
+
+    expect(await hasDecoder('shorten')).toBe(true);
+    expect(format).toEqual({ codec: 'SHORTEN', bitDepth: null, float: false });
+    expect([channels, sampleRate, bytes, float]).toEqual([1, 44100, 3, false]);
+    const decoded = Int32Array.from({ length: pcm.length / 3 }, (_, frame) => pcm.readIntLE(frame * 3, 3));
+    expect(decoded).toEqual(Int32Array.from(toTone(frequency), (sample) => sample * 256));
+  });
 
   it('stores a DST file with the length of its frames, and decodes it to the very sound of the same DSD', async () => {
     const tracks = await executeQuery(

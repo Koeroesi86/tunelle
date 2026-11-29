@@ -56,6 +56,7 @@ const decodedCodecs = [
   'OPUS',
   'MP2',
   'AC-3',
+  'SHORTEN',
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */

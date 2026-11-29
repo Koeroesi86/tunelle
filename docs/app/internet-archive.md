@@ -33,15 +33,7 @@ Checked on 2026-11-29 in the built app on Linux against a fake Archive of FLAC t
 
 ## Terms
 
-Read on 2026-11-29:
-
-- The [Terms of Use](https://archive.org/about/terms) are dated 31 December 2014. The page needs JavaScript; its text is also at `https://archive.org/metadata/ia-page-terms`, which is what was read. Access is "provided at no cost to you and is granted for scholarship and research purposes only", use is limited to "noninfringing or fair use under copyright law", use under a declared Creative Commons or other licence is allowed, and research publications are asked to list the Archive. Music, audio, streaming and downloading are not mentioned.
-- The [Live Music Archive help](https://help.archive.org/help/live-music-archive-etree-org/): "All material is strictly noncommercial, both for access here and for any further distribution."
-- The [audio collection](https://archive.org/details/audio) says "Download or listen to free music and audio", and [netlabels](https://archive.org/details/netlabels) calls its catalogues "freely downloadable/streamable".
-- The [automated access page](https://archive.org/developers/bots.html) asks for a descriptive `User-Agent` and for `429` and `Retry-After` to be honoured, and gives no numeric limit.
-- Bands set their own rules. The [Grateful Dead](https://archive.org/details/GratefulDead) collection says "No commercial gain may be sought by websites offering digital files of our music" and asks sites to post the notice. Only this band's statement was read.
-
-What follows from it: the app stays free of charge, credits the Archive and links to each item, and a live album shows the band's notice with a link to its collection. "Scholarship and research purposes only" is narrower than listening in a player; it conflicts with the invitation on the music pages and nothing read says which wins. An email to info@archive.org is still worth sending.
+What was read and what follows from it: [internet-archive-terms.md](internet-archive-terms.md).
 
 ## The calls
 
@@ -78,7 +70,7 @@ So that the Archive is not asked again for what it answered:
 
 ## Formats
 
-An item is an album and plays in one format: 24-bit FLAC, FLAC, MP3 (VBR first, then by bit rate), Ogg Vorbis. Only a FLAC track is marked lossless. Shorten is not played, so an item with nothing but Shorten files has no tracks. The page of an item without tracks says that nothing there can be played, and its play button opens that page and leaves the queue. All formats are downloaded and decoded as the tracks of a server are ([decoder-sources.md](decoder-sources.md)); when the download fails the track plays as the Archive sends it. The downloaded file is a temporary one for playback, nothing is kept for offline use.
+An item is an album and plays in one format: 24-bit FLAC, FLAC, Shorten, MP3 (VBR first, then by bit rate), Ogg Vorbis. FLAC and Shorten tracks are marked lossless. A build whose ffmpeg has no Shorten decoder (`hasDecoder` of `ffmpeg-decoders.ts`, asked only for an item with Shorten files) passes over those files: the item plays its MP3 or Ogg, or has no tracks. The page of an item without tracks says that nothing there can be played, and its play button opens that page and leaves the queue. All formats are downloaded and decoded as the tracks of a server are ([decoder-sources.md](decoder-sources.md)); when the download fails the track plays as the Archive sends it. The downloaded file is a temporary one for playback, nothing is kept for offline use.
 
 ## Hosts, pace and limits
 
@@ -92,7 +84,8 @@ Checked against archive.org on 2026-11-29:
 
 - The items of the Live Music Archive have `mediatype:etree`: `collection:etree AND mediatype:audio` finds nothing.
 - `collection:etree` alone also matches the collections of the bands (`mediatype:collection`, such as `GratefulDead`), which hold only images and metadata. Their downloads are those of their shows, so they were 49 of the first 50 items by downloads, each with an empty page. The search had 298,192 shows, 9,343 collections and 149 videos (`mediatype:movies`).
-- 961 shows had no file in a format that is played, 234 of them with Shorten files. The search still finds them. Check: `NOT format:(…)` with the formats of `archive-client.ts`.
+- Before Shorten was played, 961 shows had no file in a format that was played, 234 of them with Shorten files. The search still finds such shows. Check: `NOT format:(…)` with the formats of `archive-client.ts`.
+- The format name of those files is `Shorten`: originals named `*.shn`, with `length`, `track` and `title`.
 - A download answers 302 to a host such as `ia800609.us.archive.org` or `dn720303.ca.archive.org`, which honours `Range` (206). A cover is answered directly (200).
 - A gone item: the metadata answers **200 with `{}`** and a download 503, not 404. Only the metadata tells that it is gone, and only the whole one: `/metadata/<identifier>/metadata` answers 200 with `{"error": "Couldn't locate item …"}`.
 - A show that may only be streamed (`access-restricted-item`) has its originals marked `private: "true"` in the file list; the derived MP3 and Ogg are served. Private files are left out.

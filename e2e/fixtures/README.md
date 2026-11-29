@@ -117,6 +117,12 @@ npm run fixtures:dsd
 npm run fixtures:dst
 ```
 
+`shorten/` has the same two tones in Shorten (version 2, 16 bit, mono, 44.1 kHz, 3 s) for `electron/protocols/decoded-track.integration.test.ts`, which compares the decode with the samples. Shorten has no tags. ffmpeg cannot encode it and no sample with a licence was found, so `scripts/tooling/shorten-file.ts` writes the first order differences itself, with no seek table (the result is the same bytes each time):
+
+```sh
+npm run fixtures:shorten
+```
+
 `wavpack/` has the same two tracks in WavPack (16 bit, mono, 44.1 kHz, high compression) in the album "Lossless WavPack", for `electron/protocols/decoded-track.integration.test.ts`. They are made with `wavpack` of the official tools (<https://www.wavpack.com>) from the same WAV files:
 
 ```sh

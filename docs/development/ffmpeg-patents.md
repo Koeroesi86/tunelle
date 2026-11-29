@@ -45,6 +45,16 @@ Not legal advice, the same limits as above: a web search and three Google Patent
 - The Philips patents on lossless coding of 1 bit audio that were found are shown as expired: [US 6,269,338](https://patents.google.com/patent/US6269338B1/en) (anticipated expiry 25 September 2017), its continuation [US 7,225,136](https://patents.google.com/patent/US7225136B2/en) (adjusted expiry 16 July 2024) and [EP 1605596](https://patents.google.com/patent/EP1605596B1/en) on the arithmetic coding (anticipated expiry 22 February 2019).
 - No list of the patents that DST needs was found, so others may exist. That is why it stays out of the Flatpak.
 
+### Research for Shorten (2026-11-29)
+
+Not legal advice, the same limits as above: a web search only. Shorten is in the build as the `shorten` demuxer and decoder, in the Flatpak too (not in `flatpakExcluded`).
+
+- FFmpeg's `shorten.c` (copyright 2005 Jeff Muizelaar) and `shortendec.c` are LGPL 2.1 or later.
+- The original Shorten software of Tony Robinson and SoftSound has a [non-commercial licence](https://mirrors.edge.kernel.org/gentoo-portage/licenses/shorten). None of it is used or bundled.
+- No patent was found. The method was released in 1993, so, as an inference, a patent from then would have expired.
+- [Fedora allows the decoder](https://src.fedoraproject.org/rpms/ffmpeg/raw/rawhide/f/enable_decoders), and the ["no patented codecs" base ffmpeg of the freedesktop SDK](https://gitlab.com/freedesktop-sdk/freedesktop-sdk/-/raw/master/elements/components/ffmpeg.bst) enables it, so it is not left out of the Flatpak.
+- The known sample `luckynight.shn` has no stated licence, so the fixtures are generated.
+
 ## Not decided here
 
 The checks of the Microsoft Store (WACK) on the program are a later item of the issue.
