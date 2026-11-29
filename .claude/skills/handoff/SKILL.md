@@ -2,7 +2,6 @@
 name: handoff
 description: Write a short summary of the current work so a fresh session can continue after /clear. Trigger "handoff", "/handoff", or when the context of the session is large.
 disable-model-invocation: true
-model: haiku
 allowed-tools: Bash
 ---
 

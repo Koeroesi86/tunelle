@@ -27,12 +27,31 @@ All in `.claude/hooks/`, wired in `.claude/settings.json`, tested in `claude-hoo
 
 The `handoff` skill writes the 15 lines a new session needs. The skills that only the user starts (`open-pr`, `task-gaps`, `handoff`) have `disable-model-invocation: true`, so their descriptions are not in the context. `verify-change` and `verify-task` do not, as `open-pr` and `verify-change` call them.
 
+`check-ci` and `verify-task` run as a subagent (`context: fork`), so logs, diffs and issue text stay out of the session. They see the arguments and `CLAUDE.md`, not the conversation, and edit nothing. `background: false` makes the caller wait for the report, as `verify-change` needs it. `open-pr`, `verify-change` and `handoff` stay in the session, which knows what was tried.
+
+The `model` of a skill that is not forked switches the session for the turn when the skill is typed. Each model has its own cache, so the whole context is written again (weight 2, a read is 0.1). Nov 19 to 29, 2026: 22 switches from Sonnet to Haiku, as many as the runs of `handoff`, wrote 105K tokens each on average, about 4% of the weighted tokens (which do not count that Haiku is cheaper). So `handoff` names no model. To check, count `cache_creation_input_tokens` of the `assistant` entries whose `message.model` differs from the one before, without `isSidechain`.
+
 ## Settings and rules
 
-- `env` in `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL=haiku` (subagents are for searches and logs, which a small model does as well; the `session-state.sh` line points at the Explore agent, which was used 6 times in 110 sessions) and `CLAUDE_CODE_AUTO_COMPACT_WINDOW=220000` (a session that goes on is summarized automatically before the window is full, at 187K to 195K tokens, so the last nudge is at 160K; the summary loses detail, so end the session at the nudge when you can).
+- `env` in `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL=haiku` (the model of a subagent that names none, see [Subagents](#subagents)) and `CLAUDE_CODE_AUTO_COMPACT_WINDOW=220000` (a session that goes on is summarized automatically before the window is full, at 187K to 195K tokens, so the last nudge is at 160K; the summary loses detail, so end the session at the nudge when you can).
 - `bashOutputMaxChars: 10000`: a longer output of Bash is saved to a file and Claude gets a preview. It bounds what the guards can not tell from a command (chains of `sed -n`, `grep`).
 - `disableClaudeAiConnectors` and `skillOverrides` keep connectors and skills that this repository does not use out of the start context; a skill set to `user-invocable-only` still runs when typed. Plugin skills are not affected by `skillOverrides`.
 - `.claude/rules/` (`tests`, `protocol`, `migrations`, `client`, `releases`) hold the rules that only matter in one area, with `paths` so that they load when a file of it is read; `CLAUDE.md` keeps one line with the links. This took `CLAUDE.md` from 11.4 to 8.4 KB, about 750 tokens on every call. A rule loads on a read, not on a new file, so the hooks stay the guard for what must not be missed (`version`, `release.yml`, migrations that shipped).
+
+## Subagents
+
+A subagent has its own context, so the files and logs it reads stay out of the main session, which gets only its report. It starts without the conversation, so the task has to say what it needs. The `session-state.sh` line points at the built-in `Explore` agent for wide searches (used 6 times in the 110 sessions of the second analysis). The project agents are in `.claude/agents/`:
+
+- `log-reader` (`haiku`, no edit tools): the root cause of a long CI, test or build log.
+- `code-writer` (`sonnet`): a fix or feature that is already described, with its tests, docs and checks; it commits only when the task says so.
+
+`CLAUDE.md` and the `description` of each agent say to delegate without being asked. This guides Claude and does not force it: no hook starts an agent. `code-writer` has conditions, as it starts cold and reads the code again, which for a small edit costs more than making it:
+
+- The plan is settled and the task can be written down (what, where, how to tell it works). A task that needs a design decision or the conversation stays in the session.
+- It changes 3 or more files. This limit is a judgement, not a measurement: move it when the usage shows otherwise.
+- One writer at a time in a checkout. The caller checks the report and `git diff --stat` and reads only what is in doubt, as reading it all again loses the saving.
+
+The model is the first of: the one named in the call, `model` of the agent file, `CLAUDE_CODE_SUBAGENT_MODEL`, the model of the session ([sub-agents](https://code.claude.com/docs/en/sub-agents)). The variable does not change `Explore`: it ran on `claude-sonnet-5-5`, not `haiku`, in the 5 transcripts that were kept (Claude Code 2.1.314 to 2.1.332, Nov 2026). To check, read `agentType` of `~/.claude/projects/<project>/<session>/subagents/agent-*.meta.json` and `message.model` in the `.jsonl` next to it.
 
 ## Scripts and the skill
 
@@ -41,7 +60,7 @@ Deterministic scripts in `scripts/claude/` (unit tested next to them) give in on
 - `npx tsx scripts/claude/usage.ts [--since YYYY-MM-DD] [--top N]`: this analysis from the transcripts in `~/.claude/projects/` (cost per day, the share of cache reads, writes and output, of calls over 200K tokens and of the costliest sessions, the start context, the growth of the context per call, the compactions and the largest tool results with the command). Run it after a change to a guard to see what it did.
 - `npx tsx scripts/claude/context.ts [issue]`: the branch, the pull request with the state of its checks, the issue it closes (title and the start of each section, at most 60 lines; the number comes from the argument, the pull request or the branch name) and the changed files against `origin/master`.
 - `npx tsx scripts/claude/test-failure.ts [vitest arguments]`: `vitest run` with only the totals and, for each failed test, its name and the first 8 lines of its message. For one test file or project; `scripts/checks/verify.ts` stays for the whole chain.
-- `npx tsx scripts/claude/handoff.ts <file> --next … --decisions … --unverified …`: used by the `handoff` skill (which runs on `haiku`, as it only supplies three lines) to write the 15 lines with the facts from git and gh.
+- `npx tsx scripts/claude/handoff.ts <file> --next … --decisions … --unverified …`: used by the `handoff` skill (which only supplies three lines) to write the 15 lines with the facts from git and gh.
 
 Not done: denying `export PATH=…` (the 24 of Nov 17 are the only ones after Nov 9, and a worktree outside the repository does not get the path of `session-node.sh`).
 

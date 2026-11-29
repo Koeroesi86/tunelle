@@ -16,5 +16,5 @@ if command -v gh >/dev/null 2>&1; then
   PR="$(${LIMIT[@]+"${LIMIT[@]}"} gh pr view --json number,state -q '"#\(.number) \(.state)"' 2>/dev/null || echo none)"
 fi
 
-jq -n --arg text "Branch $BRANCH, $AHEAD commits ahead of origin/master, $DIRTY uncommitted files, pull request: $PR. 'npx tsx scripts/claude/context.ts [issue]' gives the issue, the checks and the changed files in one call. A search over many files goes to the Explore subagent (it runs on haiku), not to a series of greps here." \
+jq -n --arg text "Branch $BRANCH, $AHEAD commits ahead of origin/master, $DIRTY uncommitted files, pull request: $PR. 'npx tsx scripts/claude/context.ts [issue]' gives the issue, the checks and the changed files in one call. A search over many files goes to the Explore subagent, not to a series of greps here." \
   '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $text}}'
