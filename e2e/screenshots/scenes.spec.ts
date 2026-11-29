@@ -2,7 +2,7 @@
 import { type Page } from '@playwright/test';
 import { expect, navigate, ui } from '../support/app';
 import { albums } from '../../scripts/screenshots/screenshot-fixtures';
-import { capture, closeDialog, currentTime, holdAt, playAlbum, shown, screenshotTest as test, visible, type Album } from './screenshot-steps';
+import { albumTile, capture, closeDialog, currentTime, holdAt, playAlbum, shown, screenshotTest as test, visible, type Album } from './screenshot-steps';
 
 // the pictures of site/screenshots (npm run screenshots [-- -g scene]), one test each, in the order of the list: a scene starts from an album playing, and from what the ones before left
 // the same pictures every time: a library of generated tagged files and a made up station directory (scripts/screenshots/screenshot-fixtures.ts), a clean profile, English (SCREENSHOTS_LANG=hu for another language of shared/locales/), reduced motion, 1360 x 850,
@@ -44,13 +44,15 @@ const like = (page: Page, text: string) =>
 
 // a playlist of the albums, built through the page of each album: the menu opens at the end of the document
 const playlist = async (page: Page, name: string, listed: Album[]) => {
+  // the button is in the group of the playlists, which a page of another group folds
+  await navigate(page, 'Playlists');
   await page.getByRole('button', { name: ui('New playlist') }).click();
   await page.getByLabel(ui('Playlist name')).first().fill(name);
   await page.getByLabel(ui('Playlist name')).first().press('Enter');
   await expect(visible(page, name)).toBeVisible();
   for (const { title, tracks } of listed) {
     await navigate(page, 'Albums');
-    await visible(page, title).click();
+    await albumTile(page, title).click();
     await expect(visible(page, tracks.at(-1) ?? '')).toBeVisible();
     await page
       .locator('[class*="AlbumDetails__albumDetails"]')
@@ -79,7 +81,7 @@ test('now', async ({ window: page }) => {
 
 test('album', async ({ window: page }) => {
   await navigate(page, 'Albums');
-  await visible(page, albums[4].title).click();
+  await albumTile(page, albums[4].title).click();
   await expect(visible(page, albums[4].tracks.at(-1) ?? '')).toBeVisible();
   await holdAt(page, 97);
   await shown(page, clock(97));
@@ -145,6 +147,7 @@ test('liked', async ({ window: page }) => {
 
 test('playlist', async ({ window: page }) => {
   await playlist(page, 'Late night', [albums[0], albums[4]]);
+  await navigate(page, 'Playlists');
   await visible(page, 'Late night').click();
   await shown(page, 'Aurora Drift');
   await capture(page, 'playlist');

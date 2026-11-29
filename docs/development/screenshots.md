@@ -12,4 +12,9 @@ They are taken with the Playwright setup of `e2e/` (the `screenshots` project, `
 
 A new picture is a test in `e2e/screenshots/scenes.spec.ts`: the steps that click through the app, with the clock of the player held where the picture shows it, ending in `capture(page, name)`. The file it writes goes into `site/templates/index.html` (and its text into every `site/strings/*.json`), see [website.md](website.md).
 
+A scene breaks silently, as CI runs none of them. Two causes found so far:
+
+- A click times out on `element is not visible` although the locator resolved: a page that is being left was matched, such as the album title in a row of Songs. Click a tile with `albumTile`.
+- An item of the sidebar is not found: the sidebar is an accordion, so open its group with `navigate` first.
+
 The same setup takes the pictures of the layout at small sizes and checks them (`npm run screenshots -- small-windows`, not in CI), see [responsive-layout.md](responsive-layout.md).
