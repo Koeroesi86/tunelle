@@ -351,6 +351,7 @@
   "album.play": "Play album",
   "album.close": "Back to the albums",
   "album.loadFailed": "The tracks of this album could not be loaded from the server.",
+  "album.noTracks": "There is nothing here that can be played.",
   "album.cover": "Album cover",
   "radio.source": "Stations come from the community directory radio-browser.info. Tunelle does not run or check them.",
   "radio.search": "Search stations",

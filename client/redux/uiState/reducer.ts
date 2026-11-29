@@ -234,8 +234,9 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
     // not saved: the Archive is asked again in the next session
     case 'ARCHIVE_ITEM_GONE':
       return state.goneItems.includes(action.payload.identifier) ? state : { ...state, goneItems: [...state.goneItems, action.payload.identifier] };
+    // an empty list, as an item without a file that is played has, leaves the queue
     case 'PLAY_TRACKS':
-      return { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [] };
+      return action.payload.tracks.length ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [] } : state;
     // nothing is left to play, so the song stops with the queue
     case 'CLEAR_QUEUE':
       return {
@@ -314,13 +315,14 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         ...state,
         selectedAlbum: action.payload.album || null,
         selectedAlbumFailed: action.payload.failed,
+        selectedAlbumLoading: action.payload.loading,
         albumCoverFailure: undefined,
         albumCoverCandidates: undefined,
       };
     // an answer that comes after the album was closed or another was opened is dropped
     case 'SOURCE_ALBUM_ANSWERED':
       return state.selectedAlbum?.path === action.payload.album.path
-        ? { ...state, selectedAlbum: action.payload.album, selectedAlbumFailed: action.payload.failed }
+        ? { ...state, selectedAlbum: action.payload.album, selectedAlbumFailed: action.payload.failed, selectedAlbumLoading: false }
         : state;
     case 'CHANGE_ALBUM_COVER':
     case 'SEARCH_ALBUM_COVERS':

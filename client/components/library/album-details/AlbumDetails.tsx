@@ -24,6 +24,8 @@ interface AlbumDetailsProps {
   album: Album | null;
   /** The tracks of the album could not be loaded */
   failed?: boolean;
+  /** The tracks of the album are still waited for */
+  loading?: boolean;
   playTracks: (tracks: Track[]) => void;
   /** Puts the tracks at the end of the queue, or right after the song that plays */
   addToQueue: (tracks: Track[], next: boolean) => void;
@@ -40,6 +42,7 @@ interface AlbumDetailsProps {
 const AlbumDetails = ({
   album,
   failed,
+  loading,
   playTracks,
   addToQueue,
   renderActions,
@@ -127,6 +130,11 @@ const AlbumDetails = ({
         {failed && (
           <div className={style.error} role="alert">
             {t('album.loadFailed')}
+          </div>
+        )}
+        {!loading && !failed && displayed.tracks?.length === 0 && (
+          <div className={style.empty} role="status">
+            {t('album.noTracks')}
           </div>
         )}
         <div className={style.tracks}>

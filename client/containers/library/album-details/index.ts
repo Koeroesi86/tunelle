@@ -9,6 +9,7 @@ import AlbumDetails from '../../../components/library/album-details/AlbumDetails
 const mapState = (state: RootState) => ({
   album: state.uiState.selectedAlbum,
   failed: state.uiState.selectedAlbumFailed,
+  loading: state.uiState.selectedAlbumLoading,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
