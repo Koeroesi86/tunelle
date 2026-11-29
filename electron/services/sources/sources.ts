@@ -36,10 +36,12 @@ export const createSources = (appData: string, userAgent: string) => {
   };
 
   /** The client of the second part of a path: the id of a stored server, or the name of a service */
-  const playerOf = async (id: string): Promise<PlayingClient | undefined> => services.get(id) ?? clientOf(id);
+  const playerOf = async (id: string): Promise<PlayingClient | undefined> => services.players.get(id) ?? clientOf(id);
 
   return {
     list: store.list,
+    /** The Internet Archive, for what only it has: its search and the credit of an item */
+    archive: services.archive,
     clientOf,
     playerOf,
     /** Asks the server to answer with these credentials, before they are kept; it fails when it does not */

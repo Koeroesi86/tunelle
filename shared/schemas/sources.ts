@@ -71,7 +71,8 @@ const archivePathSchema = z
 export const sourcePathSchema = z.union([serverPathSchema, archivePathSchema]);
 export type SourceRef = z.infer<typeof sourcePathSchema>;
 
-export const toSourcePath = ({ source, serverId, id }: SourceRef) => (source === 'archive' ? `${archivePrefix}${id}` : `${source}:${serverId}:${id}`);
+export const toSourcePath = ({ source, serverId, id }: { source: SourceRef['source']; serverId: string; id: string }) =>
+  source === 'archive' ? `${archivePrefix}${id}` : `${source}:${serverId}:${id}`;
 
 const httpUrl = z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, ''));
 
@@ -94,6 +95,13 @@ export type SourceServer = z.infer<typeof sourceServerSchema>;
 /** What the page sends to add or change a server: the password is sent once and never comes back */
 export const sourceServerInputSchema = sourceServerSchema.extend({ password: z.string().min(1).max(500) });
 
+/** What a search of the Internet Archive is limited to. See docs/app/internet-archive.md */
+export const archiveCollectionSchema = z.enum(['live', 'publicDomain']);
+export type ArchiveCollection = z.infer<typeof archiveCollectionSchema>;
+
+/** A page of a list that is answered in pages */
+const pageShape = { start: z.number().int().min(0).max(1_000_000), size: z.number().int().min(1).max(200) };
+
 /** What the page asks of a server to show: the artists, the albums of an artist, or a search. The tracks of an album are a route (`/source/album`) */
 export const sourceBrowseSchema = z.discriminatedUnion('what', [
   z.object({ what: z.literal('artists'), serverId: serverIdSchema }),
@@ -105,8 +113,15 @@ export const sourceBrowseSchema = z.discriminatedUnion('what', [
     serverId: serverIdSchema,
     kind: libraryKindSchema,
     sort: librarySortSchema,
-    start: z.number().int().min(0).max(1_000_000),
-    size: z.number().int().min(1).max(200),
+    ...pageShape,
+  }),
+  /** A page of the items of the Internet Archive that the words find, the most downloaded ones without a word */
+  z.object({
+    what: z.literal('archive'),
+    serverId: z.literal('archive'),
+    collection: archiveCollectionSchema,
+    query: z.string().trim().max(200),
+    ...pageShape,
   }),
 ]);
 export type SourceBrowse = z.infer<typeof sourceBrowseSchema>;
@@ -138,6 +153,15 @@ const sourceSearchResultSchema = z.object({
   tracks: z.array(trackSchema),
 });
 export type SourceSearchResult = z.infer<typeof sourceSearchResultSchema>;
+
+/** What the page of an item of the Archive credits beside the item itself: the collection of the band of a live show, with its rights notice as the Archive holds it (it may hold HTML) */
+export const archiveCreditSchema = z.object({
+  collection: z.object({ identifier: z.string(), name: z.string(), notice: z.string().optional() }).optional(),
+});
+export type ArchiveCredit = z.infer<typeof archiveCreditSchema>;
+
+/** The item of the Archive, or the collection, whose page on archive.org the user opens */
+export const archivePageSchema = z.object({ identifier: archiveIdSchema.transform(({ identifier }) => identifier) });
 
 export const sourceServerInfoSchema = sourceServerSchema.extend({ protected: z.boolean() });
 

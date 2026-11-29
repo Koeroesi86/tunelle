@@ -10,7 +10,7 @@ import type { RadioArtImage } from '../services/radio/radio-art';
 import { abortSignalOf, watchRequestAborts, type RouteRequest } from './request-aborts';
 import { notFound, serveFile } from './serve-file';
 import { serveTrack } from './serve-track';
-import { serveSource, serveSourceAlbum } from './source-protocol';
+import { serveSource, serveSourceAlbum, serveSourceCredit } from './source-protocol';
 import type { Sources } from '../services/sources/sources';
 import { serveRemoteAudio, serveRemoteCover } from '../remote/remote-media';
 import { artKeySchema, assetPathSchema, stationUuidSchema, trackPathSchema } from '../schemas/routes';
@@ -29,7 +29,7 @@ interface TunelleDeps {
   getDatabase: () => Database | undefined;
   radio: RadioStreamDeps & { getArt?: (key: string) => RadioArtImage | undefined; getLogo?: (uuid: string) => Promise<RadioArtImage | undefined> };
   /** The servers of the user, which the audio and the covers of their tracks come from */
-  sources: Pick<Sources, 'playerOf'>;
+  sources: Pick<Sources, 'playerOf' | 'archive'>;
   /** The folder of the built page */
   appRoot: string;
   /** The origin of the dev server, the page of a development run is not served from here and asks across origins */
@@ -56,6 +56,7 @@ const route = async (request: RouteRequest, { getDatabase, radio, sources, appRo
   if (pathname === '/source/audio') return serveSource('audio', searchParams.get('path'), request, sources);
   if (pathname === '/source/cover') return serveSource('cover', searchParams.get('path'), request, sources);
   if (pathname === '/source/album') return serveSourceAlbum(searchParams.get('path'), sources);
+  if (pathname === '/source/credit') return serveSourceCredit(searchParams.get('path'), sources);
 
   const { kind, key = '' } = assetPathSchema.safeParse(pathname).data ?? {};
   if (kind === 'radio') return serveRadio(key, request.signal, radio);

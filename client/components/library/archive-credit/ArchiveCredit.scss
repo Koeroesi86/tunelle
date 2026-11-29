@@ -1,0 +1,42 @@
+@use '../../../styles/breakpoints' as *;
+
+.archiveCredit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 24px 16px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+
+  p,
+  h2 {
+    margin: 0;
+  }
+
+  h2 {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .notice {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  button {
+    min-height: 32px;
+    padding: 0;
+    color: var(--text);
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+    background: none;
+    border: 0;
+
+    @include touch {
+      min-height: 44px;
+    }
+  }
+}

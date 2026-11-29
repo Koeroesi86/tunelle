@@ -6,6 +6,7 @@ const props = (view: Parameters<typeof OnlineSources>[0]['view'], setView = vi.f
   view,
   setView,
   radio: <div>radio-slot</div>,
+  archive: <div>archive-slot</div>,
   nearby: <div>nearby-slot</div>,
   renderServers: (kind: string, openSection: (section: 'albums') => void) => (
     <button type="button" onClick={() => openSection('albums')}>{`servers-${kind}`}</button>

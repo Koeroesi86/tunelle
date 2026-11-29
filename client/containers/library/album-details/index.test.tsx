@@ -4,16 +4,27 @@ import { aTrack } from '../../../test/a-track';
 import { propsOf, renderContainer } from '../../../test/render-container';
 import Container from './index';
 
-const { albumDetailsActions, albumCoverMenu } = vi.hoisted(() => ({ albumDetailsActions: vi.fn(), albumCoverMenu: vi.fn() }));
+const { albumDetailsActions, albumCoverMenu, albumFooter, albumTrackActions } = vi.hoisted(() => ({
+  albumDetailsActions: vi.fn(),
+  albumCoverMenu: vi.fn(),
+  albumFooter: vi.fn(),
+  albumTrackActions: vi.fn(),
+}));
 
 vi.mock('../../../components/library/album-details/AlbumDetails', () => ({ default: vi.fn(() => null) }));
-vi.mock('../item-actions', () => ({ albumDetailsActions, albumCoverMenu }));
+vi.mock('../item-actions', () => ({ albumDetailsActions, albumCoverMenu, albumFooter, albumTrackActions }));
 
 describe('the container of AlbumDetails', () => {
   it('shows the selected album with the actions of an album', () => {
     renderContainer(<Container />);
 
-    expect(propsOf(View)).toMatchObject({ album: null, renderActions: albumDetailsActions, renderCoverMenu: albumCoverMenu });
+    expect(propsOf(View)).toMatchObject({
+      album: null,
+      renderActions: albumDetailsActions,
+      renderCoverMenu: albumCoverMenu,
+      renderTrackActions: albumTrackActions,
+      renderFooter: albumFooter,
+    });
   });
 
   it('says that the tracks of the album could not be loaded', () => {

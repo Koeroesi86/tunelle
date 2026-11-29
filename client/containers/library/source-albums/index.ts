@@ -19,7 +19,7 @@ interface OwnProps {
 const mapState = (state: RootState, { request }: OwnProps) => ({
   albums: state.sources.lists.albums[listKey(request)] ?? unanswered,
   coverSize: state.uiState.coverSize,
-  search: request.what === 'search' ? request.query : undefined,
+  search: 'query' in request ? request.query || undefined : undefined,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>, { request }: OwnProps) => ({

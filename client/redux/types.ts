@@ -164,6 +164,7 @@ export type AppAction =
   | PayloadAction<'ADD_PLEX_SERVER', { id: string }>
   | PayloadAction<'BROWSE_SOURCE', { request: SourceBrowse }>
   | PayloadAction<'KEEP_SOURCE_PAGES', { request: SourceBrowse; pages: number[] }>
+  | PayloadAction<'OPEN_ARCHIVE_PAGE', { identifier: string }>
   | PayloadAction<'SOURCE_BROWSED', { request: SourceBrowse; result?: SourceBrowseResult; error?: string }>
   | PayloadAction<'SEARCH_RADIO', { query: RadioQuery }>
   | PayloadAction<'RADIO_STATIONS', { query: RadioQuery; stations: RadioStation[]; hasMore?: boolean; error?: string }>

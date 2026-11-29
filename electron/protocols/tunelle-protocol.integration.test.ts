@@ -1,4 +1,5 @@
 // Needs the real database and files: the routes answer ranges from files and from the library
+import { createServices } from '../services/sources/services';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
@@ -41,7 +42,7 @@ describe('tunelle protocol', () => {
   const handle = () =>
     handleTunelleRequest({
       getDatabase: () => database,
-      sources: { playerOf: () => Promise.resolve(undefined) },
+      sources: { playerOf: () => Promise.resolve(undefined), archive: createServices('Tunelle/1.0').archive },
       appRoot,
       radio: {
         resolveStream: () => Promise.reject(new Error('no radio')),
@@ -152,7 +153,7 @@ describe('tunelle protocol', () => {
     it('does not serve before the database is connected', async () => {
       const response = await handleTunelleRequest({
         getDatabase: () => undefined,
-        sources: { playerOf: () => Promise.resolve(undefined) },
+        sources: { playerOf: () => Promise.resolve(undefined), archive: createServices('Tunelle/1.0').archive },
         appRoot,
         radio: { resolveStream: () => Promise.reject(new Error('no radio')), onTitle: () => {}, onSampleRate: () => {} },
       })(new Request(`tunelle://app/track?path=${encodeURIComponent(libraryFile())}`));

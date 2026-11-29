@@ -1,13 +1,13 @@
-import { ipcMain, type IpcMainEvent } from 'electron';
+import { ipcMain, shell, type IpcMainEvent } from 'electron';
 import { z } from 'zod';
 import { errorMessage } from '@shared/utils/error-message';
-import { sourceBrowseSchema, sourceServerInputSchema, type SourceBrowse } from '@shared/schemas/sources';
+import { archivePageSchema, sourceBrowseSchema, sourceServerInputSchema, type SourceBrowse } from '@shared/schemas/sources';
 import type { ListenerContext } from './listener-context';
 import { approvalCode } from '../remote/certificate';
 import { readCertificate, SourceError } from '../services/sources/source-request';
 import { discoverJellyfin } from '../services/sources/jellyfin-discovery';
 import { createGate, Dropped } from '../services/sources/request-gate';
-import type { SourceClient } from '../services/sources/sources';
+import type { SourceClient, Sources } from '../services/sources/sources';
 
 const certificateRequestSchema = z.object({ url: z.url() });
 const keepSchema = z.object({
@@ -22,7 +22,7 @@ const inTurn = createGate(4);
 /** The requests that are on their way, the answer of one comes to the page that asked first */
 const pending = new Set<string>();
 
-const browse = async (client: SourceClient, request: SourceBrowse) => {
+const browseServer = async (client: SourceClient, request: Exclude<SourceBrowse, { what: 'archive' }>) => {
   switch (request.what) {
     case 'artists':
       return client.artists();
@@ -35,6 +35,14 @@ const browse = async (client: SourceClient, request: SourceBrowse) => {
         client.library?.(request.kind, request.sort, request.start, request.size) ?? Promise.reject(new Error('This kind of server has no library to list'))
       );
   }
+};
+
+/** What answers a request: the Internet Archive, or the server it names; undefined for a server that is not known */
+const browserOf = async (sources: Sources, request: SourceBrowse) => {
+  if (request.what === 'archive') return () => sources.archive.search(request.collection, request.query, request.start, request.size);
+
+  const client = await sources.clientOf(request.serverId);
+  return client ? () => browseServer(client, request) : undefined;
 };
 
 /** The servers of the user: the list, adding one (checked before it is kept), removing one, browsing one and reading the certificate of one for the user to approve. See docs/app/sources.md */
@@ -90,14 +98,14 @@ const registerSourceListeners = ({ sources }: ListenerContext) => {
     const request = sourceBrowseSchema.safeParse(payload);
     if (!request.success) return;
 
-    const client = await sources.clientOf(request.data.serverId);
-    if (!client) return event.sender.send('SOURCE_BROWSED', { request: request.data, error: 'The server is not known' });
+    const browse = await browserOf(sources, request.data);
+    if (!browse) return event.sender.send('SOURCE_BROWSED', { request: request.data, error: 'The server is not known' });
 
     const key = JSON.stringify(request.data);
     if (pending.has(key)) return;
 
     pending.add(key);
-    inTurn(request.data.serverId, () => browse(client, request.data), key)
+    inTurn(request.data.serverId, browse, key)
       .then((result) => event.sender.send('SOURCE_BROWSED', { request: request.data, result }))
       .catch((error) => (error instanceof Dropped ? undefined : event.sender.send('SOURCE_BROWSED', { request: request.data, error: errorMessage(error) })))
       .finally(() => pending.delete(key));
@@ -106,18 +114,29 @@ const registerSourceListeners = ({ sources }: ListenerContext) => {
   // the window scrolled: the pages of the list it no longer wants are not fetched if they still wait for their turn
   ipcMain.on('SOURCE_BROWSE_KEEP', (_event, payload: unknown) => {
     const keep = keepSchema.safeParse(payload);
-    if (!keep.success || keep.data.request.what !== 'library') return;
+    if (!keep.success || !('start' in keep.data.request)) return;
 
     const { request, pages } = keep.data;
     const wanted = new Set(pages.map((page) => page * request.size));
     const dropped = inTurn.drop(request.serverId, (tag) => {
       const queued = sourceBrowseSchema.safeParse(JSON.parse(tag)).data;
-      const sameList = queued?.what === 'library' && queued.kind === request.kind && queued.sort === request.sort && queued.size === request.size;
+      if (!queued || !('start' in queued)) return false;
 
-      return sameList && !wanted.has(queued.start);
+      // the pages of a list differ in their start only
+      return JSON.stringify({ ...queued, start: request.start }) === JSON.stringify(request) && !wanted.has(queued.start);
     });
     // a page that is asked for again must not be taken for one that is on its way
     dropped.forEach((tag) => pending.delete(tag));
+  });
+
+  // the page names an item or a collection and never an address, so only pages of the Archive are opened
+  ipcMain.on('ARCHIVE_PAGE_OPEN', (_event, payload: unknown) => {
+    const page = archivePageSchema.safeParse(payload);
+    if (!page.success) return;
+
+    shell
+      .openExternal(`https://archive.org/details/${page.data.identifier}`)
+      .catch((error) => console.warn(`The page of the Archive could not be opened: ${errorMessage(error)}`));
   });
 };
 

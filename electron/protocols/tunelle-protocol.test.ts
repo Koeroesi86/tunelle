@@ -1,4 +1,5 @@
 import path from 'path';
+import { createServices } from '../services/sources/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { protocol } from 'electron';
 import { unusualNames } from '../../shared/test-unusual-names';
@@ -32,7 +33,7 @@ const ok = (body: string) => new Response(body);
 const getArt = vi.fn();
 const getLogo = vi.fn();
 const radio = { resolveStream: vi.fn(), onTitle: vi.fn(), onSampleRate: vi.fn(), getArt, getLogo };
-const sources = { playerOf: vi.fn() };
+const sources = { playerOf: vi.fn(), archive: createServices('Tunelle/1.0').archive };
 const handle = handleTunelleRequest({ getDatabase: () => database, radio, sources, appRoot: path.resolve('/app/out'), devOrigin: 'http://localhost:3000' });
 const ask = (path: string, init?: RequestInit & { host?: string }) => handle(new Request(`tunelle://${init?.host ?? 'app'}${path}`, init));
 const key = 'abcdef0123456789';

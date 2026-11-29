@@ -30,11 +30,24 @@ interface AlbumDetailsProps {
   /** The buttons next to the title (a favourite, a playlist) and the menu of the cover, which belong to where the album is from; none when omitted */
   renderActions?: (album: Album, slot: AlbumDetailsActionSlot) => ReactNode;
   renderCoverMenu?: (album: Album) => ReactNode;
+  /** The button of a track before its queue buttons, and what follows the tracks; none when omitted */
+  renderTrackActions?: (track: Track, className: string) => ReactNode;
+  renderFooter?: (album: Album) => ReactNode;
   close: () => void;
 }
 
 /** The page of an open album, over the library: its cover, what can be done with it and its tracks; Escape and the button on top go back */
-const AlbumDetails = ({ album, failed, playTracks, addToQueue, renderActions, renderCoverMenu, close }: AlbumDetailsProps) => {
+const AlbumDetails = ({
+  album,
+  failed,
+  playTracks,
+  addToQueue,
+  renderActions,
+  renderCoverMenu,
+  renderTrackActions,
+  renderFooter,
+  close,
+}: AlbumDetailsProps) => {
   const { t } = useTranslation();
   const resolveUrl = useResolveUrl();
   const titleId = useId();
@@ -123,6 +136,7 @@ const AlbumDetails = ({ album, failed, playTracks, addToQueue, renderActions, re
               <span className={style.trackTitle}>{track.title}</span>
               <AudioFormatBadge track={track} />
               {track.duration ? <Time seconds={track.duration} /> : null}
+              {renderTrackActions?.(track, style.trackLike)}
               <AddToQueue
                 add={(tracks) => addToQueue(tracks, false)}
                 getTracks={() => Promise.resolve([track])}
@@ -139,6 +153,7 @@ const AlbumDetails = ({ album, failed, playTracks, addToQueue, renderActions, re
             </div>
           ))}
         </div>
+        {renderFooter?.(album)}
       </div>
     </div>
   );

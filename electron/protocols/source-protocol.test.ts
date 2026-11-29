@@ -223,7 +223,7 @@ describe('serveSourceAlbum', () => {
 
 describe('serveSource for the Internet Archive', () => {
   const services = createServices('Tunelle/1.0');
-  const archive = { playerOf: async (id: string) => services.get(id) };
+  const archive = { playerOf: async (id: string) => services.players.get(id) };
   const redirectTo = (location: string) =>
     vi.mocked(httpsRequest).mockImplementationOnce((_url, _options, callback) => {
       const response = { statusCode: 302, headers: { location }, destroy: vi.fn() } as unknown as IncomingMessage;
