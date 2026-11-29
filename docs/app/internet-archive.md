@@ -54,12 +54,12 @@ What follows from it: the app stays free of charge, credits the Archive and link
 | A file | `/download/<identifier>/<file>`, with the `Range` of the player |
 | The cover | `/services/img/<identifier>` |
 
-- The search is limited to `collection:etree` (Live Music Archive) or to `mediatype:audio AND licenseurl:*publicdomain*` (public domain mark, CC0 and the older public domain licence). Only the words of what was typed are sent, in lower case, so they can not hold an operator that widens the choice. Without a word the items come by downloads.
+- The search is limited to `collection:etree AND mediatype:etree` (Live Music Archive) or to `mediatype:audio AND licenseurl:*publicdomain*` (public domain mark, CC0 and the older public domain licence). Only the words of what was typed are sent, in lower case, so they can not hold an operator that widens the choice. Without a word the items come by downloads.
 - Past 10,000 results the search answers an error (status 507 at page 101 of 100 rows), so the total is cut to the last full page below it.
 
 ## Formats
 
-An item is an album and plays in one format: 24-bit FLAC, FLAC, MP3 (VBR first, then by bit rate), Ogg Vorbis. Only a FLAC track is marked lossless. Shorten is not played, so an item with nothing but Shorten files has no tracks. All formats are downloaded and decoded as the tracks of a server are ([decoder-sources.md](decoder-sources.md)); when the download fails the track plays as the Archive sends it. The downloaded file is a temporary one for playback, nothing is kept for offline use.
+An item is an album and plays in one format: 24-bit FLAC, FLAC, MP3 (VBR first, then by bit rate), Ogg Vorbis. Only a FLAC track is marked lossless. Shorten is not played, so an item with nothing but Shorten files has no tracks. The page of an item without tracks says that nothing there can be played, and its play button opens that page and leaves the queue. All formats are downloaded and decoded as the tracks of a server are ([decoder-sources.md](decoder-sources.md)); when the download fails the track plays as the Archive sends it. The downloaded file is a temporary one for playback, nothing is kept for offline use.
 
 ## Hosts, pace and limits
 
@@ -72,6 +72,8 @@ Requests to a host start at least 500 ms apart. `openSource` asks again after a 
 Checked against archive.org on 2026-11-29:
 
 - The items of the Live Music Archive have `mediatype:etree`: `collection:etree AND mediatype:audio` finds nothing.
+- `collection:etree` alone also matches the collections of the bands (`mediatype:collection`, such as `GratefulDead`), which hold only images and metadata. Their downloads are those of their shows, so they were 49 of the first 50 items by downloads, each with an empty page. The search had 298,192 shows, 9,343 collections and 149 videos (`mediatype:movies`).
+- 961 shows had no file in a format that is played, 234 of them with Shorten files. The search still finds them. Check: `NOT format:(…)` with the formats of `archive-client.ts`.
 - A download answers 302 to a host such as `ia800609.us.archive.org` or `dn720303.ca.archive.org`, which honours `Range` (206). A cover is answered directly (200).
 - A gone item: the metadata answers **200 with `{}`** and a download 503, not 404. Only the metadata tells that it is gone, and only the whole one: `/metadata/<identifier>/metadata` answers 200 with `{"error": "Couldn't locate item …"}`.
 - A show that may only be streamed (`access-restricted-item`) has its originals marked `private: "true"` in the file list; the derived MP3 and Ogg are served. Private files are left out.

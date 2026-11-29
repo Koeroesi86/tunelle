@@ -5,9 +5,9 @@ import { archiveIdSchema, toSourcePath, type ArchiveCollection, type ArchiveCred
 import { archiveUrl, openArchive } from './archive-request';
 import { readJson, toResponse, withoutDocument } from './source-request';
 
-/** What each choice of the search is limited to. The items of the Live Music Archive have a media type of their own. See docs/app/internet-archive.md */
+/** What each choice of the search is limited to. The media type of a show leaves out the collections of the bands. See docs/app/internet-archive.md */
 const filters: Record<ArchiveCollection, string> = {
-  live: 'collection:etree',
+  live: 'collection:etree AND mediatype:etree',
   publicDomain: 'mediatype:audio AND licenseurl:*publicdomain*',
 };
 
