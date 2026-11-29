@@ -16,6 +16,12 @@ describe('the library of a server as tiles', () => {
     });
   });
 
+  it('keeps the format that a list tells', () => {
+    const album = { id: '7', title: 'First', artist: '', year: '', codec: 'FLAC', bitDepth: 24, lossless: 1 };
+
+    expect(toAlbumSummary('archive', 'archive', album)).toMatchObject({ codec: 'FLAC', bitDepth: 24, lossless: 1 });
+  });
+
   it('has no cover and no count where the server tells none', () => {
     expect(toAlbumSummary('subsonic', serverId, { id: '7', title: 'First', artist: '', year: '' })).toMatchObject({ cover: null, trackCount: 0 });
     expect(toGroupSummary('subsonic', serverId, { id: 'a', name: 'Band' })).toMatchObject({

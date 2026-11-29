@@ -15,6 +15,9 @@ export const toAlbumSummary = (source: SourceRef['source'], serverId: string, al
   duration: null,
   year: album.year,
   trackCount: album.songCount ?? 0,
+  codec: album.codec,
+  bitDepth: album.bitDepth,
+  lossless: album.lossless,
 });
 
 /** An artist of a server as the tile of the library shows it */

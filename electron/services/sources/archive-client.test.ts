@@ -157,6 +157,50 @@ describe('the search of the Internet Archive', () => {
     expect(items).toEqual([expect.objectContaining({ id: 'gd77', coverArt })]);
   });
 
+  it.each([
+    ['the 24-bit FLAC first', ['VBR MP3', 'Flac', '24bit Flac'], [], { codec: 'FLAC', lossless: 1, bitDepth: 24 }],
+    ['FLAC', ['Shorten', 'Flac', 'VBR MP3'], [], { codec: 'FLAC', lossless: 1 }],
+    ['Shorten', ['Shorten', 'VBR MP3'], [], { codec: 'SHORTEN', lossless: 1 }],
+    ['the one format of an item', 'Ogg Vorbis', [], { codec: 'VORBIS', lossless: 0 }],
+    ['the lossy format of a stream-only show', ['24bit Flac', 'Flac', 'Shorten', 'VBR MP3'], ['etree', 'stream_only'], { codec: 'MP3', lossless: 0 }],
+    ['none for a stream-only show that lists lossless files alone', ['Flac'], ['stream_only'], {}],
+    ['none for an item without audio', ['PNG', 'Text'], [], {}],
+  ])('tells as the format of an item %s', async (_, format, collection, expected) => {
+    reply(found(1, [{ identifier: 'gd77', format, collection }]));
+
+    const { items } = await paced(search());
+
+    expect(items).toEqual([{ id: 'gd77', title: 'gd77', artist: '', year: '', coverArt: expect.any(String), ...expected }]);
+  });
+
+  it('badges what an item plays as where ffmpeg has no Shorten decoder', async () => {
+    vi.mocked(hasDecoder).mockResolvedValue(false);
+    reply(
+      found(2, [
+        { identifier: 'derived', format: ['Shorten', 'VBR MP3'] },
+        { identifier: 'original', format: ['Shorten'] },
+      ])
+    );
+
+    const { items } = await paced(search());
+
+    expect(items).toEqual([expect.objectContaining({ codec: 'MP3' }), expect.not.objectContaining({ codec: expect.anything() })]);
+    expect(hasDecoder).toHaveBeenCalledWith('shorten');
+  });
+
+  it('does not ask ffmpeg about Shorten when no item of a page offers it', async () => {
+    reply(
+      found(2, [
+        { identifier: 'flac', format: ['Flac'] },
+        { identifier: 'streamed', format: ['Shorten', 'VBR MP3'], collection: ['stream_only'] },
+      ])
+    );
+
+    await paced(search());
+
+    expect(hasDecoder).not.toHaveBeenCalled();
+  });
+
   it('counts no more than the pages that the Archive answers, and asks for none past them', async () => {
     reply(found(45_000));
 
