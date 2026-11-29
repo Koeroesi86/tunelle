@@ -223,11 +223,13 @@ describe('connection middleware', () => {
     store.dispatch({ type: 'OPEN_RELEASES' });
     store.dispatch({ type: 'OPEN_FFMPEG_NOTICE' });
     store.dispatch({ type: 'OPEN_SPONSOR_PAGE' });
+    store.dispatch({ type: 'OPEN_ARCHIVE_PAGE', payload: { identifier: 'gd77' } });
 
     expect(send).toHaveBeenCalledWith('CHECK_FOR_UPDATES');
     expect(send).toHaveBeenCalledWith('OPEN_RELEASES');
     expect(send).toHaveBeenCalledWith('OPEN_FFMPEG_NOTICE');
     expect(send).toHaveBeenCalledWith('OPEN_SPONSOR_PAGE');
+    expect(send).toHaveBeenCalledWith('ARCHIVE_PAGE_OPEN', { identifier: 'gd77' });
   });
 
   it('sends the choice to update at start to the main process', async () => {

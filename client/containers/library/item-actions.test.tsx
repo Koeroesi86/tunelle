@@ -2,14 +2,25 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { Track } from '@shared/types/library';
 import FavouriteButton from '../ui/favourite-button';
-import { albumFavourite } from '../../domain/favourites';
+import { albumFavourite, trackFavourite } from '../../domain/favourites';
 import AddToPlaylist from './add-to-playlist';
 import AlbumCoverMenu from './album-cover-menu';
-import { albumCornerActions, albumCoverMenu, albumDetailsActions, serverAlbumActions, serverTrackActions, trackActions } from './item-actions';
+import ArchiveCredit from './archive-credit';
+import {
+  albumCornerActions,
+  albumCoverMenu,
+  albumDetailsActions,
+  albumFooter,
+  albumTrackActions,
+  serverAlbumActions,
+  serverTrackActions,
+  trackActions,
+} from './item-actions';
 
 vi.mock('../ui/favourite-button', () => ({ default: () => <div>favourite</div> }));
 vi.mock('./add-to-playlist', () => ({ default: () => <div>playlist</div> }));
 vi.mock('./album-cover-menu', () => ({ default: () => null }));
+vi.mock('./archive-credit', () => ({ default: () => null }));
 vi.mock('./add-to-queue', () => ({
   default: ({ next, getTracks }: { next?: boolean; getTracks: () => Promise<unknown> }) => {
     queued(getTracks);
@@ -88,5 +99,19 @@ describe('the buttons of a row of tracks', () => {
 
     expect(screen.getAllByText(/favourite|queue|play next/)).toHaveLength(3);
     expect(screen.queryByText('playlist')).toBeNull();
+  });
+});
+
+describe('the page of an album', () => {
+  it('has a like on each track of a source, whose tracks are listed nowhere else', () => {
+    const remote = { ...track, path: 'archive:show:a.flac' };
+
+    expect(albumTrackActions(remote, 'like')).toEqual(<FavouriteButton item={trackFavourite(remote)} className="like" />);
+    expect(albumTrackActions({ ...track, path: '/music/a.flac' }, 'like')).toBe(false);
+  });
+
+  it('credits an item of the Internet Archive under its tracks, and no other album', () => {
+    expect(albumFooter({ ...album, path: 'archive:show' })).toEqual(<ArchiveCredit key="archive:show" path="archive:show" />);
+    expect(albumFooter(album)).toBe(false);
   });
 });

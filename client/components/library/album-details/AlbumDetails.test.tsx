@@ -36,6 +36,20 @@ describe('AlbumDetails', () => {
     addToQueue.mockReset();
   });
 
+  it('shows the button of a track on its row and what follows the tracks, as the source of the album gives them', () => {
+    render(
+      <AlbumDetails
+        album={album}
+        {...baseProps}
+        renderTrackActions={(track) => <button type="button">{`like ${track.title}`}</button>}
+        renderFooter={({ title }) => <p>{`about ${title}`}</p>}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'like One' })).toBeTruthy();
+    expect(screen.getByText('about Title')).toBeTruthy();
+  });
+
   it('shows the same cover as the thumbnail', () => {
     setup(album);
 

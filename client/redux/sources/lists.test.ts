@@ -62,6 +62,15 @@ describe('the lists of a source', () => {
     expect(storeAnswer(noSourceLists, servers, library(0), undefined)).toBe(noSourceLists);
   });
 
+  it('puts the items of the Internet Archive into the albums with their own paths, with no server', () => {
+    const request: SourceBrowse = { what: 'archive', serverId: 'archive', collection: 'live', query: '', start: pageSize, size: pageSize };
+
+    const cache = storeAnswer(noSourceLists, [], request, { total: 150, items: albums(2) }).albums[listKey(request)];
+
+    expect(cache.total).toBe(150);
+    expect(cache.pages[1][0]).toMatchObject({ id: 'a0', path: 'archive:a0' });
+  });
+
   it('marks every page stale', () => {
     const lists = storeAnswer(noSourceLists, servers, library(0), { total: 3, items: albums(3) });
 

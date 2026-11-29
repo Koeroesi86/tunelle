@@ -23,6 +23,7 @@ describe('Navigation', () => {
 
   it.each([
     ['Radio stations', 'radio'],
+    ['Internet Archive', 'archive'],
     ['Nearby Tunelles', 'nearby'],
   ])('opens the %s source of the online sources', (label, view) => {
     const openOnlineView = vi.fn();

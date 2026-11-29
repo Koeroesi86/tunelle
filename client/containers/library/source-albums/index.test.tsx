@@ -25,6 +25,7 @@ describe('the container of SourceAlbums', () => {
   it.each([
     { request: search, query: 'bach' },
     { request: artist, query: undefined },
+    { request: { what: 'archive', serverId: 'archive', collection: 'live', query: '', start: 0, size: 1 } as SourceBrowse, query: undefined },
   ])('shows the list of a $request.what request, which marks the text "$query"', ({ request, query }) => {
     renderContainer(<Container request={request} toolbar="tools" />);
 

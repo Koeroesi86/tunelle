@@ -21,6 +21,15 @@ describe('OnlineSources', () => {
     expect(screen.getByText('radio-slot')).toBeTruthy();
   });
 
+  it('searches the Internet Archive only while its page is shown', () => {
+    const { rerender } = render(<OnlineSources {...props('radio')} />);
+    expect(screen.queryByText('archive-slot')).toBeNull();
+
+    rerender(<OnlineSources {...props('archive')} />);
+
+    expect(screen.getByText('archive-slot')).toBeTruthy();
+  });
+
   it('opens a section of the library from the servers of a kind', () => {
     const setView = vi.fn();
     render(<OnlineSources {...props('plex', setView)} />);

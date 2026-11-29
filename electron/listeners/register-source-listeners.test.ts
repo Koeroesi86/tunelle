@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IpcMainEvent } from 'electron';
+import { shell, type IpcMainEvent } from 'electron';
 import type { ListenerContext } from './listener-context';
 import { approvalCode } from '../remote/certificate';
 import { readCertificate, SourceError } from '../services/sources/source-request';
@@ -10,7 +10,10 @@ type Listener = (event: IpcMainEvent, payload?: unknown) => unknown;
 
 const listeners = new Map<string, Listener>();
 
-vi.mock('electron', () => ({ ipcMain: { on: (channel: string, listener: Listener) => listeners.set(channel, listener) } }));
+vi.mock('electron', () => ({
+  ipcMain: { on: (channel: string, listener: Listener) => listeners.set(channel, listener) },
+  shell: { openExternal: vi.fn() },
+}));
 vi.mock('../services/sources/jellyfin-discovery', () => ({ discoverJellyfin: vi.fn() }));
 vi.mock('../remote/certificate', () => ({ approvalCode: vi.fn() }));
 vi.mock('../services/sources/source-request', async (importOriginal) => ({
@@ -24,7 +27,8 @@ const info = { id: serverId, kind: 'subsonic', name: 'Home', url: 'https://music
 const send = vi.fn();
 const event = { sender: { send } } as unknown as IpcMainEvent;
 const client = { artists: vi.fn(), albumsOf: vi.fn(), tracksOf: vi.fn(), search: vi.fn(), library: vi.fn() };
-const sources = { list: vi.fn(), check: vi.fn(), save: vi.fn(), remove: vi.fn(), clientOf: vi.fn() };
+const search = vi.fn();
+const sources = { list: vi.fn(), check: vi.fn(), save: vi.fn(), remove: vi.fn(), clientOf: vi.fn(), archive: { search } };
 const fire = async (channel: string, payload?: unknown) => {
   await listeners.get(channel)?.(event, payload);
 };
@@ -32,7 +36,9 @@ const fire = async (channel: string, payload?: unknown) => {
 describe('registerSourceListeners', () => {
   beforeEach(() => {
     listeners.clear();
-    [send, ...Object.values(client), ...Object.values(sources), vi.mocked(readCertificate), vi.mocked(approvalCode)].forEach((fn) => fn.mockReset());
+    const { archive, ...calls } = sources;
+    [send, search, ...Object.values(client), ...Object.values(calls), vi.mocked(readCertificate), vi.mocked(approvalCode)].forEach((fn) => fn.mockReset());
+    vi.mocked(shell.openExternal).mockReset().mockResolvedValue(undefined);
     sources.list.mockResolvedValue([info]);
     sources.check.mockResolvedValue(undefined);
     sources.save.mockResolvedValue(info);
@@ -259,6 +265,64 @@ describe('registerSourceListeners', () => {
       await fire('SOURCE_BROWSE_KEEP', payload);
 
       expect(send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the Internet Archive', () => {
+    const request = (start: number, query = '') => ({ what: 'archive', serverId: 'archive', collection: 'live', query, start, size: 100 });
+
+    it('answers a search from the service, with no server', async () => {
+      search.mockResolvedValue({ total: 0, items: [] });
+
+      await fire('SOURCE_BROWSE', request(100, 'dead'));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledWith('SOURCE_BROWSED', { request: request(100, 'dead'), result: { total: 0, items: [] } }));
+      expect(search).toHaveBeenCalledWith('live', 'dead', 100, 100);
+      expect(sources.clientOf).not.toHaveBeenCalled();
+    });
+
+    it('drops the queued pages of the list that the window left, and not those of another search', async () => {
+      const answers: ((result: unknown) => void)[] = [];
+      search.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+      const wanted = [request(0), request(100), request(200), request(300), request(400), request(500), request(400, 'dead')];
+
+      await Promise.all(wanted.map((page) => fire('SOURCE_BROWSE', page)));
+      await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(4));
+      await fire('SOURCE_BROWSE_KEEP', { request: request(0), pages: [5] });
+      answers.forEach((resolve) => resolve({ items: [] }));
+
+      await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(6));
+      answers.forEach((resolve) => resolve({ items: [] }));
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(6));
+      expect(search.mock.calls.slice(4).map(([, query, start]) => [query, start])).toEqual([
+        ['', 500],
+        ['dead', 400],
+      ]);
+    });
+
+    it('opens the page of an item on archive.org', async () => {
+      await fire('ARCHIVE_PAGE_OPEN', { identifier: 'gd77' });
+
+      expect(shell.openExternal).toHaveBeenCalledWith('https://archive.org/details/gd77');
+    });
+
+    it.each([undefined, {}, { identifier: '..' }, { identifier: 'a/../b' }, { identifier: 'https://evil.example' }])(
+      'opens nothing for %j',
+      async (payload) => {
+        await fire('ARCHIVE_PAGE_OPEN', payload);
+
+        expect(shell.openExternal).not.toHaveBeenCalled();
+      }
+    );
+
+    it('logs a page that can not be opened and does not throw into the main process', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.mocked(shell.openExternal).mockRejectedValue(new Error('no browser'));
+
+      await fire('ARCHIVE_PAGE_OPEN', { identifier: 'gd77' });
+
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('The page of the Archive could not be opened: no browser'));
+      warn.mockRestore();
     });
   });
 });
