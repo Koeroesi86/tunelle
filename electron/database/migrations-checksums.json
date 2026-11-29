@@ -20,5 +20,6 @@
   "019-add-source-sync-to-playlists.sql": "92d894f90b58d8be46558a123e87acb7e1e785c072bc1f9ca2e69454adc42b34",
   "020-add-encoding-override-and-undo-to-playlists.sql": "75b7dddf9e6eac04d9a408544e16a75ad3a8680856e9684e1c076705c9e3e803",
   "021-add-app-version-to-track-loudness.sql": "d57af66a383bfeec094da2a555deafb50a98a96c006fbd349060b1aecfabc474",
-  "022-read-alac-tracks-again.sql": "789360d74dd1d98bdd892c8d735f354bd77eb122079906d20107e106b7baf832"
+  "022-read-alac-tracks-again.sql": "789360d74dd1d98bdd892c8d735f354bd77eb122079906d20107e106b7baf832",
+  "023-move-server-favourites-to-their-server.sql": "32a8aba3e3c69e7f926086811d6cbc97eca5faa727b813fb26625c84025c64ea"
 }

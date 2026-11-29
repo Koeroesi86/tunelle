@@ -5,7 +5,7 @@ import FavouriteButton from '../ui/favourite-button';
 import { albumFavourite } from '../../domain/favourites';
 import AddToPlaylist from './add-to-playlist';
 import AlbumCoverMenu from './album-cover-menu';
-import { albumCornerActions, albumCoverMenu, albumDetailsActions, serverTrackActions, trackActions } from './item-actions';
+import { albumCornerActions, albumCoverMenu, albumDetailsActions, serverAlbumActions, serverTrackActions, trackActions } from './item-actions';
 
 vi.mock('../ui/favourite-button', () => ({ default: () => <div>favourite</div> }));
 vi.mock('./add-to-playlist', () => ({ default: () => <div>playlist</div> }));
@@ -45,6 +45,12 @@ describe('the buttons of an album', () => {
     );
   });
 
+  it('has the favourite only on the cover of an album of a server', () => {
+    expect(serverAlbumActions(album, { favouriteClass: 'heart', playlistClass: 'list', tabIndex: -1 })).toEqual(
+      <FavouriteButton item={favourite} className="heart" tabIndex={-1} />
+    );
+  });
+
   it('has a cover menu of its own, which another album does not take over', () => {
     expect(albumCoverMenu(album)).toEqual(<AlbumCoverMenu key="al1" path="/music/Bach" title="Suites" artist="Bach" />);
   });
@@ -67,12 +73,10 @@ describe('the buttons of a row of tracks', () => {
     expect(screen.getAllByText(/favourite|playlist|queue|play next/)).toHaveLength(4);
   });
 
-  it('has only the queue for a track of a server, as the library does not hold it', () => {
+  it('has the favourite and the queue for a track of a server, and no playlist as the library does not hold it', () => {
     render(<>{serverTrackActions(track, slot)}</>);
 
-    expect(screen.getByText('queue')).toBeTruthy();
-    expect(screen.getByText('play next')).toBeTruthy();
-    expect(screen.queryByText('favourite')).toBeNull();
+    expect(screen.getAllByText(/favourite|queue|play next/)).toHaveLength(3);
     expect(screen.queryByText('playlist')).toBeNull();
   });
 });

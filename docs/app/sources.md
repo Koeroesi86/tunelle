@@ -10,7 +10,7 @@ More: [servers of the user: load and rate limits](sources-limits.md).
 
 ## The routes
 
-`/source/audio?path=<path>` and `/source/cover?path=<path>` of the `tunelle://app` protocol (`electron/protocols/source-protocol.ts`, see [tunelle-protocol.md](tunelle-protocol.md)). The page never gets the address of the server or a URL with a token: the host comes from the stored server, so the route is not an open proxy, and a path of another source, a server that is not stored or a bad id is a 404. The `Range` header of the player is passed on so seeking works, and a server that does not answer is a 502.
+`/source/audio?path=<path>`, `/source/cover?path=<path>` and `/source/album?path=<path>` (the tracks of an album) of the `tunelle://app` protocol (`electron/protocols/source-protocol.ts`, see [tunelle-protocol.md](tunelle-protocol.md)). The page never gets the address of the server or a URL with a token: the host comes from the stored server, so the route is not an open proxy, and a path of another source, a server that is not stored or a bad id is a 404. The `Range` header of the player is passed on so seeking works, and a server that does not answer is a 502.
 
 ## The calls
 
@@ -59,7 +59,7 @@ A track of a server that follows is loaded into the element that waits, and hand
 
 - Changing a server: remove it and add it again.
 - OpenSubsonic extensions. `apiKeyAuthentication` would avoid keeping a password (`apiKey=` and no `u`; a server answers 43 for both), and `getOpenSubsonicExtensions` tells which a server has.
-- Playlists, starred items, scrobbling, favourites of a track of a server.
+- Playlists, starred items, scrobbling. A [favourite of a track or an album of a server](server-favourites.md) is kept by the app, the server is not told of it.
 
 ## Not verified
 
@@ -68,5 +68,5 @@ What the documentation of [Subsonic](https://www.subsonic.org/pages/api.jsp) and
 - `Range` is not mentioned by either documentation, so seeking is checked on a Navidrome before the page ships.
 - The documentation does not say whether the suffix `.view` is optional. All its examples use it, so the client does.
 - Whether a server that ignores `format=raw` sends a transcoded file (and a `Content-Type` that tells).
-- The look of the tiles and rows with a server's data (the favourite and playlist buttons of a tile on an album of a server) was not seen in the running app.
+- The look of the tiles and rows with a server's data was not seen in the running app.
 - The page was tested with component tests only, not in the running app against a server: the layout at the three sizes, the approval of a certificate and playing a track are not seen.

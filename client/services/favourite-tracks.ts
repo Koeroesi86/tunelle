@@ -17,5 +17,12 @@ const tracksOf = (favourite: Playable): Promise<Track[]> => {
 };
 
 /** The tracks of the favourites in their order, the ones that are not available are left out */
-export const getFavouriteTracks: GetFavouriteTracks = (favourites) =>
-  Promise.all(favourites.map((favourite) => tracksOf(favourite))).then((tracks) => tracks.flat());
+export const getFavouriteTracks: GetFavouriteTracks = async (favourites) => {
+  const answers = await Promise.allSettled(favourites.map((favourite) => tracksOf(favourite)));
+  const tracks = answers.flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []));
+  const failed = answers.find((answer) => answer.status === 'rejected');
+  // a server that does not answer leaves out its albums only; with nothing to play, the failure is told
+  if (failed && tracks.length === 0) throw failed.reason;
+
+  return tracks;
+};

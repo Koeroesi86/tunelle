@@ -10,7 +10,7 @@ import type { RadioArtImage } from '../services/radio/radio-art';
 import { abortSignalOf, watchRequestAborts, type RouteRequest } from './request-aborts';
 import { notFound, serveFile } from './serve-file';
 import { serveTrack } from './serve-track';
-import { serveSource } from './source-protocol';
+import { serveSource, serveSourceAlbum } from './source-protocol';
 import type { Sources } from '../services/sources/sources';
 import { serveRemoteAudio, serveRemoteCover } from '../remote/remote-media';
 import { artKeySchema, assetPathSchema, stationUuidSchema, trackPathSchema } from '../schemas/routes';
@@ -55,6 +55,7 @@ const route = async (request: RouteRequest, { getDatabase, radio, sources, appRo
   // a track of a server of the user, named by its path (`subsonic:<serverId>:<id>`), never by an address
   if (pathname === '/source/audio') return serveSource('audio', searchParams.get('path'), request, sources);
   if (pathname === '/source/cover') return serveSource('cover', searchParams.get('path'), request, sources);
+  if (pathname === '/source/album') return serveSourceAlbum(searchParams.get('path'), sources);
 
   const { kind, key = '' } = assetPathSchema.safeParse(pathname).data ?? {};
   if (kind === 'radio') return serveRadio(key, request.signal, radio);

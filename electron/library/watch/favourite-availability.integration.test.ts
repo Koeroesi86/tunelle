@@ -32,6 +32,7 @@ const availabilityOf = async (favourites: StoredFavourite[], findStations: (uuid
   const result = await withAvailability(favourites, {
     database,
     radio: { findStations: async (uuids) => (await findStations(uuids)).map(({ uuid }) => ({ uuid }) as never) },
+    sources: { list: async () => [] },
   });
 
   return result.map(({ available }) => available);
@@ -53,7 +54,7 @@ describe('withAvailability', () => {
         favourite('local', 'track', '/music/moved.flac', { title: 'Gone' }),
         favourite('local', 'album', 'a', album),
       ],
-      { database, radio: { findStations: async () => [] } }
+      { database, radio: { findStations: async () => [] }, sources: { list: async () => [] } }
     );
 
     expect(result.map(({ snapshot }) => snapshot)).toEqual([
@@ -120,7 +121,11 @@ describe('withAvailability', () => {
     await addFavourite(database, { source: 'local', kind: 'track', id: track.path }, track);
 
     await deleteTracksInside(database, musicFolder);
-    const favourites = await withAvailability(await getFavourites(database), { database, radio: { findStations: async () => [] } });
+    const favourites = await withAvailability(await getFavourites(database), {
+      database,
+      radio: { findStations: async () => [] },
+      sources: { list: async () => [] },
+    });
 
     expect(favourites.map(({ id, available }) => ({ id, available }))).toEqual([{ id: track.path, available: false }]);
   });

@@ -6,6 +6,7 @@ import { MdClose as RemoveIcon, MdMusicNote as NoteIcon, MdPlayArrow as PlayIcon
 import type { Track } from '@shared/types/library';
 import { toNowPlaying } from '../../../domain/now-playing';
 import { isSourcePath } from '../../../domain/source-track';
+import { isRemoteTrack } from '../../../domain/remote-track';
 import { radioUuidOf } from '../../../domain/radio-track';
 import type { RadioStation } from '@shared/types/radio';
 import { useTranslation } from '../../../i18n';
@@ -97,7 +98,8 @@ const NowPlaying = ({
               <div className={style.album}>{[shown.track.album, shown.track.year || undefined].filter(Boolean).join(' · ')}</div>
               <div className={style.actions}>
                 <AudioFormatBadge track={shown.track} />
-                {renderFavourite(trackFavourite(currentSong, station), style.favourite)}
+                {/* a track of a followed host has no path of its own to be liked by */}
+                {!isRemoteTrack(currentSong.path) && renderFavourite(trackFavourite(currentSong, station), style.favourite)}
               </div>
               {radioUuidOf(currentSong.path) === undefined && !isSourcePath(currentSong.path)
                 ? renderLoudness({ path: currentSong.path, duration: currentSong.duration ?? undefined, sampleRate: currentSong.sampleRate ?? undefined })

@@ -67,6 +67,20 @@ describe('NowPlaying', () => {
     expect(screen.getByText('MP3 320')).toBeTruthy();
   });
 
+  it.each([
+    ['a track of the library', flac.path, true],
+    ['a radio station', 'radio:96062a07-0f4b-4a7b-9f0b-2a6f4a2c1e11', true],
+    ['a track of a Subsonic server', 'subsonic:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:42', true],
+    ['a track of a Jellyfin server', 'jellyfin:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:42', true],
+    ['a track of a Plex server', 'plex:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:42', true],
+    ['a track of a host that is followed', 'remote://One', false],
+  ])('offers the like button for what can be asked for again: %s', (_name, path, offered) => {
+    const current = { ...flac, path };
+    renderPage({ currentSong: current, nowPlaying: [current], renderFavourite: () => <button type="button">Like</button> });
+
+    expect(screen.queryByRole('button', { name: 'Like' }) !== null).toBe(offered);
+  });
+
   it('plays a track from the button that replaces its number', () => {
     const playTrack = vi.fn();
     renderPage({ playTrack });

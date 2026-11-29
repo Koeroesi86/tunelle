@@ -278,6 +278,19 @@ describe('connection middleware', () => {
       expect(store.getState().favourites).toEqual([]);
     });
 
+    it('asks for the favourites again when a server was removed, and not when the servers are only listed', async () => {
+      const { send, listen } = await setup();
+      const server = { id: '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11', kind: 'plex', name: 'Home', url: 'https://plex.local', username: 'me', protected: true };
+      send.mockClear();
+
+      listen('SOURCE_SERVERS_LOADED', { servers: [server] });
+      listen('SOURCE_SERVERS_LOADED', { servers: [server] });
+      expect(send).not.toHaveBeenCalledWith('FAVOURITES_LOAD');
+
+      listen('SOURCE_SERVERS_LOADED', { servers: [] });
+      expect(send).toHaveBeenCalledWith('FAVOURITES_LOAD');
+    });
+
     it('stores the favourites of the sources it knows and leaves out the others', async () => {
       const { store, listen } = await setup();
 

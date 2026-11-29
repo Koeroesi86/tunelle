@@ -7,6 +7,7 @@ import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { listKey } from '../../../redux/sources/lists';
 import AlbumView from '../../../components/library/album-view/AlbumView';
+import { serverAlbumActions } from '../item-actions';
 import { keepSourcePages, loadSourcePage, pagesAhead, unanswered } from '../source-list';
 
 interface OwnProps {
@@ -37,4 +38,5 @@ export default connect(mapState, mapDispatch, (state, dispatch, { open, toolbar 
   toolbar,
   openAlbum: open,
   playAlbum: open,
+  renderActions: serverAlbumActions,
 }))(AlbumView);

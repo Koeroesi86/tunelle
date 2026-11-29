@@ -41,6 +41,21 @@ const kept = (response: Response) => {
 
 const badGateway = () => new Response(undefined, { status: 502 });
 
+/** The albums of many favourites are asked at once when they are all played */
+const albumInTurn = createGate(4);
+
+/** The tracks of an album of a server, for what plays an album that is not shown, such as a favourite */
+export const serveSourceAlbum = async (path: string | null, sources: Pick<Sources, 'clientOf'>) => {
+  const ref = sourcePathSchema.safeParse(path).data;
+  if (!ref) return notFound();
+
+  return albumInTurn(ref.serverId, async () => {
+    const client = await sources.clientOf(ref.serverId);
+
+    return client ? Response.json(await client.tracksOf(ref.id)) : notFound();
+  }).catch(badGateway);
+};
+
 /** The audio or the cover of a track of a server of the user. The page names the track and never the server's address: the host comes from the stored server, so this is no open proxy. See docs/app/sources.md */
 export const serveSource = async (kind: 'audio' | 'cover', path: string | null, request: RouteRequest, sources: Pick<Sources, 'clientOf'>) => {
   const codec = toCodecName(formatSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams)).data?.codec);
