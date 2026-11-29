@@ -2,7 +2,7 @@ import type { Database } from 'sqlite3';
 import type { FavouriteKey } from '@shared/types/favourites';
 import type { RadioBrowser } from '../../services/radio/radio-browser';
 import type { Sources } from '../../services/sources/sources';
-import { sourceKindSchema, sourcePathSchema } from '@shared/schemas/sources';
+import { archiveItemOf, sourceKindSchema, sourcePathSchema } from '@shared/schemas/sources';
 import { findTrackFormat, findTrackPath, getAlbumTracks } from '../../repositories/library-repository';
 import { isRecord } from '@shared/utils/is-record';
 
@@ -12,7 +12,7 @@ type Keyed = FavouriteKey & { snapshot: unknown };
 interface AvailabilityContext {
   database: Database;
   radio: Pick<RadioBrowser, 'findStations'>;
-  sources: Pick<Sources, 'list'>;
+  sources: Pick<Sources, 'list'> & { archive: Pick<Sources['archive'], 'wasFoundGone'> };
 }
 
 /** The items of one source and kind that the source no longer has */
@@ -45,11 +45,17 @@ const missingServerItems: MissingFinder = async (favourites, { sources }) => {
   return favourites.filter(({ id }) => !servers.has(sourcePathSchema.safeParse(id).data?.serverId ?? ''));
 };
 
+// the Archive is not asked here, as it is paced: the page asks about its items, and what was found gone is missing
+const missingArchiveItems: MissingFinder = async (favourites, { sources }) =>
+  favourites.filter(({ id }) => sources.archive.wasFoundGone(archiveItemOf(id) ?? ''));
+
 /** A new source is a new entry here; a favourite of a source that is not listed is taken as available, because nothing can tell */
 const missingFinders: Record<string, MissingFinder> = {
   'local/track': missingTracks,
   'local/album': missingAlbums,
   'radio/station': missingStations,
+  'archive/track': missingArchiveItems,
+  'archive/album': missingArchiveItems,
   ...Object.fromEntries(sourceKindSchema.options.flatMap((source) => [`${source}/track`, `${source}/album`].map((type) => [type, missingServerItems]))),
 };
 

@@ -39,6 +39,7 @@
   "nowPlaying.upNext": "Up next",
   "nowPlaying.remove": "Remove {title} from the queue",
   "nowPlaying.play": "Play {title}",
+  "nowPlaying.unavailable": "Not available",
   "nowPlaying.nothing": "Nothing is playing",
   "nowPlaying.nothingHint": "Pick an album or a station and it shows up here.",
   "nowPlaying.openLibrary": "Open library",

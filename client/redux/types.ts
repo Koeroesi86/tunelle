@@ -89,6 +89,8 @@ export interface UiState extends PersistedSettings {
   upNext: Track | null;
   /** The paths of the tracks that were put next and did not play yet, so the next one goes after them; not saved */
   playNext: string[];
+  /** The items of the Internet Archive that it no longer has, as far as it was asked; not saved */
+  goneItems: string[];
   /** The track the current radio station is playing, as the stream announces it */
   streamTitle: string | null;
   /** The key of the art the main process found for the stream title, null while it is looked up or when there is none */
@@ -194,6 +196,9 @@ export type AppAction =
   | PayloadAction<'RADIO_STREAM_TITLE', { uuid: string; title: string }>
   | PayloadAction<'RADIO_STREAM_RATE', { uuid: string; sampleRate: number }>
   | PayloadAction<'TRACK_CUT_SHORT', { path: string }>
+  /** Asks which of these tracks and albums are gone from their source; only the items of the Internet Archive are asked about */
+  | PayloadAction<'CHECK_SOURCE_ITEMS', { paths: string[] }>
+  | PayloadAction<'ARCHIVE_ITEM_GONE', { identifier: string }>
   | PayloadAction<'RADIO_STREAM_ART', { uuid: string; title: string; art?: string }>
   | PayloadAction<'FOLDERS_ADDED_TO_LIBRARY', { folders: Folder[] }>
   | PayloadAction<'STORE_FOLDERS', { folders: Folder[] }>

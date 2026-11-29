@@ -50,6 +50,7 @@ const renderPage = (props: Partial<Parameters<typeof NowPlaying>[0]> = {}) =>
       streamArt={null}
       streamSampleRate={null}
       isPlaying
+      goneItems={[]}
       playTrack={vi.fn()}
       moveTrack={vi.fn()}
       removeTrack={vi.fn()}
@@ -137,6 +138,7 @@ describe('NowPlaying', () => {
         streamArt={null}
         streamSampleRate={null}
         isPlaying
+        goneItems={[]}
         playTrack={vi.fn()}
         moveTrack={vi.fn()}
         removeTrack={vi.fn()}
@@ -231,6 +233,7 @@ describe('NowPlaying', () => {
         streamArt={null}
         streamSampleRate={null}
         isPlaying
+        goneItems={[]}
         playTrack={vi.fn()}
         moveTrack={moveTrack}
         removeTrack={vi.fn()}
@@ -258,6 +261,7 @@ describe('NowPlaying', () => {
         streamArt={null}
         streamSampleRate={null}
         isPlaying
+        goneItems={[]}
         playTrack={vi.fn()}
         moveTrack={moveTrack}
         removeTrack={vi.fn()}
@@ -362,5 +366,27 @@ describe('NowPlaying', () => {
 
       expect(screen.getByTestId('loudness').textContent).toBe('');
     });
+  });
+});
+
+describe('the queue with a track of an item that is gone', () => {
+  const gone: Track = { ...flac, path: 'archive:gone:1.flac', title: 'Lost' };
+
+  it('says that it is not available and does not play it', () => {
+    const playTrack = vi.fn();
+    renderPage({ nowPlaying: [flac, gone], goneItems: ['gone'], playTrack });
+
+    expect(screen.getByText('Not available')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play Lost' })).toHaveProperty('disabled', true);
+    fireEvent.doubleClick(screen.getByTitle('#2 Lost'));
+    expect(playTrack).not.toHaveBeenCalled();
+  });
+
+  it('can be taken out of the queue', () => {
+    const removeTrack = vi.fn();
+    renderPage({ nowPlaying: [flac, gone], goneItems: ['gone'], removeTrack });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Lost from the queue' }));
+    expect(removeTrack).toHaveBeenCalledWith(1);
   });
 });

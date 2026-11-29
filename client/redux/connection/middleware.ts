@@ -21,6 +21,7 @@ import { isHistoryItem } from '../../domain/history';
 import { toPlaylist } from '../../domain/playlists';
 import { radioUuidOf } from '../../domain/radio-track';
 import { isSourcePath } from '../../domain/source-track';
+import { archiveItemOf } from '@shared/schemas/sources';
 import { isRemoteTrack } from '../../domain/remote-track';
 import { fetchAlbumPage, fetchGroupPage, fetchTrackPage } from '../../services/library-api';
 import { selectAlbumQuery, selectGroupAlbumQuery, selectGroupQuery, selectTrackQuery } from '../library-query';
@@ -100,6 +101,13 @@ function addListeners(store: Store) {
   onMessage('PLAYLIST_IMPORT_REPORT', messageSchemas.PLAYLIST_IMPORT_REPORT, (payload) => store.dispatch({ type: 'PLAYLIST_IMPORT_REPORTED', payload }));
   onMessage('OPENED_FILES', messageSchemas.OPENED_FILES, ({ tracks }) => store.dispatch({ type: 'PLAY_TRACKS', payload: { tracks } }));
   onMessage('TRACK_CUT_SHORT', messageSchemas.TRACK_CUT_SHORT, (payload) => store.dispatch({ type: 'TRACK_CUT_SHORT', payload }));
+  // an item is told again each time it is asked about, and the favourites are loaded again only for one that is new
+  onMessage('ARCHIVE_ITEM_GONE', messageSchemas.ARCHIVE_ITEM_GONE, (payload) => {
+    if (store.getState().uiState.goneItems.includes(payload.identifier)) return;
+
+    store.dispatch({ type: 'ARCHIVE_ITEM_GONE', payload });
+    store.dispatch({ type: 'LOAD_FAVOURITES' });
+  });
   onMessage('SCANNING_FOLDER', messageSchemas.SCANNING_FOLDER, (payload) => store.dispatch({ type: 'SCANNING_FOLDER', payload }));
 }
 
@@ -366,6 +374,10 @@ const handleActions = actionMiddleware((store) => [
   onAction('BROWSE_SOURCE', ({ payload }) => send('SOURCE_BROWSE', payload.request)),
   onAction('KEEP_SOURCE_PAGES', ({ payload }) => send('SOURCE_BROWSE_KEEP', payload)),
   onAction('OPEN_ARCHIVE_PAGE', ({ payload }) => send('ARCHIVE_PAGE_OPEN', payload)),
+  onAction('CHECK_SOURCE_ITEMS', ({ payload }) => {
+    const identifiers = [...new Set(payload.paths.flatMap((path) => archiveItemOf(path) ?? []))];
+    if (identifiers.length > 0) send('ARCHIVE_ITEMS_CHECK', { identifiers });
+  }),
   onAction('SEARCH_RADIO', ({ payload }) => send('RADIO_SEARCH', payload.query)),
   onAction('LOAD_RADIO_TAGS', () => send('RADIO_TAGS')),
   onAction('LOAD_RADIO_OPTIONS', () => send('RADIO_OPTIONS')),

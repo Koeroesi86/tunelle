@@ -11,6 +11,7 @@ const state = (overrides: Partial<Parameters<typeof resolveUpNext>[0]> = {}) => 
   shuffle: false,
   played: [],
   upNext: null,
+  goneItems: [],
   ...overrides,
 });
 
@@ -69,5 +70,34 @@ describe('resolveUpNext', () => {
     it('repeats a queue of one track', () => {
       expect(resolveUpNext(state({ shuffle: true, repeat: true, nowPlaying: [a] }))).toEqual(a);
     });
+  });
+});
+
+describe('resolveUpNext with items that are gone', () => {
+  const [there, gone, last] = ['archive:there:1.flac', 'archive:gone:1.flac', 'archive:there:2.flac'].map(track);
+  const queue = { nowPlaying: [there, gone, last], currentSong: there, goneItems: ['gone'] };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('passes over their tracks', () => {
+    expect(resolveUpNext(state(queue))).toEqual(last);
+  });
+
+  it('wraps past them with repeat', () => {
+    expect(resolveUpNext(state({ ...queue, nowPlaying: [gone, there, last], currentSong: last, repeat: true }))).toEqual(there);
+  });
+
+  it('ends when only they follow', () => {
+    expect(resolveUpNext(state({ ...queue, nowPlaying: [there, gone] }))).toBeUndefined();
+  });
+
+  it('does not pick them with shuffle, also one that was chosen before', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+
+    expect(resolveUpNext(state({ ...queue, shuffle: true, upNext: gone }))).toEqual(last);
+  });
+
+  it('does not repeat the current track once it is gone', () => {
+    expect(resolveUpNext(state({ ...queue, nowPlaying: [gone], currentSong: gone, shuffle: true, repeat: true }))).toBeUndefined();
   });
 });

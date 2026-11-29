@@ -4,11 +4,32 @@ Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music
 
 ## The page
 
-`client/components/pages/archive-library/`. It asks the Archive only while it is shown.
+`client/components/pages/archive-library/`. It searches the Archive only while it is shown.
 
 - A search field and two choices, of which one is always on: **Live Music Archive** (the default) and **Public domain**. The items are album tiles, in pages; without a search they are the most downloaded ones. A search answer has no track data, so the format, the length of a track and its like button are on the album page.
 - An item opens the album page of a server, with `ArchiveCredit` under its tracks (`client/components/library/archive-credit/`): the credit, a link that opens the item on archive.org in the browser and, for a live show, the rights notice of its band, whole and as plain text, with a link to its collection.
 - The band of a live show is the first collection of the item that is not `etree`, `stream_only` or a `fav-*` list of a user.
+
+## Items that are gone
+
+An item that the Archive no longer has is marked **Not available** in Liked and in the queue, and the queue passes over its tracks. Playlists hold no online track.
+
+- The metadata of an item tells it (`isGone` in `archive-client.ts`). The main process remembers the answer while the app runs, so an item that comes back is marked until the app is started again.
+- The page asks (`ARCHIVE_ITEMS_CHECK`) about the items of Liked when it is shown, and about tracks as they join the queue, those of a restored queue included. One item is asked at a time, so a search or an album does not wait behind a long list; each item that is gone is answered with `ARCHIVE_ITEM_GONE`.
+- Loading the favourites does not wait for the Archive: `withAvailability` reads what is remembered (`wasFoundGone`), and the page loads them again for each item that turns out to be gone.
+- The queue passes over a marked track with Next, Previous, shuffle, repeat and when tracks are added; its row can not be played (`client/domain/gone-items.ts`).
+- An item that can not be asked about (no network, an error) is not marked. One that goes after it was found fails like any other file ([playback-failures.md](playback-failures.md)) and is marked at the next start.
+
+## Equalizer, position, gapless and loudness
+
+An Archive track is a track of an online source (`isSourcePath`), with nothing of its own:
+
+- The equalizer works on it as on any file.
+- The position is kept and taken again after a restart.
+- The next track is loaded ahead once the playing one can play, so the change has no gap when its download is done by then ([gapless-measurement.md](../development/gapless-measurement.md#a-track-of-a-server)).
+- Its loudness is not measured and it carries no gain, so it plays as it is.
+
+Checked on 2026-11-29 in the built app on Linux against a fake Archive of FLAC tracks, by hand: Bass boost raised a 100 Hz tone 1.37 times; the level was the same (within 0.3 %) with normalization Off, Track and Album; a track paused at 40.0 s was paused there after a restart and played on; one change of track had 0.02 ms of silence and 20 ms of overlap.
 
 ## Terms
 
@@ -52,7 +73,7 @@ Checked against archive.org on 2026-11-29:
 
 - The items of the Live Music Archive have `mediatype:etree`: `collection:etree AND mediatype:audio` finds nothing.
 - A download answers 302 to a host such as `ia800609.us.archive.org` or `dn720303.ca.archive.org`, which honours `Range` (206). A cover is answered directly (200).
-- A gone item: the metadata answers **200 with `{}`** and a download 503, not 404. Only the metadata tells that it is gone.
+- A gone item: the metadata answers **200 with `{}`** and a download 503, not 404. Only the metadata tells that it is gone, and only the whole one: `/metadata/<identifier>/metadata` answers 200 with `{"error": "Couldn't locate item …"}`.
 - A show that may only be streamed (`access-restricted-item`) has its originals marked `private: "true"` in the file list; the derived MP3 and Ogg are served. Private files are left out.
 - `length` is seconds (`96.98`) or `mm:ss`, `track` can be `1/17`, and `title` or `creator` can be a list.
 - The track numbers of a show can start again on each disc, so they order an item only when each file has its own; else the names do.
@@ -60,6 +81,8 @@ Checked against archive.org on 2026-11-29:
 ## Testing
 
 `e2e/support/archive-server.ts` is a fake Archive of one live show on `http://127.0.0.1`; `TUNELLE_ARCHIVE_URL` points the app to it ([building.md](../development/building.md)). The host and redirect rule follows that address, so it holds for the fake too. The fake answers no `Range`: a track is downloaded whole before it plays, and the pass-through of the range is a unit test (`source-protocol.test.ts`). `e2e/functional/archive.spec.ts` finds the show, plays and seeks its FLAC track; the labels of the lossy formats are unit tests (`archive-client.test.ts`).
+
+Gone items are unit tests on both sides of the messages, with no end to end test, as nothing in them needs the real app. What they did together was seen once as above: marked in the queue and in Liked after a restart, passed over by Next, Previous and the end of a track, and not downloaded.
 
 ## Not verified
 

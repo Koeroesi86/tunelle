@@ -246,6 +246,40 @@ describe('the tracks of an item', () => {
     await expect(paced(client().tracksOf('gone'))).rejects.toThrow('The Archive has no item gone');
   });
 
+  it('are remembered as gone once the Archive said so', async () => {
+    const archive = client();
+    reply(json({}));
+
+    expect(archive.wasFoundGone('gone')).toBe(false);
+    await expect(paced(archive.tracksOf('gone'))).rejects.toThrow();
+    expect(archive.wasFoundGone('gone')).toBe(true);
+    await expect(archive.isGone('gone')).resolves.toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['gone', {}, true],
+    ['there', { metadata: {}, files: [] }, false],
+  ])('are asked about once, for an item that is %s', async (_state, body, gone) => {
+    const archive = client();
+    reply(json(body));
+
+    await expect(paced(archive.isGone('gd77'))).resolves.toBe(gone);
+    await expect(archive.isGone('gd77')).resolves.toBe(gone);
+    expect(askedUrl().pathname).toBe('/metadata/gd77');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('are not taken for gone when the Archive can not be asked, and asked about again', async () => {
+    const archive = client();
+    reply(answer('', 500));
+    reply(json({}));
+
+    await expect(paced(archive.isGone('gd77'))).rejects.toThrow();
+    expect(archive.wasFoundGone('gd77')).toBe(false);
+    await expect(paced(archive.isGone('gd77'))).resolves.toBe(true);
+  });
+
   it('are not asked for with an id that is none', async () => {
     await expect(client().tracksOf('../etc')).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();

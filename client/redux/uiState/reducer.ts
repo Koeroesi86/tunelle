@@ -2,6 +2,7 @@ import type { Reducer } from 'redux';
 import type { Track } from '@shared/types/library';
 import type { SourceKind } from '@shared/schemas/sources';
 import { restoreCoverSize } from '../../utils/cover-size';
+import { isGone } from '../../domain/gone-items';
 import { knownFolders, parseFolders } from '@shared/types/library-query';
 import { parseRadioQuery } from '@shared/types/radio-query';
 import { defaultPowerSavingMode } from '@shared/schemas/settings';
@@ -60,6 +61,7 @@ const initialState: UiState = {
   isPlaying: false,
   upNext: null,
   playNext: [],
+  goneItems: [],
   streamTitle: null,
   streamArt: null,
   streamSampleRate: null,
@@ -229,6 +231,9 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
     // the page of a search is not part of what is saved
     case 'SEARCH_RADIO':
       return { ...state, radioQuery: parseRadioQuery(action.payload.query) };
+    // not saved: the Archive is asked again in the next session
+    case 'ARCHIVE_ITEM_GONE':
+      return state.goneItems.includes(action.payload.identifier) ? state : { ...state, goneItems: [...state.goneItems, action.payload.identifier] };
     case 'PLAY_TRACKS':
       return { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [] };
     // nothing is left to play, so the song stops with the queue
@@ -415,8 +420,15 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
       return { ...state, desktopBlur: !state.desktopBlur };
     case 'CLEAR_PLAYED':
       return { ...state, played: [] };
+    // the last track that can be played goes, with the ones that are gone after it
     case 'POP_PLAYED':
-      return { ...state, played: state.played.slice(0, -1) };
+      return {
+        ...state,
+        played: state.played.slice(
+          0,
+          state.played.findLastIndex(({ path }) => !isGone(state.goneItems, path))
+        ),
+      };
     case 'ADD_PLAYED':
       return { ...state, played: action.payload.track ? [...state.played, action.payload.track] : state.played };
     case 'RESTORE_SETTINGS': {

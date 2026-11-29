@@ -38,6 +38,7 @@
   "nowPlaying.upNext": "Következik",
   "nowPlaying.remove": "{title} eltávolítása a sorból",
   "nowPlaying.play": "{title} lejátszása",
+  "nowPlaying.unavailable": "Nem elérhető",
   "nowPlaying.nothing": "Most nem szól semmi",
   "nowPlaying.nothingHint": "Válassz egy albumot vagy rádióadót, és itt jelenik meg.",
   "nowPlaying.openLibrary": "Könyvtár megnyitása",

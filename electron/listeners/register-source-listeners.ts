@@ -1,13 +1,14 @@
 import { ipcMain, shell, type IpcMainEvent } from 'electron';
 import { z } from 'zod';
 import { errorMessage } from '@shared/utils/error-message';
-import { archivePageSchema, sourceBrowseSchema, sourceServerInputSchema, type SourceBrowse } from '@shared/schemas/sources';
+import { archiveItemsSchema, archivePageSchema, sourceBrowseSchema, sourceServerInputSchema, type SourceBrowse } from '@shared/schemas/sources';
 import type { ListenerContext } from './listener-context';
 import { approvalCode } from '../remote/certificate';
 import { readCertificate, SourceError } from '../services/sources/source-request';
 import { discoverJellyfin } from '../services/sources/jellyfin-discovery';
 import { createGate, Dropped } from '../services/sources/request-gate';
 import type { SourceClient, Sources } from '../services/sources/sources';
+import { sendIfAlive } from '../utils/send-if-alive';
 
 const certificateRequestSchema = z.object({ url: z.url() });
 const keepSchema = z.object({
@@ -18,6 +19,9 @@ const removeSchema = z.object({ id: z.uuid() });
 
 /** A page that scrolls fast asks for many pages at once: few run at a time for a server */
 const inTurn = createGate(4);
+
+/** One item is checked at a time, so what the user asks the Archive for meanwhile does not wait behind all of them */
+const checkInTurn = createGate(1);
 
 /** The requests that are on their way, the answer of one comes to the page that asked first */
 const pending = new Set<string>();
@@ -127,6 +131,18 @@ const registerSourceListeners = ({ sources }: ListenerContext) => {
     });
     // a page that is asked for again must not be taken for one that is on its way
     dropped.forEach((tag) => pending.delete(tag));
+  });
+
+  // the answer names the items that are gone, one by one as the Archive is asked; nothing is said of the others
+  ipcMain.on('ARCHIVE_ITEMS_CHECK', (event, payload: unknown) => {
+    const items = archiveItemsSchema.safeParse(payload);
+    if (!items.success) return;
+
+    items.data.identifiers.forEach((identifier) => {
+      checkInTurn('archive', async () => {
+        if (await sources.archive.isGone(identifier)) sendIfAlive(event.sender, 'ARCHIVE_ITEM_GONE', { identifier });
+      }).catch((error) => console.warn(`The item ${identifier} of the Archive could not be checked: ${errorMessage(error)}`));
+    });
   });
 
   // the page names an item or a collection and never an address, so only pages of the Archive are opened

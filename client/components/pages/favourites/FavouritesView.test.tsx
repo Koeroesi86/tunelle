@@ -33,7 +33,7 @@ const album = { id: '/music - Album', title: 'Album', path: '/music', artist: 'A
 type ViewProps = Parameters<typeof FavouritesView>[0];
 
 /** Keeps the choices the way the store does */
-const StatefulView = (props: Omit<ViewProps, 'renderFavourite' | 'addToQueue' | 'source' | 'order' | 'setSource' | 'setOrder'>) => {
+const StatefulView = (props: Omit<ViewProps, 'renderFavourite' | 'addToQueue' | 'checkItems' | 'source' | 'order' | 'setSource' | 'setOrder'>) => {
   const [source, setSource] = useState<FavouritesSource | undefined>(undefined);
   const [order, setOrder] = useState<FavouritesOrder>('recent');
   return (
@@ -41,6 +41,7 @@ const StatefulView = (props: Omit<ViewProps, 'renderFavourite' | 'addToQueue' | 
       {...props}
       renderFavourite={renderFavourite}
       addToQueue={addToQueue}
+      checkItems={checkItems}
       source={source}
       order={order}
       setSource={setSource}
@@ -49,6 +50,7 @@ const StatefulView = (props: Omit<ViewProps, 'renderFavourite' | 'addToQueue' | 
   );
 };
 
+const checkItems = vi.fn();
 const stored = (item: ReturnType<typeof trackFavourite>, available = true, addedAt = 1): Favourite => ({ ...item, addedAt, available });
 const openOnline = () => fireEvent.click(screen.getByRole('button', { name: /Online/ }));
 
@@ -66,6 +68,7 @@ const tracksOf: GetFavouriteTracks = (items) =>
 describe('FavouritesView', () => {
   afterEach(() => {
     queued.mockReset();
+    checkItems.mockReset();
     vi.unstubAllGlobals();
   });
 
@@ -78,6 +81,14 @@ describe('FavouritesView', () => {
     renderView([stored(trackFavourite(track)), stored(albumFavourite(album)), stored(trackFavourite({ ...track, path: '/music/gone.flac' }), false)]);
 
     await expectNoViolations(screen.getByRole('heading', { name: 'Liked' }).closest('.favourites') ?? document.body);
+  });
+
+  it('asks once whether what it shows is gone from its source', () => {
+    const favourites = [stored(trackFavourite({ ...track, path: 'archive:gd77:a.flac' }))];
+    renderView(favourites);
+    openOnline();
+
+    expect(checkItems.mock.calls).toEqual([[['archive:gd77:a.flac']]]);
   });
 
   it('names the kind of each favourite, which its row shows as an icon', () => {

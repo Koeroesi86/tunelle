@@ -16,7 +16,7 @@ describe('the availability of a favourite of a server', () => {
       const result = await withAvailability(favourites, {
         database: fakeDatabase(),
         radio: { findStations: async () => [] },
-        sources: { list: async () => [server] },
+        sources: { list: async () => [server], archive: { wasFoundGone: () => false } },
       });
 
       expect(result).toEqual([
@@ -25,4 +25,21 @@ describe('the availability of a favourite of a server', () => {
       ]);
     }
   );
+});
+
+describe('the availability of a favourite of the Internet Archive', () => {
+  it.each([
+    ['track', 'archive:gone:a.flac', 'archive:there:a.flac'],
+    ['album', 'archive:gone', 'archive:there'],
+  ])('is lost for the %s of an item that was found gone', async (kind, gone, there) => {
+    const favourites = [favourite('archive', kind, gone), favourite('archive', kind, there)];
+
+    const result = await withAvailability(favourites, {
+      database: fakeDatabase(),
+      radio: { findStations: async () => [] },
+      sources: { list: async () => [], archive: { wasFoundGone: (identifier) => identifier === 'gone' } },
+    });
+
+    expect(result.map(({ available }) => available)).toEqual([false, true]);
+  });
 });
