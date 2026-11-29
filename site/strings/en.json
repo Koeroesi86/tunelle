@@ -41,7 +41,7 @@
   "features.radio.title": "Internet radio built in",
   "features.radio.text": "Thousands of stations from the open radio-browser.info directory, with their logos, filters and the song that is on right now. <a href='#radio'>More about radio</a>",
   "features.archive.title": "Free music from the Internet Archive",
-  "features.archive.text": "Search the Live Music Archive and the public-domain audio of <a href='https://archive.org'>archive.org</a>, with no account, and like its albums and songs. Sort what you find, filter it to FLAC, and pick a decade of live shows. Every track shows its real format, so only FLAC and Shorten are called lossless. Each item links to its page, and a live show carries the rights notice of its band.",
+  "features.archive.text": "Search the Live Music Archive and the public-domain audio of <a href='https://archive.org'>archive.org</a>, with no account, and like its albums and songs. Sort what you find, filter it to FLAC, and pick a decade of live shows. Each item shows its format in the list and each track its real one, so only FLAC and Shorten are called lossless. Each item links to its page, and a live show carries the rights notice of its band.",
   "features.servers.title": "Your own server, too",
   "features.servers.text": "Add a Subsonic compatible server such as Navidrome or a Jellyfin server, browse its artists and albums, search it, play it like your library and like its albums and songs. The password is kept in your system keyring, and a self-signed certificate is trusted only after you compare its code.",
   "features.playlistfiles.title": "Playlist files, both ways",

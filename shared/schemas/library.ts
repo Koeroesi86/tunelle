@@ -13,7 +13,7 @@ const textOrNumber = z
   .transform((value) => value ?? '');
 
 /** What a file is encoded as; a row from before the format was read, or a stream that does not tell, has none. The flags are 0 or 1 as the library stores them. */
-const audioFormatSchema = z.object({
+export const audioFormatSchema = z.object({
   codec: z.string().nullable(),
   bitDepth: z.number().nullable(),
   sampleRate: z.number().nullable(),

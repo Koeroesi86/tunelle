@@ -6,7 +6,7 @@ Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music
 
 `client/components/pages/archive-library/`. It searches the Archive only while it is shown.
 
-- The Live Music Archive and the public-domain audio are the pages **Live music** and **Public domain** of the **Archive.org** group of the sidebar ([sources.md](sources.md#the-page)), each with its own search field, filters and sort ([internet-archive-search.md](internet-archive-search.md); short names, as longer ones are cut off in the sidebar). The items are album tiles, in pages. A search answer has no track data, so the format, the length of a track and its like button are on the album page. A spinner shows while a new list or an item's tracks load.
+- The Live Music Archive and the public-domain audio are the pages **Live music** and **Public domain** of the **Archive.org** group of the sidebar ([sources.md](sources.md#the-page)), each with its own search field, filters and sort ([internet-archive-search.md](internet-archive-search.md); short names, as longer ones are cut off in the sidebar). The items are album tiles, in pages. A search answer has no track data, so the length of a track and its like button are on the album page; a tile has [the format badge](#formats). A spinner shows while a new list or an item's tracks load.
 - An item opens the album page of a server, with `ArchiveCredit` under its tracks (`client/components/library/archive-credit/`): the credit, a link that opens the item on archive.org in the browser and, for a live show, the rights notice of its band, whole and as plain text, with a link to its collection.
 - The band of a live show is the first collection of the item that is not `etree`, `stream_only` or a `fav-*` list of a user.
 
@@ -70,6 +70,8 @@ So that the Archive is not asked again for what it answered:
 ## Formats
 
 An item is an album and plays in one format: 24-bit FLAC, FLAC, Shorten, MP3 (VBR first, then by bit rate), Ogg Vorbis. FLAC and Shorten tracks are marked lossless. A build whose ffmpeg has no Shorten decoder (`hasDecoder` of `ffmpeg-decoders.ts`, asked only for an item with Shorten files) passes over those files: the item plays its MP3 or Ogg, or has no tracks. The page of an item without tracks says that nothing there can be played, and its play button opens that page and leaves the queue. All formats are downloaded and decoded as the tracks of a server are ([decoder-sources.md](decoder-sources.md)); when the download fails the track plays as the Archive sends it. The downloaded file is a temporary one for playback, nothing is kept for offline use.
+
+A tile of the list has the badge of a library album (`Hi-Res` for 24-bit FLAC), picked from the `format` names of the search in the same order, Shorten only with its decoder. The search does not say which files are private: a `stream_only` show lists lossless files that it does not hand out (seen on 2026-11-29 on three Grateful Dead shows, whose metadata marked every Shorten file `private`), so its badge passes over the lossless formats. The album page, which reads the files, is the exact answer. To check an item, compare `format` of `/advancedsearch.php` with `files` of `/metadata/<identifier>`.
 
 ## Hosts, pace and limits
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { trackSchema } from './library';
+import { audioFormatSchema, trackSchema } from './library';
 
 // the online sources that have servers of the user (docs/app/sources.md)
 
@@ -165,6 +165,8 @@ const sourceAlbumSchema = z.object({
   songCount: z.number().optional(),
   /** The id of the cover, which the server names; it is asked for through the protocol and never as an address of the server */
   coverArt: z.string().optional(),
+  /** What its tracks play as, where a list tells it: the Internet Archive does */
+  ...audioFormatSchema.pick({ codec: true, bitDepth: true, lossless: true }).partial().shape,
 });
 export type SourceAlbum = z.infer<typeof sourceAlbumSchema>;
 

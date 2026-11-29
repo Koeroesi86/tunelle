@@ -70,6 +70,13 @@ const formats = [
   ['Ogg Vorbis', 'VORBIS'],
 ] as const;
 
+const preferredFormat = (names: (string | undefined)[]) => formats.find(([name]) => names.includes(name)) ?? [];
+
+const isLossless = (codec: string | undefined) => Number(codec === 'FLAC' || codec === 'SHORTEN');
+
+/** What a stream-only item does not hand out, though a search lists it */
+const withheldFormats = new Set<string>(formats.filter(([, codec]) => isLossless(codec)).map(([name]) => name));
+
 // a field of the metadata may be a list, as an item with two creators has
 const text = z
   .union([z.string(), z.number().transform(String), z.array(z.string()).transform((values) => values.join(', '))])
@@ -137,13 +144,13 @@ const inOrder = (files: File[]) => {
 };
 
 /** Whether there are Shorten files and the bundled ffmpeg has the decoder, which it is only asked about for them */
-const playsShorten = async (files: File[]) => files.some(({ format }) => format === 'Shorten') && hasDecoder('shorten');
+const playsShorten = async (names: (string | undefined)[]) => names.includes('Shorten') && hasDecoder('shorten');
 
 const toTracks = async (identifier: string, { metadata, files }: Item): Promise<Track[]> => {
   const handedOut = files.filter((file) => String(file.private) !== 'true' && archiveIdSchema.safeParse(`${identifier}:${file.name}`).success);
-  const shorten = await playsShorten(handedOut);
+  const shorten = await playsShorten(handedOut.map(({ format }) => format));
   const playable = handedOut.filter((file) => shorten || file.format !== 'Shorten');
-  const [format, codec] = formats.find(([name]) => playable.some((file) => file.format === name)) ?? [];
+  const [format, codec] = preferredFormat(playable.map((file) => file.format));
 
   return inOrder(playable.filter((file) => format && file.format === format)).map((file) => ({
     path: toSourcePath({ source: 'archive', serverId: 'archive', id: `${identifier}:${file.name}` }),
@@ -158,7 +165,7 @@ const toTracks = async (identifier: string, { metadata, files }: Item): Promise<
     duration: secondsOf(file.length),
     codec: codec ?? null,
     bitrate: null,
-    lossless: Number(codec === 'FLAC' || codec === 'SHORTEN'),
+    lossless: isLossless(codec),
   }));
 };
 
@@ -174,12 +181,22 @@ const bandIn = (collections: string[] = []) => {
 const coverOf = ({ identifier, format, collection }: Found) =>
   format?.some((name) => pictureFormats.includes(name)) ? identifier : (bandIn(collection) ?? identifier);
 
-const toAlbum = (found: Found): SourceAlbum => ({
+/** The formats of a found item that its album page can choose from, as far as a search tells. See docs/app/internet-archive.md */
+const offeredBy = ({ format = [], collection }: Found) => (collection?.includes('stream_only') ? format.filter((name) => !withheldFormats.has(name)) : format);
+
+const formatOf = (found: Found, shorten: boolean) => {
+  const [format, codec] = preferredFormat(offeredBy(found).filter((name) => shorten || name !== 'Shorten'));
+
+  return codec && { codec, lossless: isLossless(codec), bitDepth: format === '24bit Flac' ? 24 : undefined };
+};
+
+const toAlbum = (found: Found, shorten: boolean): SourceAlbum => ({
   id: found.identifier,
   title: found.title ?? found.identifier,
   artist: found.creator ?? '',
   year: yearOf(found.date),
   coverArt: coverOf(found),
+  ...formatOf(found, shorten),
 });
 
 /** The words of what was typed: nothing of it is read as a part of the query language, so it cannot widen the filter */
@@ -283,7 +300,9 @@ export const createArchiveClient = (userAgent: string) => {
       ]).toString();
       const { response } = searchSchema.parse(await getJson(url));
 
-      return { total: Math.min(response.numFound, reachable), items: response.docs.map(toAlbum) };
+      const shorten = await playsShorten(response.docs.flatMap(offeredBy));
+
+      return { total: Math.min(response.numFound, reachable), items: response.docs.map((doc) => toAlbum(doc, shorten)) };
     },
     tracksOf: async (id: string) => {
       const { identifier } = archiveIdSchema.parse(id);
