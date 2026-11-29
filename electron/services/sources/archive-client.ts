@@ -16,6 +16,9 @@ const filters: Record<ArchiveCollection, string> = {
 /** The collections every show of the Live Music Archive can be in, none of them the one of its band */
 const sharedCollections = ['etree', 'stream_only'];
 
+/** The formats of a picture that was uploaded to an item. A PNG alone is mostly a waveform that the Archive drew */
+const pictureFormats = ['JPEG', 'Item Image', 'GIF', 'Animated GIF'];
+
 /** The search answers an error past this many results */
 const searchLimit = 10_000;
 /** A search or an item that is not there as a whole after this long fails */
@@ -84,12 +87,13 @@ const bandSchema = z.object({
 const searchSchema = z.object({
   response: z.object({
     numFound: z.number(),
-    docs: z.array(z.object({ identifier: z.string(), title: text, creator: text, date: text })),
+    docs: z.array(z.object({ identifier: z.string(), title: text, creator: text, date: text, format: names, collection: names })),
   }),
 });
 
 type Item = z.infer<typeof itemSchema>;
 type File = z.infer<typeof fileSchema>;
+type Found = z.infer<typeof searchSchema>['response']['docs'][number];
 
 const yearOf = (date: string | undefined) => /^\d{4}/.exec(date ?? '')?.[0] ?? '';
 
@@ -131,12 +135,24 @@ const toTracks = (identifier: string, { metadata, files }: Item): Track[] => {
   }));
 };
 
-const toAlbum = ({ identifier, title, creator, date }: z.infer<typeof searchSchema>['response']['docs'][number]): SourceAlbum => ({
-  id: identifier,
-  title: title ?? identifier,
-  artist: creator ?? '',
-  year: yearOf(date),
-  coverArt: identifier,
+/** The collection of the band of a live show; none for any other item */
+const bandIn = (collections: string[] = []) => {
+  if (!collections.includes('etree')) return undefined;
+
+  const band = collections.find((name) => !sharedCollections.includes(name) && !name.startsWith('fav-'));
+  return archiveIdSchema.safeParse(band).data?.identifier;
+};
+
+/** The item whose picture is the cover: a show without an uploaded one has that of its band. See docs/app/internet-archive-covers.md */
+const coverOf = ({ identifier, format, collection }: Found) =>
+  format?.some((name) => pictureFormats.includes(name)) ? identifier : (bandIn(collection) ?? identifier);
+
+const toAlbum = (found: Found): SourceAlbum => ({
+  id: found.identifier,
+  title: found.title ?? found.identifier,
+  artist: found.creator ?? '',
+  year: yearOf(found.date),
+  coverArt: coverOf(found),
 });
 
 /** The words of what was typed: nothing of it is read as a part of the query language, so it cannot widen the filter */
@@ -214,11 +230,7 @@ export const createArchiveClient = (userAgent: string) => {
     wasFoundGone: (identifier: string) => gone.last(identifier) === true,
     /** The collection of the band of a live show, whose rights notice its page shows; none for any other item */
     creditOf: async (id: string): Promise<ArchiveCredit> => {
-      const collections = (await itemOf(archiveIdSchema.parse(id).identifier))?.metadata.collection ?? [];
-      if (!collections.includes('etree')) return {};
-
-      const band = collections.find((name) => !sharedCollections.includes(name) && !name.startsWith('fav-'));
-      const identifier = archiveIdSchema.safeParse(band).data?.identifier;
+      const identifier = bandIn((await itemOf(archiveIdSchema.parse(id).identifier))?.metadata.collection);
       if (!identifier) return {};
 
       const collection = await bandOf(identifier);
@@ -233,7 +245,7 @@ export const createArchiveClient = (userAgent: string) => {
       const url = archiveUrl('/advancedsearch.php');
       url.search = new URLSearchParams([
         ['q', words ? `(${words}) AND ${filters[collection]}` : filters[collection]],
-        ...['identifier', 'title', 'creator', 'date'].map((field) => ['fl[]', field]),
+        ...['identifier', 'title', 'creator', 'date', 'format', 'collection'].map((field) => ['fl[]', field]),
         ...(words ? [] : [['sort[]', 'downloads desc']]),
         ['rows', String(size)],
         ['page', String(Math.floor(start / size) + 1)],
