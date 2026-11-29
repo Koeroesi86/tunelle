@@ -64,7 +64,7 @@ So that the Archive is not asked again for what it answered:
 
 | What, by | Kept in | Expires after | Limit |
 |---|---|---|---|
-| Covers, by item | Disk, the `archive-covers` [cache folder](decoder-cache.md#folders) | 30 days | 100 MB |
+| Covers, by picture | Disk, the `archive-covers` [cache folder](decoder-cache.md#folders) | 30 days | 100 MB |
 | Item metadata and files, by item | Memory of the main process | 1 hour | 50 items |
 | Band collection, by collection | Memory of the main process | 24 hours | 100 collections |
 | Gone answer, by item | Memory of the main process | 1 hour | 1,000 items |
@@ -72,7 +72,7 @@ So that the Archive is not asked again for what it answered:
 
 - Past a limit the entry used the longest ago goes. A failed request is not kept, and requests for the same item, collection or cover at the same time share one.
 - The track list, the gone check and the credit read the same item, so an album page asks once for it, and for its band once a day.
-- A cover file holds the content type on its first line, then the picture. Its modification time is the download, its access time the last use. It is written to a `.part` file first, which is never served. Expired and excess covers are removed at startup and after a cover is written (`archive-covers.ts`).
+- Which picture a cover is, and how its file is kept: [internet-archive-covers.md](internet-archive-covers.md).
 - The lists of the servers have the same limit and expiry. Showing a list (`KEEP_SOURCE_PAGES`) is a use of it; an hour after its first page arrived, showing it fetches its pages again, with the old ones shown meanwhile. A list left open waits for a scroll.
 - Audio is not one of these: the downloads keep 3 files.
 

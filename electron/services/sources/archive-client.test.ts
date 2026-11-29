@@ -73,7 +73,7 @@ describe('the search of the Internet Archive', () => {
     const { origin, pathname, searchParams } = askedUrl();
     expect(origin + pathname).toBe('https://archive.org/advancedsearch.php');
     expect(searchParams.get('q')).toBe('collection:etree AND mediatype:etree');
-    expect(searchParams.getAll('fl[]')).toEqual(['identifier', 'title', 'creator', 'date']);
+    expect(searchParams.getAll('fl[]')).toEqual(['identifier', 'title', 'creator', 'date', 'format', 'collection']);
     expect(searchParams.get('sort[]')).toBe('downloads desc');
     expect(Object.fromEntries(searchParams)).toMatchObject({ rows: '20', page: '3', output: 'json' });
     expect(askedHeaders()).toEqual({ 'User-Agent': 'Tunelle/1.0' });
@@ -98,6 +98,25 @@ describe('the search of the Internet Archive', () => {
     const { items } = await paced(client().search('live', '', 0, 20));
 
     expect(items).toEqual([{ id: 'untitled', title: 'untitled', artist: '', year: '', coverArt: 'untitled' }]);
+  });
+
+  const shared = ['etree', 'stream_only', 'fav-someone'];
+
+  it.each([
+    ['its own picture for a show with an uploaded JPEG', ['PNG', 'JPEG'], ['GratefulDead', 'etree'], 'gd77'],
+    ['its own picture for an item with one format, an uploaded GIF', 'Animated GIF', ['GratefulDead', 'etree'], 'gd77'],
+    ['its own picture for an item with an item image', ['PNG', 'Item Image'], ['GratefulDead', 'etree'], 'gd77'],
+    ['the picture of the band for a show with drawn pictures alone', ['PNG', 'JPEG Thumb', 'Item Tile'], [...shared, 'GratefulDead'], 'GratefulDead'],
+    ['the picture of the band for a show without any format', undefined, ['GratefulDead', 'etree'], 'GratefulDead'],
+    ['its own picture for a show of no band', ['PNG'], shared, 'gd77'],
+    ['its own picture for a show whose band has no usable name', ['PNG'], ['etree', 'not a name'], 'gd77'],
+    ['its own picture for an item that is not a show', ['PNG'], ['opensource_audio'], 'gd77'],
+  ])('gives %s', async (_, format, collection, coverArt) => {
+    reply(found(1, [{ identifier: 'gd77', format, collection }]));
+
+    const { items } = await paced(client().search('live', '', 0, 20));
+
+    expect(items).toEqual([expect.objectContaining({ id: 'gd77', coverArt })]);
   });
 
   it('counts no more than the pages that the Archive answers, and asks for none past them', async () => {
