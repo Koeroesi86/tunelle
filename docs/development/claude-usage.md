@@ -29,10 +29,19 @@ The `handoff` skill writes the 15 lines a new session needs. The skills that onl
 
 ## Settings and rules
 
-- `env` in `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL=haiku` (subagents are for searches and logs, which a small model does as well; the `session-state.sh` line points at the Explore agent, which was used 6 times in 110 sessions) and `CLAUDE_CODE_AUTO_COMPACT_WINDOW=220000` (a session that goes on is summarized automatically before the window is full, at 187K to 195K tokens, so the last nudge is at 160K; the summary loses detail, so end the session at the nudge when you can).
+- `env` in `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL=haiku` (the model of a subagent that names none, see [Subagents](#subagents)) and `CLAUDE_CODE_AUTO_COMPACT_WINDOW=220000` (a session that goes on is summarized automatically before the window is full, at 187K to 195K tokens, so the last nudge is at 160K; the summary loses detail, so end the session at the nudge when you can).
 - `bashOutputMaxChars: 10000`: a longer output of Bash is saved to a file and Claude gets a preview. It bounds what the guards can not tell from a command (chains of `sed -n`, `grep`).
 - `disableClaudeAiConnectors` and `skillOverrides` keep connectors and skills that this repository does not use out of the start context; a skill set to `user-invocable-only` still runs when typed. Plugin skills are not affected by `skillOverrides`.
 - `.claude/rules/` (`tests`, `protocol`, `migrations`, `client`, `releases`) hold the rules that only matter in one area, with `paths` so that they load when a file of it is read; `CLAUDE.md` keeps one line with the links. This took `CLAUDE.md` from 11.4 to 8.4 KB, about 750 tokens on every call. A rule loads on a read, not on a new file, so the hooks stay the guard for what must not be missed (`version`, `release.yml`, migrations that shipped).
+
+## Subagents
+
+A subagent has its own context, so the files and logs it reads stay out of the main session, which gets only its report. It starts without the conversation, so the task has to say what it needs. The `session-state.sh` line points at the built-in `Explore` agent for wide searches (used 6 times in the 110 sessions of the second analysis). The project agents are in `.claude/agents/`:
+
+- `log-reader` (`haiku`, no edit tools): the root cause of a long CI, test or build log.
+- `code-writer` (`sonnet`): a fix or feature that is already described, with its tests, docs and checks; it commits only when the task says so.
+
+The model is the first of: the one named in the call, `model` of the agent file, `CLAUDE_CODE_SUBAGENT_MODEL`, the model of the session ([sub-agents](https://code.claude.com/docs/en/sub-agents)). The variable does not change `Explore`: it ran on `claude-sonnet-5-5`, not `haiku`, in the 5 transcripts that were kept (Claude Code 2.1.314 to 2.1.332, Nov 2026). To check, read `agentType` of `~/.claude/projects/<project>/<session>/subagents/agent-*.meta.json` and `message.model` in the `.jsonl` next to it.
 
 ## Scripts and the skill
 
