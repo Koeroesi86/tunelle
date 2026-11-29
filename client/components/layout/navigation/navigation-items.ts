@@ -4,6 +4,8 @@ import {
   MdFolder as FoldersIcon,
   MdGroup as AlbumArtistsIcon,
   MdLocalOffer as GenresIcon,
+  MdLockOpen as PublicDomainIcon,
+  MdMic as LiveMusicIcon,
   MdPerson as ArtistsIcon,
 } from 'react-icons/md';
 import type { SourceKind } from '@shared/schemas/sources';
@@ -16,6 +18,12 @@ export const libraryViews = [
   { view: 'genres', label: 'library.genres', Icon: GenresIcon },
   { view: 'tracks', label: 'library.songs', Icon: TracksIcon },
   { view: 'folders', label: 'library.folders', Icon: FoldersIcon },
+] as const;
+
+/** The collections of the Internet Archive, the views of its group of the online part of the sidebar */
+export const archiveViews = [
+  { collection: 'live', label: 'archive.live', Icon: LiveMusicIcon },
+  { collection: 'publicDomain', label: 'archive.publicDomain', Icon: PublicDomainIcon },
 ] as const;
 
 /** A provider is a group of the online part of the sidebar: the page where its servers are added, and the sections of its library once it has a server */

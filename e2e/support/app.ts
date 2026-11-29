@@ -269,6 +269,7 @@ const groupOf: Record<string, string> = {
   'Radio stations': 'Online',
   'Nearby Tunelles': 'Online',
   'Internet Archive': 'Online',
+  'Live Music Archive': 'Internet Archive',
 };
 
 /** Opens a page from the navigation (the same words are headings of the pages themselves) */

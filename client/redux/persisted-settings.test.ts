@@ -19,6 +19,11 @@ describe('restoredSettingsSchema', () => {
     });
   });
 
+  it('leaves out the one page of the Internet Archive that an earlier version saved, and keeps the others', () => {
+    expect(restore({ onlineView: 'archive', volume: 0.5, shuffle: true })).toEqual({ volume: 0.5, shuffle: true });
+    expect(restore({ onlineView: 'archive:live' })).toEqual({ onlineView: 'archive:live' });
+  });
+
   it('drops what a sort does not know', () => {
     expect(restore({ groupSort: { field: 'albumCount', direction: 'asc', extra: 1 } })).toEqual({ groupSort: { field: 'albumCount', direction: 'asc' } });
   });

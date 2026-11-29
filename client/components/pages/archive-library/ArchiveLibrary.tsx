@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
-import { archiveCollectionSchema, sourceBrowseSchema } from '@shared/schemas/sources';
+import { sourceBrowseSchema } from '@shared/schemas/sources';
 import type { ArchiveCollection, SourceBrowse } from '@shared/schemas/sources';
 import { useTranslation } from '../../../i18n';
 import type { SourceBrowsed } from '../../../domain/source-servers-state';
@@ -9,21 +9,19 @@ import LibrarySearch from '../../library/library-search/LibrarySearch';
 import style from './ArchiveLibrary.scss';
 
 interface ArchiveLibraryProps {
+  collection: ArchiveCollection;
   /** What the Archive answered to the requests, by the key of the request */
   browsed: SourceBrowsed;
   /** The albums of a request, which are connected to the store */
   renderAlbums: (request: SourceBrowse) => ReactNode;
 }
 
-const collectionNames = { live: 'archive.live', publicDomain: 'archive.publicDomain' } as const;
-
 /** The longest search a request takes */
 const maxQuery = 200;
 
-/** The page of the Internet Archive: what it is searched for, the collection it is limited to, and the items that were found */
-const ArchiveLibrary = ({ browsed, renderAlbums }: ArchiveLibraryProps) => {
+/** The page of a collection of the Internet Archive: what it is searched for, and the items that were found */
+const ArchiveLibrary = ({ collection, browsed, renderAlbums }: ArchiveLibraryProps) => {
   const { t } = useTranslation();
-  const [collection, setCollection] = useState<ArchiveCollection>('live');
   const [query, setQuery] = useState('');
   const request = sourceBrowseSchema.parse({
     what: 'archive',
@@ -39,13 +37,6 @@ const ArchiveLibrary = ({ browsed, renderAlbums }: ArchiveLibraryProps) => {
     <div className={style.archiveLibrary}>
       <div className={style.toolbar}>
         <LibrarySearch search={query} setSearch={setQuery} label={t('archive.search')} />
-        <div className={style.collections} role="group" aria-label={t('archive.collection')}>
-          {archiveCollectionSchema.options.map((name) => (
-            <button key={name} type="button" aria-pressed={collection === name} onClick={() => setCollection(name)}>
-              {t(collectionNames[name])}
-            </button>
-          ))}
-        </div>
       </div>
       {error && (
         <div className={style.error} role="alert">

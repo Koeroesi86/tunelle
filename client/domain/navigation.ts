@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import type { GroupKind } from '@shared/types/library-query';
-import type { SourceKind } from '@shared/schemas/sources';
+import { archiveCollectionSchema, type SourceKind } from '@shared/schemas/sources';
 
 export const libraryViewSchema = z.enum(['albums', 'artists', 'albumArtists', 'genres', 'tracks', 'folders']);
 
-/** A page of the online group: the radio, the Internet Archive, the page of a kind of server to add and remove them, the nearby devices, or one section of the library of a kind (`plex:albums`) */
+/** A page of the online group: the radio, a collection of the Internet Archive (`archive:live`), the page of a kind of server to add and remove them, the nearby devices, or one section of the library of a kind (`plex:albums`) */
 export const onlineViewSchema = z.union([
-  z.enum(['radio', 'archive', 'servers', 'jellyfin', 'plex', 'nearby']),
+  z.enum(['radio', 'servers', 'jellyfin', 'plex', 'nearby']),
+  z.templateLiteral(['archive:', archiveCollectionSchema]),
   z.templateLiteral([z.enum(['subsonic', 'jellyfin', 'plex']), ':', z.enum(['albums', 'artists', 'tracks'])]),
 ]);
 
@@ -26,6 +27,9 @@ export interface OpenGroup {
 export type FavouritesSource = 'local' | 'online';
 export type FavouritesOrder = 'recent' | 'name' | 'details';
 
+/** The groups inside the online group: the Internet Archive and the providers */
+export type OnlineGroup = 'archive' | SourceKind;
+
 /** The groups of the sidebar that open and close */
-export type NavigationGroup = 'library' | 'online' | 'playlists' | SourceKind;
+export type NavigationGroup = 'library' | 'online' | 'playlists' | OnlineGroup;
 export type Tab = 'home' | 'now-playing' | 'overview' | 'local' | 'online-sources' | 'favourites' | 'playlist' | 'equalizer' | 'settings';

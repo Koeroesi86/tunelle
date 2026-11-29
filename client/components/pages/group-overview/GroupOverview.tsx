@@ -9,7 +9,7 @@ import {
 import type { Playlist } from '@shared/types/playlists';
 import { sourceCapabilities, type SourceKind } from '@shared/schemas/sources';
 import type { LibraryView, NavigationGroup, OnlineView } from '../../../domain/navigation';
-import { libraryViews, providers, sectionViews, sourceNames } from '../../layout/navigation/navigation-items';
+import { archiveViews, libraryViews, providers, sectionViews, sourceNames } from '../../layout/navigation/navigation-items';
 import { useTranslation } from '../../../i18n';
 import style from './GroupOverview.scss';
 
@@ -24,9 +24,10 @@ interface GroupOverviewProps {
   openOverview?: (group: NavigationGroup) => void;
 }
 
-const topLevelTexts = {
+const groupTexts = {
   library: { title: 'nav.library', description: 'overview.library' },
   online: { title: 'nav.online', description: 'overview.online' },
+  archive: { title: 'nav.archive', description: 'overview.archive' },
   playlists: { title: 'nav.playlists', description: 'overview.playlists' },
 } as const;
 
@@ -62,7 +63,7 @@ function GroupOverview({
     ...(group === 'online'
       ? [
           { key: 'radio', label: t('nav.radio'), Icon: RadioIcon, onClick: () => openOnlineView('radio') },
-          { key: 'archive', label: t('nav.archive'), Icon: ArchiveIcon, onClick: () => openOnlineView('archive') },
+          { key: 'archive', label: t('nav.archive'), Icon: ArchiveIcon, onClick: () => openOverview('archive') },
           ...providers.map((provider) => ({
             key: provider.kind,
             label: sourceNames[provider.kind],
@@ -72,14 +73,16 @@ function GroupOverview({
           { key: 'nearby', label: t('nav.nearby'), Icon: NearbyIcon, onClick: () => openOnlineView('nearby') },
         ]
       : []),
+    ...(group === 'archive'
+      ? archiveViews.map(({ collection, label, Icon }) => ({ key: collection, label: t(label), Icon, onClick: () => openOnlineView(`archive:${collection}`) }))
+      : []),
     ...(source ? [{ key: 'servers', label: t('nav.manageServers'), Icon: ServersIcon, onClick: () => openOnlineView(source.serversView) }] : []),
     ...sections,
     ...(group === 'playlists' ? playlists.map(({ id, name }) => ({ key: String(id), label: name, Icon: PlaylistIcon, onClick: () => openPlaylist(id) })) : []),
   ];
-  const title = source ? sourceNames[source.kind] : t(topLevelTexts[group === 'online' || group === 'playlists' ? group : 'library'].title);
-  const description = source
-    ? t('overview.source', { source: sourceNames[source.kind] })
-    : t(topLevelTexts[group === 'online' || group === 'playlists' ? group : 'library'].description);
+  const texts = groupTexts[group === 'online' || group === 'archive' || group === 'playlists' ? group : 'library'];
+  const title = source ? sourceNames[source.kind] : t(texts.title);
+  const description = source ? t('overview.source', { source: sourceNames[source.kind] }) : t(texts.description);
 
   return (
     <div className={style.overview}>

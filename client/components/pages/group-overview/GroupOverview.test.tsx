@@ -24,8 +24,20 @@ describe('GroupOverview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Internet Archive' }));
     fireEvent.click(screen.getByRole('button', { name: 'Plex' }));
 
-    expect(openOnlineView.mock.calls).toEqual([['radio'], ['nearby'], ['archive']]);
-    expect(openOverview).toHaveBeenCalledWith('plex');
+    expect(openOnlineView.mock.calls).toEqual([['radio'], ['nearby']]);
+    expect(openOverview.mock.calls).toEqual([['archive'], ['plex']]);
+  });
+
+  it('lists the collections of the Internet Archive on its page and opens them', () => {
+    const openOnlineView = vi.fn();
+    render(<GroupOverview group="archive" openOnlineView={openOnlineView} />);
+
+    expect(screen.getByRole('heading', { name: 'Internet Archive' })).toBeTruthy();
+    expect(screen.getByText('Search the live shows and the public-domain audio of archive.org.')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Live Music Archive', 'Public domain']);
+    screen.getAllByRole('button').forEach((button) => fireEvent.click(button));
+
+    expect(openOnlineView.mock.calls).toEqual([['archive:live'], ['archive:publicDomain']]);
   });
 
   it('lists the servers page of a provider, and the sections only once it has a server', () => {

@@ -749,7 +749,7 @@ describe('uiState reducer', () => {
         libraryOpen: false,
         onlineOpen: false,
         playlistsOpen: false,
-        closedSources: ['subsonic', 'jellyfin', 'plex'],
+        closedSources: ['archive', 'subsonic', 'jellyfin', 'plex'],
       });
     });
 
@@ -762,14 +762,21 @@ describe('uiState reducer', () => {
       expect(run({ type: 'SET_NAVIGATION_GROUP', payload: { group: 'online', open: false } }, online)).toMatchObject({ onlineOpen: false });
     });
 
-    it('keeps one provider of the online group open at a time', () => {
+    it('keeps one group inside the online group open at a time', () => {
       const plex = run({ type: 'SET_NAVIGATION_GROUP', payload: { group: 'plex', open: true } });
       const jellyfin = run({ type: 'SET_NAVIGATION_GROUP', payload: { group: 'jellyfin', open: true } }, plex);
       const folded = run({ type: 'SET_NAVIGATION_GROUP', payload: { group: 'jellyfin', open: false } }, jellyfin);
 
-      expect(plex.closedSources).toEqual(['subsonic', 'jellyfin']);
-      expect(jellyfin.closedSources).toEqual(['subsonic', 'plex']);
-      expect(folded.closedSources).toEqual(['subsonic', 'plex', 'jellyfin']);
+      expect(plex.closedSources).toEqual(['archive', 'subsonic', 'jellyfin']);
+      expect(jellyfin.closedSources).toEqual(['archive', 'subsonic', 'plex']);
+      expect(folded.closedSources).toEqual(['archive', 'subsonic', 'plex', 'jellyfin']);
+    });
+
+    it('opens the welcome page of the Internet Archive, unfolds it and folds the providers', () => {
+      const plex = run({ type: 'SET_NAVIGATION_GROUP', payload: { group: 'plex', open: true } });
+      const archive = run({ type: 'OPEN_GROUP_OVERVIEW', payload: { group: 'archive' } }, plex);
+
+      expect(archive).toMatchObject({ tab: 'overview', overviewGroup: 'archive', closedSources: ['subsonic', 'jellyfin', 'plex'] });
     });
 
     it('opens the welcome page of a group and unfolds the group', () => {
