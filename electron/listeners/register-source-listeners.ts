@@ -133,14 +133,15 @@ const registerSourceListeners = ({ sources }: ListenerContext) => {
     dropped.forEach((tag) => pending.delete(tag));
   });
 
-  // the answer names the items that are gone, one by one as the Archive is asked; nothing is said of the others
+  // each item is answered as gone or there, one by one as the Archive is asked; nothing is said of one that can not be asked about
   ipcMain.on('ARCHIVE_ITEMS_CHECK', (event, payload: unknown) => {
     const items = archiveItemsSchema.safeParse(payload);
     if (!items.success) return;
 
     items.data.identifiers.forEach((identifier) => {
       checkInTurn('archive', async () => {
-        if (await sources.archive.isGone(identifier)) sendIfAlive(event.sender, 'ARCHIVE_ITEM_GONE', { identifier });
+        const isGone = await sources.archive.isGone(identifier);
+        sendIfAlive(event.sender, isGone ? 'ARCHIVE_ITEM_GONE' : 'ARCHIVE_ITEM_THERE', { identifier });
       }).catch((error) => console.warn(`The item ${identifier} of the Archive could not be checked: ${errorMessage(error)}`));
     });
   });

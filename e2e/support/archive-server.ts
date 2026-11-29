@@ -26,8 +26,7 @@ export const startArchive = (seconds = 30) => {
 
   const answers = new Map<string, object>([
     ['/advancedsearch.php', { response: { numFound: 1, docs: [show] } }],
-    [`/metadata/${show.identifier}`, { metadata: show, files: tracks }],
-    [`/metadata/${show.identifier}/metadata`, { result: { title: show.title, collection: ['FarField', 'etree'] } }],
+    [`/metadata/${show.identifier}`, { metadata: { ...show, collection: ['FarField', 'etree'] }, files: tracks }],
     ['/metadata/FarField/metadata', { result: { title: 'Far Field', rights: '<p>No commercial gain may be sought.</p>' } }],
   ]);
   const files = new Map([

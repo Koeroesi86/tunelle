@@ -10,9 +10,15 @@ export interface SourceLists {
   albums: Record<string, PageCache<AlbumSummary>>;
   artists: Record<string, PageCache<GroupSummary>>;
   tracks: Record<string, PageCache<Track>>;
+  /** Each list that is kept, the one used last at the end, with the time that the oldest of its fresh pages arrived */
+  used: { key: string; since: number }[];
 }
 
-export const noSourceLists: SourceLists = { albums: {}, artists: {}, tracks: {} };
+export const noSourceLists: SourceLists = { albums: {}, artists: {}, tracks: {}, used: [] };
+
+/** How long a list is shown without asking for it again. See docs/app/internet-archive.md */
+const listExpiry = 60 * 60_000;
+const maxLists = 50;
 
 /** The key of a list: the pages of a library list are one list, so it is the request of its first page */
 export const listKey = (request: SourceBrowse) => JSON.stringify(pageRequest(request, 0));
@@ -55,6 +61,41 @@ const kindsOf = (request: SourceBrowse): LibraryKind[] => {
   return [request.what];
 };
 
+const hasFreshPage = ({ albums, artists, tracks }: SourceLists, key: string) =>
+  [albums[key], artists[key], tracks[key]].some((cache) => cache && Object.keys(cache.pages).length > cache.stale.length);
+
+const without = <T>(lists: Record<string, PageCache<T>>, keys: string[]) => Object.fromEntries(Object.entries(lists).filter(([key]) => !keys.includes(key)));
+
+/** The list becomes the one used last; past the limit the one used the longest ago is removed */
+const touch = (lists: SourceLists, key: string, since: number): SourceLists => {
+  const used = [...lists.used.filter((list) => list.key !== key), { key, since }];
+  const removed = used.slice(0, Math.max(used.length - maxLists, 0)).map((list) => list.key);
+
+  return {
+    albums: without(lists.albums, removed),
+    artists: without(lists.artists, removed),
+    tracks: without(lists.tracks, removed),
+    used: used.slice(removed.length),
+  };
+};
+
+const staleOne = <T>(lists: Record<string, PageCache<T>>, key: string) => (lists[key] ? { ...lists, [key]: markStale(lists[key]) } : lists);
+
+/** A view shows the list: it is the one used last, and one that expired is out of date. The same lists when nothing changes, as the view asks again for new ones */
+export const showList = (lists: SourceLists, request: SourceBrowse): SourceLists => {
+  const key = listKey(request);
+  const list = lists.used.find((used) => used.key === key);
+  if (!list) return lists;
+
+  const expired = Date.now() - list.since >= listExpiry && hasFreshPage(lists, key);
+  if (!expired && lists.used.at(-1) === list) return lists;
+
+  const marked = expired
+    ? { ...lists, albums: staleOne(lists.albums, key), artists: staleOne(lists.artists, key), tracks: staleOne(lists.tracks, key) }
+    : lists;
+  return touch(marked, key, list.since);
+};
+
 /** The answer of a request put into the lists of its kind */
 export const storeAnswer = (lists: SourceLists, servers: SourceServerInfo[], request: SourceBrowse, result: SourceBrowseResult | undefined): SourceLists => {
   const kind = request.what === 'archive' ? request.serverId : servers.find(({ id }) => id === request.serverId)?.kind;
@@ -69,17 +110,22 @@ export const storeAnswer = (lists: SourceLists, servers: SourceServerInfo[], req
   const tracks = found?.tracks ?? items.filter(isTrack);
   const total = (count: number) => (found ? count : totalOf(request, result, items.length));
 
-  return {
+  const known = lists.used.find((used) => used.key === key);
+  const since = known && hasFreshPage(lists, key) ? known.since : Date.now();
+  const stored = {
+    ...lists,
     albums: kinds.includes('albums') ? storeList(lists.albums, key, request, albums, total(albums.length)) : lists.albums,
     artists: kinds.includes('artists') ? storeList(lists.artists, key, request, artists, total(artists.length)) : lists.artists,
     tracks: kinds.includes('tracks') ? storeList(lists.tracks, key, request, tracks, total(tracks.length)) : lists.tracks,
   };
+  return touch(stored, key, since);
 };
 
 const staleAll = <T>(lists: Record<string, PageCache<T>>) => Object.fromEntries(Object.entries(lists).map(([key, cache]) => [key, markStale(cache)]));
 
 /** Every list is out of date, its pages are fetched again when a view needs them */
 export const markListsStale = (lists: SourceLists): SourceLists => ({
+  ...lists,
   albums: staleAll(lists.albums),
   artists: staleAll(lists.artists),
   tracks: staleAll(lists.tracks),

@@ -2,7 +2,7 @@ import type { Reducer } from 'redux';
 import { browseKey } from '../../domain/source-library';
 import type { SourceBrowsed, SourceServersState } from '../../domain/source-servers-state';
 import { isAppAction } from '../types';
-import { markListsStale, noSourceLists, storeAnswer } from './lists';
+import { markListsStale, noSourceLists, storeAnswer, showList } from './lists';
 import type { SourceLists } from './lists';
 
 export interface SourcesState extends SourceServersState {
@@ -54,6 +54,11 @@ const reducer: Reducer<SourcesState> = (state = initialState, action) => {
       return { ...state, saving: true, failure: undefined };
     case 'BROWSE_SOURCE':
       return { ...state, browsed: without(state.browsed, browseKey(action.payload.request)) };
+    // a view says which pages it wants each time it shows a list
+    case 'KEEP_SOURCE_PAGES': {
+      const lists = showList(state.lists, action.payload.request);
+      return lists === state.lists ? state : { ...state, lists };
+    }
     case 'SOURCE_BROWSED': {
       const { request, result, error } = action.payload;
       return { ...state, browsed: { ...state.browsed, [browseKey(request)]: { error } }, lists: storeAnswer(state.lists, state.servers, request, result) };

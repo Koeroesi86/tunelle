@@ -21,6 +21,7 @@ import setupListeners from './electron/listeners/setup-listeners';
 import { tunelleOrigin, handleTunelleProtocol, registerTunelleScheme } from './electron/protocols/tunelle-protocol';
 import { addCutShortListener } from './electron/protocols/windowed-track';
 import { removeOldCache } from './electron/protocols/cache-folder';
+import { pruneCovers } from './electron/services/sources/archive-covers';
 import { stopDecodes } from './electron/protocols/decoded-track';
 import { createRadioBrowser } from './electron/services/radio/radio-browser';
 import { createRadioArt } from './electron/services/radio/radio-art';
@@ -281,6 +282,7 @@ app
   .then(() => {
     // not waited for: it can be gigabytes, and the start does not depend on it
     removeOldCache();
+    pruneCovers();
   })
   .then(async () => {
     const main = openWindow();

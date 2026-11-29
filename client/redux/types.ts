@@ -201,6 +201,7 @@ export type AppAction =
   /** Asks which of these tracks and albums are gone from their source; only the items of the Internet Archive are asked about */
   | PayloadAction<'CHECK_SOURCE_ITEMS', { paths: string[] }>
   | PayloadAction<'ARCHIVE_ITEM_GONE', { identifier: string }>
+  | PayloadAction<'ARCHIVE_ITEM_THERE', { identifier: string }>
   | PayloadAction<'RADIO_STREAM_ART', { uuid: string; title: string; art?: string }>
   | PayloadAction<'FOLDERS_ADDED_TO_LIBRARY', { folders: Folder[] }>
   | PayloadAction<'STORE_FOLDERS', { folders: Folder[] }>

@@ -10,11 +10,13 @@ Before and after each decode the oldest files are removed until the cache is und
 
 ### Folders
 
-| System | Folder of both caches |
+| System | Folder of the caches |
 | --- | --- |
 | Linux | `$XDG_CACHE_HOME/tunelle`, or `~/.cache/tunelle` when it is not set or relative |
 | macOS | `tunelle-<user id>` of the temp folder |
 | Windows | `tunelle-user` of the temp folder, which each user has |
+
+It holds `whole-decodes`, `source` (the downloads of server and online tracks) and `archive-covers`, the covers of the Internet Archive with limits of their own ([internet-archive.md](internet-archive.md#caches)).
 
 Symptom of [#583](https://github.com/Koeroesi86/tunelle/issues/583): on Linux the caches could fill `/tmp`, which is a tmpfs (in RAM) on Fedora and others, and the tracks that need the whole decode were then skipped. They are on disk now, so what went to RAM is written to the disk, the decodes of the loudness measurement included. The temp folder of macOS and Windows is on disk. The Flatpak sets `XDG_CACHE_HOME` to `~/.var/app/<id>/cache`, which needs no permission of the manifest (seen in another Flatpak on Fedora, on btrfs with a tmpfs `/tmp`; not in the one of Tunelle). To check: `echo $XDG_CACHE_HOME` in `flatpak run --command=sh io.github.koeroesi86.Tunelle`, and `df -T` of it.
 

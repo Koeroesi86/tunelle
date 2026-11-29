@@ -108,6 +108,13 @@ function addListeners(store: Store) {
     store.dispatch({ type: 'ARCHIVE_ITEM_GONE', payload });
     store.dispatch({ type: 'LOAD_FAVOURITES' });
   });
+  // an item that was gone can come back, which loses its mark
+  onMessage('ARCHIVE_ITEM_THERE', messageSchemas.ARCHIVE_ITEM_THERE, (payload) => {
+    const wasGone = store.getState().uiState.goneItems.includes(payload.identifier);
+
+    store.dispatch({ type: 'ARCHIVE_ITEM_THERE', payload });
+    if (wasGone) store.dispatch({ type: 'LOAD_FAVOURITES' });
+  });
   onMessage('SCANNING_FOLDER', messageSchemas.SCANNING_FOLDER, (payload) => store.dispatch({ type: 'SCANNING_FOLDER', payload }));
 }
 

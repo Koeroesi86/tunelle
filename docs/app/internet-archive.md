@@ -14,11 +14,11 @@ Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music
 
 An item that the Archive no longer has is marked **Not available** in Liked and in the queue, and the queue passes over its tracks. Playlists hold no online track.
 
-- The metadata of an item tells it (`isGone` in `archive-client.ts`). The main process remembers the answer while the app runs, so an item that comes back is marked until the app is started again.
-- The page asks (`ARCHIVE_ITEMS_CHECK`) about the items of Liked when it is shown, and about tracks as they join the queue, those of a restored queue included. One item is asked at a time, so a search or an album does not wait behind a long list; each item that is gone is answered with `ARCHIVE_ITEM_GONE`.
-- Loading the favourites does not wait for the Archive: `withAvailability` reads what is remembered (`wasFoundGone`), and the page loads them again for each item that turns out to be gone.
+- The metadata of an item tells it (`isGone` in `archive-client.ts`). The answer is kept for an hour ([Caches](#caches)); a check after that asks again, and an item that is there again loses its mark.
+- The page asks (`ARCHIVE_ITEMS_CHECK`) about the items of Liked when it is shown, and about tracks as they join the queue, those of a restored queue included. One item is asked at a time, so a search or an album does not wait behind a long list; each is answered with `ARCHIVE_ITEM_GONE` or `ARCHIVE_ITEM_THERE`.
+- Loading the favourites does not wait for the Archive: `withAvailability` reads the last answer (`wasFoundGone`), also one older than an hour, so a mark stays until the Archive says otherwise. The page loads them again for each item whose mark changes.
 - The queue passes over a marked track with Next, Previous, shuffle, repeat and when tracks are added; its row can not be played (`client/domain/gone-items.ts`).
-- An item that can not be asked about (no network, an error) is not marked. One that goes after it was found fails like any other file ([playback-failures.md](playback-failures.md)) and is marked at the next start.
+- An item that can not be asked about (no network, an error) is not marked. One that goes after it was found fails like any other file ([playback-failures.md](playback-failures.md)) and is marked by a check an hour or more after that answer.
 
 ## Equalizer, position, gapless and loudness
 
@@ -51,11 +51,30 @@ What follows from it: the app stays free of charge, credits the Archive and link
 |---|---|
 | Search | `/advancedsearch.php?q=…&fl[]=…&rows=…&page=…&output=json` |
 | An item | `/metadata/<identifier>` |
+| The collection of a band | `/metadata/<identifier>/metadata` |
 | A file | `/download/<identifier>/<file>`, with the `Range` of the player |
 | The cover | `/services/img/<identifier>` |
 
 - The search is limited to `collection:etree AND mediatype:etree` (Live Music Archive) or to `mediatype:audio AND licenseurl:*publicdomain*` (public domain mark, CC0 and the older public domain licence). Only the words of what was typed are sent, in lower case, so they can not hold an operator that widens the choice. Without a word the items come by downloads.
 - Past 10,000 results the search answers an error (status 507 at page 101 of 100 rows), so the total is cut to the last full page below it.
+
+## Caches
+
+So that the Archive is not asked again for what it answered:
+
+| What, by | Kept in | Expires after | Limit |
+|---|---|---|---|
+| Covers, by item | Disk, the `archive-covers` [cache folder](decoder-cache.md#folders) | 30 days | 100 MB |
+| Item metadata and files, by item | Memory of the main process | 1 hour | 50 items |
+| Band collection, by collection | Memory of the main process | 24 hours | 100 collections |
+| Gone answer, by item | Memory of the main process | 1 hour | 1,000 items |
+| Search and browse lists | Memory of the page (`lists.ts`) | 1 hour | 50 lists |
+
+- Past a limit the entry used the longest ago goes. A failed request is not kept, and requests for the same item, collection or cover at the same time share one.
+- The track list, the gone check and the credit read the same item, so an album page asks once for it, and for its band once a day.
+- A cover file holds the content type on its first line, then the picture. Its modification time is the download, its access time the last use. It is written to a `.part` file first, which is never served. Expired and excess covers are removed at startup and after a cover is written (`archive-covers.ts`).
+- The lists of the servers have the same limit and expiry. Showing a list (`KEEP_SOURCE_PAGES`) is a use of it; an hour after its first page arrived, showing it fetches its pages again, with the old ones shown meanwhile. A list left open waits for a scroll.
+- Audio is not one of these: the downloads keep 3 files.
 
 ## Formats
 
@@ -65,7 +84,7 @@ An item is an album and plays in one format: 24-bit FLAC, FLAC, MP3 (VBR first, 
 
 `archive-request.ts` follows the redirects itself, at most 4. Every address, the first and each redirect, must have the protocol and port of `https://archive.org` and be `archive.org` or a host below it, with no user name; anything else is not asked and the route answers 404.
 
-Requests to a host start at least 500 ms apart. `openSource` asks again after a 429 or 503 ([sources-limits.md](sources-limits.md)). A search or an item must be answered whole within 30 s and within 16 MB; a cover is limited to 16 MB and a file to 4 GB. A file or cover that is answered with a document is a 404.
+Requests to a host start at least 500 ms apart. `openSource` asks again after a 429 or 503 ([sources-limits.md](sources-limits.md)). A search, an item or a cover must be answered whole within 30 s; a search or an item is limited to 16 MB, as is a cover, and a file to 4 GB. A file or cover that is answered with a document is a 404.
 
 ## Found while building
 
@@ -88,5 +107,6 @@ Gone items are unit tests on both sides of the messages, with no end to end test
 
 ## Not verified
 
+- The caches were only run in tests.
 - The unit tests run against a mocked `https`, the end to end and accessibility tests against a fake Archive. The client alone was run once against archive.org on 2026-11-29: both searches, a show that may only be streamed, a public-domain item, a ranged download of each (206), a cover and a gone item.
 - Nothing from the real Archive was played in the running app, and no FLAC item was read from it.

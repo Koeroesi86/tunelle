@@ -57,6 +57,18 @@ describe('connection middleware', () => {
     expect(send.mock.calls.filter(([channel]) => channel === 'FAVOURITES_LOAD')).toHaveLength(1);
   });
 
+  it('takes the mark of an item that is there again, and loads the favourites again only for one that had it', async () => {
+    const { store, send, listen } = await setup();
+    listen('ARCHIVE_ITEM_GONE', { identifier: 'gd77' });
+
+    send.mockClear();
+    listen('ARCHIVE_ITEM_THERE', { identifier: 'other' });
+    listen('ARCHIVE_ITEM_THERE', { identifier: 'gd77' });
+
+    expect(store.getState().uiState.goneItems).toEqual([]);
+    expect(send.mock.calls.filter(([channel]) => channel === 'FAVOURITES_LOAD')).toHaveLength(1);
+  });
+
   it('stores the launcher state the main process reports', async () => {
     const { store, listen } = await setup();
 
