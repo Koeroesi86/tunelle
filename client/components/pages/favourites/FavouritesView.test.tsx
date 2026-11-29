@@ -140,6 +140,18 @@ describe('FavouritesView', () => {
     expect(screen.getByRole('button', { name: 'Play all online' })).toBeTruthy();
   });
 
+  it('lists the tracks of a server under Online with the stations', () => {
+    const served = { ...track, path: 'plex:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:42', title: 'Served' };
+    renderView([stored(trackFavourite(track)), stored(trackFavourite(served)), stored(stationFavourite(station))]);
+
+    expect(screen.queryByText('Served')).toBeNull();
+
+    openOnline();
+
+    expect(screen.getByText('Served')).toBeTruthy();
+    expect(['1 track', '1 station'].map((text) => screen.queryByText(text) !== null)).toEqual([true, true]);
+  });
+
   it('plays a single station as the radio plays it', () => {
     const { playStation, playTracks } = renderView([stored(stationFavourite(station))]);
     openOnline();

@@ -1,6 +1,8 @@
 import type { Database } from 'sqlite3';
 import type { FavouriteKey } from '@shared/types/favourites';
 import type { RadioBrowser } from '../../services/radio/radio-browser';
+import type { Sources } from '../../services/sources/sources';
+import { sourceKindSchema, sourcePathSchema } from '@shared/schemas/sources';
 import { findTrackFormat, findTrackPath, getAlbumTracks } from '../../repositories/library-repository';
 import { isRecord } from '@shared/utils/is-record';
 
@@ -10,6 +12,7 @@ type Keyed = FavouriteKey & { snapshot: unknown };
 interface AvailabilityContext {
   database: Database;
   radio: Pick<RadioBrowser, 'findStations'>;
+  sources: Pick<Sources, 'list'>;
 }
 
 /** The items of one source and kind that the source no longer has */
@@ -35,11 +38,19 @@ const missingStations: MissingFinder = async (favourites, { radio }) =>
     .then((stations) => favourites.filter(({ id }) => !stations.some(({ uuid }) => uuid === id)))
     .catch(() => []);
 
+// the server is not asked for the song, so only the removal of the server is known without the network
+const missingServerTracks: MissingFinder = async (favourites, { sources }) => {
+  const servers = new Set((await sources.list()).map(({ id }) => id));
+
+  return favourites.filter(({ id }) => !servers.has(sourcePathSchema.safeParse(id).data?.serverId ?? ''));
+};
+
 /** A new source is a new entry here; a favourite of a source that is not listed is taken as available, because nothing can tell */
 const missingFinders: Record<string, MissingFinder> = {
   'local/track': missingTracks,
   'local/album': missingAlbums,
   'radio/station': missingStations,
+  ...Object.fromEntries(sourceKindSchema.options.map((source) => [`${source}/track`, missingServerTracks])),
 };
 
 const typeOf = ({ source, kind }: Keyed) => `${source}/${kind}`;

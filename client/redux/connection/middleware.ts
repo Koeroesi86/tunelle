@@ -68,7 +68,13 @@ function addListeners(store: Store) {
     if (radioQuery) store.dispatch({ type: 'SEARCH_RADIO', payload: { query: radioQuery } });
   });
   onMessage('SCANNING_FILE', messageSchemas.SCANNING_FILE, (payload) => store.dispatch({ type: 'SCANNING_FILE', payload }));
-  onMessage('SOURCE_SERVERS_LOADED', messageSchemas.SOURCE_SERVERS_LOADED, (payload) => store.dispatch({ type: 'SOURCE_SERVERS_LOADED', payload }));
+  onMessage('SOURCE_SERVERS_LOADED', messageSchemas.SOURCE_SERVERS_LOADED, (payload) => {
+    const kept = new Set(payload.servers.map(({ id }) => id));
+    const removed = store.getState().sources.servers.some(({ id }) => !kept.has(id));
+    store.dispatch({ type: 'SOURCE_SERVERS_LOADED', payload });
+    // the favourites of the tracks of a server that was removed are not available any more
+    if (removed) store.dispatch({ type: 'LOAD_FAVOURITES' });
+  });
   onMessage('SOURCE_SERVER_FAILED', messageSchemas.SOURCE_SERVER_FAILED, (payload) => store.dispatch({ type: 'SOURCE_SERVER_FAILED', payload }));
   onMessage('SOURCE_CERTIFICATE_READ', messageSchemas.SOURCE_CERTIFICATE_READ, (payload) => store.dispatch({ type: 'SOURCE_CERTIFICATE_READ', payload }));
   onMessage('SOURCE_DISCOVERED', messageSchemas.SOURCE_DISCOVERED, (payload) => store.dispatch({ type: 'SOURCE_SERVERS_DISCOVERED', payload }));

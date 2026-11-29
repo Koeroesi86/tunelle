@@ -67,12 +67,10 @@ describe('the buttons of a row of tracks', () => {
     expect(screen.getAllByText(/favourite|playlist|queue|play next/)).toHaveLength(4);
   });
 
-  it('has only the queue for a track of a server, as the library does not hold it', () => {
+  it('has the favourite and the queue for a track of a server, and no playlist as the library does not hold it', () => {
     render(<>{serverTrackActions(track, slot)}</>);
 
-    expect(screen.getByText('queue')).toBeTruthy();
-    expect(screen.getByText('play next')).toBeTruthy();
-    expect(screen.queryByText('favourite')).toBeNull();
+    expect(screen.getAllByText(/favourite|queue|play next/)).toHaveLength(3);
     expect(screen.queryByText('playlist')).toBeNull();
   });
 });

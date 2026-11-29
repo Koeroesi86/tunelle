@@ -27,9 +27,10 @@ export const trackActions = (track: Track, { heartClass, actionClass }: TrackAct
   </>
 );
 
-/** A track of a server is not in the library: a favourite or a playlist entry of it would be reported missing, so it can only be queued */
-export const serverTrackActions = (track: Track, { actionClass }: TrackActionSlot): ReactNode => (
+/** A track of a server is not in the library: a playlist entry of it would be reported missing, so it can only be liked and queued */
+export const serverTrackActions = (track: Track, { heartClass, actionClass }: TrackActionSlot): ReactNode => (
   <>
+    <FavouriteButton item={trackFavourite(track)} className={heartClass} />
     <AddToQueue getTracks={() => Promise.resolve([track])} of={trackLabel(track)} className={actionClass} />
     <AddToQueue next getTracks={() => Promise.resolve([track])} of={trackLabel(track)} className={actionClass} />
   </>

@@ -3,7 +3,7 @@ import { trackSchema } from './library';
 
 // the online sources that have servers of the user (docs/app/sources.md)
 
-const sourceKindSchema = z.enum(['subsonic', 'jellyfin', 'plex']);
+export const sourceKindSchema = z.enum(['subsonic', 'jellyfin', 'plex']);
 export type SourceKind = z.infer<typeof sourceKindSchema>;
 
 const serverIdSchema = z.uuid();
