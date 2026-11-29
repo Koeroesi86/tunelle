@@ -6,9 +6,13 @@ Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music
 
 `client/components/pages/archive-library/`. It searches the Archive only while it is shown.
 
-- The Live Music Archive and the public-domain audio are the pages **Live music** and **Public domain** of the **Archive.org** group of the sidebar ([sources.md](sources.md#the-page)), each with its own search field, filters and sort ([internet-archive-search.md](internet-archive-search.md); short names, as longer ones are cut off in the sidebar). The items are album tiles, in pages. A search answer has no track data, so the length of a track and its like button are on the album page; a tile has [the format badge](#formats). A spinner shows while a new list or an item's tracks load.
+- The Live Music Archive and the public-domain audio are the pages **Live music** and **Public domain** of the **Archive.org** group of the sidebar ([sources.md](sources.md#the-page)), each with its own search field, filters and sort ([internet-archive-search.md](internet-archive-search.md); short names, as longer ones are cut off in the sidebar). The items are album tiles, in pages. A search answer has no track data, so the length of a track and its like button are on the album page; a tile has [the format badge](#formats). A spinner shows while a new list or an item's tracks load, and [on the play button of a tile](#play-on-a-tile).
 - An item opens the album page of a server, with `ArchiveCredit` under its tracks (`client/components/library/archive-credit/`): the credit, a link that opens the item on archive.org in the browser and, for a live show, the rights notice of its band, whole and as plain text, with a link to its collection.
 - The band of a live show is the first collection of the item that is not `etree`, `stream_only` or a `fav-*` list of a user.
+
+## Play on a tile
+
+The play button of a tile of a server or of the Archive spins until the tracks arrive (`client/redux/source-album-play/`). Another press on it does nothing. Playing something else or clearing the queue meanwhile drops the answer. An answer without tracks, or none, opens the album page, unless another page was opened meanwhile; a move within a server's page, such as into an artist, does not count.
 
 ## Items that are gone
 

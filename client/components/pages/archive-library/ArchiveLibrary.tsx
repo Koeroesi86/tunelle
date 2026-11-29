@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import classNames from 'classnames';
 import { archiveDecades, archiveSortSchema, sourceBrowseSchema } from '@shared/schemas/sources';
 import type { ArchiveCollection, ArchiveDecade, ArchiveSort, SourceBrowse } from '@shared/schemas/sources';
+import { searchWords } from '@shared/utils/search-words';
 import { useTranslation } from '../../../i18n';
 import type { SourceBrowsed } from '../../../domain/source-servers-state';
 import { browseKey, pageRequest } from '../../../domain/source-library';
@@ -83,7 +84,7 @@ const ArchiveLibrary = ({ collection, browsed, renderAlbums }: ArchiveLibraryPro
               prefix: t('library.sort'),
               field: t('library.sort'),
               direction: t('library.sort'),
-              default: t(searched ? 'archive.sort.relevance' : 'archive.sort.downloads'),
+              default: t(searchWords(searched) ? 'archive.sort.relevance' : 'archive.sort.downloads'),
               fields: {
                 week: t('archive.sort.week'),
                 added: t('sources.sortRecent'),

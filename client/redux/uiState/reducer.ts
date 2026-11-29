@@ -239,7 +239,13 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         : state;
     // an empty list, as an item without a file that is played has, leaves the queue
     case 'PLAY_TRACKS':
-      return action.payload.tracks.length ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [] } : state;
+      return action.payload.tracks.length ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [], awaitedAlbum: undefined } : state;
+    case 'PLAY_SOURCE_ALBUM':
+      return { ...state, awaitedAlbum: action.payload.album.path };
+    // another choice of what is played makes the answer for the awaited album too late
+    case 'FORCE_PLAY_TRACK':
+    case 'SOURCE_ALBUM_PLAY_ANSWERED':
+      return { ...state, awaitedAlbum: undefined };
     // nothing is left to play, so the song stops with the queue
     case 'CLEAR_QUEUE':
       return {
@@ -253,6 +259,7 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         streamTitle: null,
         streamArt: null,
         streamSampleRate: null,
+        awaitedAlbum: undefined,
       };
     // the tracks go right after the song that plays and after the ones that were put next before, in the order they come, and
     // a track that is in the queue already moves there; the song that plays is not moved

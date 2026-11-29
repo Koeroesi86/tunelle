@@ -107,6 +107,37 @@
       outline: 2px solid var(--accent-contrast);
       outline-offset: -4px;
     }
+
+    // it stays while the tracks are waited for, also without a pointer over the tile
+    &[aria-disabled='true'] {
+      opacity: 1;
+      transform: none;
+      cursor: progress;
+    }
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-color: currentcolor currentcolor currentcolor transparent;
+    animation: tile-spin .9s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  .visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   &:hover,
@@ -214,5 +245,11 @@
       transition: none;
       transform: none;
     }
+  }
+}
+
+@keyframes tile-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

@@ -21,7 +21,7 @@ Part of [The Internet Archive](internet-archive.md). Each page (`client/componen
 | Choice | Pages | `sort[]` |
 |---|---|---|
 | Most downloaded: the default without a search | Both | `downloads desc` |
-| Best match: the default with a search | Both | None, which is the Archive's relevance |
+| Best match: the default with a search that has a word (`shared/utils/search-words.ts`) | Both | None, which is the Archive's relevance |
 | Popular this week | Both | `week desc` |
 | Recently added | Both | `publicdate desc` |
 | Newest shows | Live Music Archive | `date desc` |

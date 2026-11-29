@@ -49,6 +49,17 @@ describe('ArchiveLibrary', () => {
     expect(asked()).not.toHaveProperty('sort', expect.anything());
   });
 
+  it('keeps the name of the most downloaded order for a search without a word', () => {
+    vi.useFakeTimers();
+    render(<ArchiveLibrary collection="live" browsed={{}} renderAlbums={renderAlbums} />);
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '!!!' } });
+    act(() => void vi.advanceTimersByTime(400));
+
+    expect(asked()).toMatchObject({ query: '!!!' });
+    expect(orderChip().textContent).toBe('SortMost downloaded');
+  });
+
   it.each([
     ['live', ['Most downloaded', 'Popular this week', 'Recently added', 'Newest shows', 'Oldest shows']],
     ['publicDomain', ['Most downloaded', 'Popular this week', 'Recently added']],

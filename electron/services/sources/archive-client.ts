@@ -11,6 +11,7 @@ import {
   type SourceAlbum,
   type SourcePage,
 } from '@shared/schemas/sources';
+import { searchWords } from '@shared/utils/search-words';
 import { hasDecoder } from '../../protocols/ffmpeg-decoders';
 import { createCoverCache } from './archive-covers';
 import { archiveUrl, openArchive } from './archive-request';
@@ -203,13 +204,6 @@ const toAlbum = (found: Found, shorten: boolean): SourceAlbum => ({
   ...formatOf(found, shorten),
 });
 
-/** The words of what was typed: nothing of it is read as a part of the query language, so it cannot widen the filter */
-const wordsOf = (typed: string) =>
-  typed
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}'’]+/gu, ' ')
-    .trim();
-
 const notFound = () => new Response(undefined, { status: 404 });
 
 /** Ends the body with an error when it is longer than it may be */
@@ -289,7 +283,7 @@ export const createArchiveClient = (userAgent: string) => {
       const reachable = Math.floor(searchLimit / size) * size;
       if (start >= reachable) return { items: [] };
 
-      const words = wordsOf(query);
+      const words = searchWords(query);
       const limit = lossless && (await losslessFilter());
       const clauses = [words && `(${words})`, filters[collection], limit, decade && `year:[${decade} TO ${decade + 9}]`];
       const unchosen = words ? undefined : 'downloads desc';
