@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
     once: vi.fn(),
     on: vi.fn(),
     show: vi.fn(),
+    focus: vi.fn(),
     setBackgroundMaterial: vi.fn(),
     webContents: { send: vi.fn(), isDestroyed: () => false },
   };
@@ -72,7 +73,8 @@ vi.mock('./electron/services/sources/sources', () => ({ createSources: vi.fn(() 
 vi.mock('./electron/services/radio/radio-art', () => ({ createRadioArt: vi.fn(() => ({ get: vi.fn(), lookup: vi.fn(async () => 'art.png') })) }));
 vi.mock('./electron/services/radio/radio-logos', () => ({ createRadioLogos: vi.fn(() => ({ get: vi.fn() })) }));
 vi.mock('./electron/app-user-model-id', () => ({ getAppUserModelId: vi.fn(() => 'io.github.tunelle'), setsAppUserModelId: vi.fn(() => true) }));
-vi.mock('./electron/windows/single-instance', () => ({ holdSingleInstance: vi.fn() }));
+vi.mock('./electron/windows/single-instance', () => ({ focusWindow: vi.fn(), holdSingleInstance: vi.fn() }));
+vi.mock('./electron/library/opened/opened-files', () => ({ detachOpenedFiles: vi.fn(), openFiles: vi.fn(async () => undefined) }));
 vi.mock('./electron/services/platform/dev-desktop-entry', () => ({ registerDevDesktopEntry: vi.fn(), removeDevDesktopEntry: vi.fn() }));
 vi.mock('./electron/database/close-database', () => ({ default: vi.fn(async () => undefined) }));
 vi.mock('./electron/utils/send-if-alive', () => ({ sendIfAlive: vi.fn() }));
@@ -126,6 +128,8 @@ describe('the start of the app', () => {
       macSource: await import('./electron/services/updates/mac-update-source'),
       devEntry: await import('./electron/services/platform/dev-desktop-entry'),
       singleInstance: await import('./electron/windows/single-instance'),
+      openedFiles: await import('./electron/library/opened/opened-files'),
+      createWindow: (await import('./electron/windows/create-window')).default,
       loadPage: (await import('./electron/windows/load-page')).default,
       sendIfAlive: (await import('./electron/utils/send-if-alive')).sendIfAlive,
       metered: await import('./electron/services/updates/metered-connection'),
@@ -147,6 +151,9 @@ describe('the start of the app', () => {
     (name: string) =>
     (...args: unknown[]) =>
       mocks.appEvents.get(name)?.forEach((listener) => listener(...args));
+
+  /** What Electron does when the user closes the window: every listener of `closed` is called */
+  const closeWindow = () => mocks.main.on.mock.calls.filter(([name]) => name === 'closed').forEach(([, closed]) => closed());
 
   beforeEach(async () => {
     memoryFs.reset();
@@ -577,6 +584,91 @@ describe('the start of the app', () => {
     });
   });
 
+  describe('a window that was closed', () => {
+    /** The three ways the user asks for the window of a running app */
+    const asks = {
+      'the dock icon': async () => event('activate')(),
+      'a second start': async () => vi.mocked((await import('./electron/windows/single-instance')).holdSingleInstance).mock.lastCall?.[1](),
+      'a file that is opened': async () => event('open-file')({ preventDefault: vi.fn() }, '/music/a.flac'),
+    };
+
+    const startAndClose = async (name = 'darwin') => {
+      platform(name);
+      const modules = await start();
+      await started();
+      closeWindow();
+      vi.mocked(modules.createWindow).mockClear();
+      vi.mocked(modules.loadPage).mockClear();
+
+      return modules;
+    };
+
+    it.each(['the dock icon', 'a second start', 'a file that is opened'] as const)('is opened again on macOS by %s, with its page', async (way) => {
+      const modules = await startAndClose();
+      mocks.main.on.mockClear();
+
+      await asks[way]();
+
+      expect(modules.createWindow).toHaveBeenCalledTimes(1);
+      expect(modules.loadPage).toHaveBeenCalledWith(mocks.main, 'tunelle://app/index.html');
+      expect(mocks.main.on).toHaveBeenCalledWith('maximize', expect.any(Function));
+    });
+
+    it('is not opened twice: the one that is open comes forward', async () => {
+      const modules = await startAndClose();
+
+      await asks['the dock icon']();
+      await asks['the dock icon']();
+
+      expect(modules.createWindow).toHaveBeenCalledTimes(1);
+      expect(modules.singleInstance.focusWindow).toHaveBeenCalledWith(mocks.main);
+    });
+
+    it('logs a page that does not load', async () => {
+      const modules = await startAndClose();
+      vi.mocked(modules.loadPage).mockRejectedValue(new Error('no page'));
+
+      await asks['the dock icon']();
+
+      await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith(new Error('no page')));
+    });
+
+    it('makes the files that are opened wait for the next page', async () => {
+      const modules = await startAndClose();
+
+      expect(modules.openedFiles.detachOpenedFiles).toHaveBeenCalled();
+    });
+
+    it('stays closed while the app quits', async () => {
+      const modules = await startAndClose();
+
+      event('before-quit')();
+      await asks['the dock icon']();
+      await asks['a second start']();
+
+      expect(modules.createWindow).not.toHaveBeenCalled();
+    });
+
+    it('stays closed on the other systems, which quit without a window', async () => {
+      const modules = await startAndClose('linux');
+
+      await asks['a second start']();
+
+      expect(modules.createWindow).not.toHaveBeenCalled();
+    });
+
+    it('is not opened before the app has started', async () => {
+      platform('darwin');
+      ready = new Promise(() => undefined);
+      const modules = await start();
+      vi.mocked(modules.createWindow).mockClear();
+
+      await asks['a file that is opened']();
+
+      expect(modules.createWindow).not.toHaveBeenCalled();
+    });
+  });
+
   describe('leaving', () => {
     it('closes the database before the app quits, once, as the native addon aborts the process when it is torn down open', async () => {
       const modules = await start();
@@ -629,14 +721,17 @@ describe('the start of the app', () => {
       expect(mocks.app.quit).not.toHaveBeenCalled();
     });
 
-    it('stops the measurement with the main window', async () => {
+    it.each([
+      ['linux', 1],
+      ['darwin', 0],
+    ])('stops the measurement with the main window where that ends the app (%s)', async (name, stops) => {
+      platform(name);
       await start();
       await started();
-      const [, closed] = mocks.main.on.mock.calls.filter(([name]) => name === 'closed').at(-1) ?? [];
 
-      closed();
+      closeWindow();
 
-      expect(mocks.loudness.stop).toHaveBeenCalled();
+      expect(mocks.loudness.stop).toHaveBeenCalledTimes(stops);
     });
 
     it('asks the single instance to leave through process.exit', async () => {

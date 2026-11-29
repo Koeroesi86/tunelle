@@ -18,9 +18,12 @@ const giveUp = (main: BrowserWindow) => {
 export const recoverRenderer = (main: BrowserWindow) => {
   let reloads: number[] = [];
   let quitting = false;
-  app.on('before-quit', () => {
+  const onQuit = () => {
     quitting = true;
-  });
+  };
+  app.on('before-quit', onQuit);
+  // a window can be opened again (macOS), so a closed one lets go of the app
+  main.once('closed', () => app.off('before-quit', onQuit));
 
   main.webContents.on('render-process-gone', (_, { reason, exitCode }) => {
     if (reason === 'clean-exit') return;

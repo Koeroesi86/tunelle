@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserWindow } from 'electron';
 import { recoverRenderer } from './recover-renderer';
 
-const electron = vi.hoisted(() => ({ app: { on: vi.fn(), quit: vi.fn() }, dialog: { showErrorBox: vi.fn() } }));
+const electron = vi.hoisted(() => ({ app: { on: vi.fn(), off: vi.fn(), quit: vi.fn() }, dialog: { showErrorBox: vi.fn() } }));
 const opened = vi.hoisted(() => ({ detachOpenedFiles: vi.fn() }));
 
 vi.mock('electron', () => electron);
@@ -16,6 +16,7 @@ describe('recoverRenderer', () => {
   const main = {
     webContents: { on: (event: string, listener: Gone) => listeners.set(event, listener), reload: vi.fn() },
     isDestroyed: vi.fn(() => false),
+    once: vi.fn(),
     destroy: vi.fn(),
   };
   const lose = (reason = 'crashed') => {
@@ -82,5 +83,14 @@ describe('recoverRenderer', () => {
 
     expect(main.webContents.reload).toHaveBeenCalledTimes(4);
     expect(electron.app.quit).not.toHaveBeenCalled();
+  });
+
+  it('stops watching for the quit when its window is closed', () => {
+    const [, onQuit] = electron.app.on.mock.calls[0];
+    const [, closed] = main.once.mock.calls[0];
+
+    closed();
+
+    expect(electron.app.off).toHaveBeenCalledWith('before-quit', onQuit);
   });
 });

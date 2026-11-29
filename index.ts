@@ -30,7 +30,8 @@ import { createRadioLogos } from './electron/services/radio/radio-logos';
 import { getAppUserModelId, setsAppUserModelId } from './electron/app-user-model-id';
 import { focusWindow, holdSingleInstance } from './electron/windows/single-instance';
 import { registerDevDesktopEntry, removeDevDesktopEntry } from './electron/services/platform/dev-desktop-entry';
-import { openFiles } from './electron/library/opened/opened-files';
+import { detachOpenedFiles, openFiles } from './electron/library/opened/opened-files';
+import { watchMaximize } from './electron/windows/window-maximize';
 import closeDatabase from './electron/database/close-database';
 import { sendIfAlive } from './electron/utils/send-if-alive';
 import { cancelScans } from './electron/library/scan/scan-cancellation';
@@ -61,7 +62,7 @@ const isDev = process.env.NODE_ENV === 'development';
 // app.exit does not stop the start up that follows, which would meet the lock of the first start and fail
 holdSingleInstance(
   app,
-  () => windows.main,
+  () => showWindow(),
   (code) => process.exit(code),
   (args, workingDirectory) => openFiles(args, workingDirectory).catch(console.error)
 );
@@ -70,7 +71,7 @@ holdSingleInstance(
 openFiles(process.argv.slice(1), process.cwd()).catch(console.error);
 app.on('open-file', (event, file) => {
   event.preventDefault();
-  focusWindow(windows.main);
+  showWindow();
   openFiles([file], process.cwd()).catch(console.error);
 });
 
@@ -169,9 +170,29 @@ const openWindow = () => {
   });
   main.on('closed', () => {
     windows.main = null;
+    // the files that are opened from now on wait for the next page
+    detachOpenedFiles();
   });
+  watchMaximize(main);
 
   return main;
+};
+
+let started = false;
+let quitting = false;
+app.on('before-quit', () => {
+  quitting = true;
+});
+
+// brings the window forward; macOS keeps running without one, so a new one is opened there once the app has started. See docs/app/window-reopen.md
+const showWindow = () => {
+  if (windows.main) return focusWindow(windows.main);
+  if (!isMac || !started || quitting) return;
+
+  const main = openWindow();
+  loadPage(main, windowLocation)
+    .then(() => detectSoftwareRendering(main))
+    .catch(console.error);
 };
 
 if (!fs.existsSync(appDataPath)) {
@@ -286,7 +307,7 @@ app
   })
   .then(async () => {
     const main = openWindow();
-    startup = createStartupSignal(main);
+    startup = createStartupSignal(windows);
     await loadPage(main, windowLocation);
     detectSoftwareRendering(main);
     // the splash is static and shows the text the main process sends; the picked language is in the library, which opens after the splash
@@ -320,9 +341,9 @@ app
     // the window was closed while the library opened: the app is quitting, and the database is closed before that
     if (!windows.main) return closeDatabase(d);
 
-    // the hidden window of the measurement is a window too: the app does not quit while it is open
+    // the hidden window of the measurement is a window too: the app does not quit while it is open. macOS stays running, and measures on
     const loudness = registerLoudness(d, loudnessLocation, (status) => windows.main && sendIfAlive(windows.main.webContents, 'LOUDNESS_STATUS', status));
-    windows.main?.on('closed', loudness.stop);
+    if (!isMac) windows.main?.on('closed', loudness.stop);
     setupListeners(d, windows, radio, radioArt, sources, updates, loudness);
     backgroundQueue.start();
 
@@ -352,6 +373,8 @@ app
       }
     });
 
+    started = true;
+    app.on('activate', showWindow);
     startup?.start();
   })
   .catch((msg) => {
