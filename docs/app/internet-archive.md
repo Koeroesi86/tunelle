@@ -6,7 +6,7 @@ Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music
 
 `client/components/pages/archive-library/`. It searches the Archive only while it is shown.
 
-- A search field and two choices, of which one is always on: **Live Music Archive** (the default) and **Public domain**. The items are album tiles, in pages; without a search they are the most downloaded ones. A search answer has no track data, so the format, the length of a track and its like button are on the album page.
+- A search field and two choices, of which one is always on: **Live Music Archive** (the default) and **Public domain**. The items are album tiles, in pages; without a search they are the most downloaded ones. A search answer has no track data, so the format, the length of a track and its like button are on the album page. A spinner shows while a new list or an item's tracks load.
 - An item opens the album page of a server, with `ArchiveCredit` under its tracks (`client/components/library/archive-credit/`): the credit, a link that opens the item on archive.org in the browser and, for a live show, the rights notice of its band, whole and as plain text, with a link to its collection.
 - The band of a live show is the first collection of the item that is not `etree`, `stream_only` or a `fav-*` list of a user.
 

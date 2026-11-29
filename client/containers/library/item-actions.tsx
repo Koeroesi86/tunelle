@@ -7,8 +7,7 @@ import type { TrackActionSlot } from '../../components/library/track-view-item/T
 import FavouriteButton from '../ui/favourite-button';
 import AddToPlaylist from './add-to-playlist';
 import { trackLabel } from '../../utils/track-label';
-import { isSourcePath } from '../../domain/source-track';
-import { sourcePathSchema } from '@shared/schemas/sources';
+import { isArchivePath, isSourcePath } from '../../domain/source-track';
 import ArchiveCredit from './archive-credit';
 import AddToQueue from './add-to-queue';
 import AlbumCoverMenu from './album-cover-menu';
@@ -61,5 +60,4 @@ export const albumTrackActions = (track: Track, className: string): ReactNode =>
   isSourcePath(track.path) && <FavouriteButton item={trackFavourite(track)} className={className} />;
 
 /** An item of the Internet Archive is credited under its tracks */
-export const albumFooter = (album: Album): ReactNode =>
-  sourcePathSchema.safeParse(album.path).data?.source === 'archive' && <ArchiveCredit key={album.path} path={album.path} />;
+export const albumFooter = (album: Album): ReactNode => isArchivePath(album.path) && <ArchiveCredit key={album.path} path={album.path} />;

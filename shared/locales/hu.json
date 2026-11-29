@@ -558,6 +558,7 @@
   "online.jellyfin": "Jellyfin szerverek",
   "online.plex": "Plex szerverek",
   "archive.search": "Keresés az Internet Archive-ban",
+  "archive.loading": "Betöltés az Internet Archive-ból…",
   "archive.collection": "Gyűjtemény",
   "archive.live": "Live Music Archive",
   "archive.publicDomain": "Közkincs",

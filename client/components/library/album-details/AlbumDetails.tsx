@@ -12,6 +12,7 @@ import style from './AlbumDetails.scss';
 import AddToQueue from '../add-to-queue/AddToQueue';
 import AudioFormatBadge from '../../ui/audio-format-badge';
 import Time from '../../ui/time';
+import LoadingIndicator from '../../ui/loading-indicator';
 import { useResolveUrl } from '../../../hooks/use-resolve-url';
 
 /** The classes that place the buttons next to the title */
@@ -26,6 +27,8 @@ interface AlbumDetailsProps {
   failed?: boolean;
   /** The tracks of the album are still waited for */
   loading?: boolean;
+  /** The tracks that are waited for are asked from the Internet Archive */
+  loadingFromArchive?: boolean;
   playTracks: (tracks: Track[]) => void;
   /** Puts the tracks at the end of the queue, or right after the song that plays */
   addToQueue: (tracks: Track[], next: boolean) => void;
@@ -43,6 +46,7 @@ const AlbumDetails = ({
   album,
   failed,
   loading,
+  loadingFromArchive,
   playTracks,
   addToQueue,
   renderActions,
@@ -135,6 +139,11 @@ const AlbumDetails = ({
         {!loading && !failed && displayed.tracks?.length === 0 && (
           <div className={style.empty} role="status">
             {t('album.noTracks')}
+          </div>
+        )}
+        {loadingFromArchive && (
+          <div className={style.loading}>
+            <LoadingIndicator label={t('archive.loading')} />
           </div>
         )}
         <div className={style.tracks}>

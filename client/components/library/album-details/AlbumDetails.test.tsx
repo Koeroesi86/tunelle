@@ -50,6 +50,17 @@ describe('AlbumDetails', () => {
     expect(screen.getByText('about Title')).toBeTruthy();
   });
 
+  it('shows a loading indicator while the tracks are asked from the Archive', () => {
+    const waiting = { ...album, tracks: [] };
+    const { rerender } = render(<AlbumDetails album={waiting} loading loadingFromArchive {...baseProps} />);
+
+    expect(screen.getByRole('status').textContent).toBe('Loading from the Internet Archive…');
+
+    rerender(<AlbumDetails album={album} loading={false} loadingFromArchive={false} {...baseProps} />);
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('shows the same cover as the thumbnail', () => {
     setup(album);
 

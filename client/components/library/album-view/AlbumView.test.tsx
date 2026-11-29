@@ -58,6 +58,18 @@ describe('AlbumView', () => {
     expect(render(<AlbumView {...baseProps} albums={empty} />).queryByText(nothing)).toBeNull();
   });
 
+  it('shows a loading indicator in place of the count while the Archive is waited for', () => {
+    const { rerender } = render(<AlbumView {...baseProps} albums={createPageCache<AlbumSummary>()} loadingFromArchive />);
+
+    expect(screen.getByRole('status').textContent).toBe('Loading from the Internet Archive…');
+    expect(screen.queryByText('0 albums')).toBeNull();
+
+    rerender(<AlbumView {...baseProps} albums={empty} loadingFromArchive={false} />);
+
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText('0 albums')).toBeTruthy();
+  });
+
   it('sets the size of the covers from the slider of the bar below the list', () => {
     const setCoverSize = vi.fn();
     render(<AlbumView {...baseProps} setCoverSize={setCoverSize} coverSize={180} albums={empty} />);
