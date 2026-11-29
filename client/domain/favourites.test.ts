@@ -31,6 +31,13 @@ describe('favourite keys', () => {
     expect(isFavourite({ ...trackFavourite(served), addedAt: 1, available: true })).toBe(true);
   });
 
+  it.each(['subsonic', 'jellyfin', 'plex'])('keys an album of a %s server by its path, as its id is only one on that server, and can show it', (source) => {
+    const served = { ...summary, id: '42', path: `${source}:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:42` };
+
+    expect(albumFavourite(served)).toEqual({ source, kind: 'album', id: served.path, snapshot: served });
+    expect(isFavourite({ ...albumFavourite(served), addedAt: 1, available: true })).toBe(true);
+  });
+
   it('keys a radio track by the uuid of its station, with the station played last as the snapshot', () => {
     expect(trackFavourite(toRadioTrack(station), station)).toEqual(stationFavourite(station));
     expect(stationFavourite(station)).toMatchObject({ source: 'radio', kind: 'station', id: 'abc' });

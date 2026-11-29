@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveSource } from './source-protocol';
+import { serveSource, serveSourceAlbum } from './source-protocol';
 import { arrivalOf } from './decoded-track';
 import { downloadSource, stalled } from './source-download';
 import { servePlayable } from './serve-track';
@@ -13,7 +13,7 @@ vi.mock('./source-format', () => ({ downloadedFormat: vi.fn() }));
 
 const serverId = '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11';
 const path = `subsonic:${serverId}:song:1`;
-const client = { stream: vi.fn(), cover: vi.fn() };
+const client = { stream: vi.fn(), cover: vi.fn(), tracksOf: vi.fn() };
 const clientOf = vi.fn();
 const sources = { clientOf };
 const ask = (headers: Record<string, string> = {}, query = '') => new Request(`tunelle://app/source/audio${query}`, { headers });
@@ -185,5 +185,34 @@ describe('serveSource', () => {
     expect((await asked[6].response).status).toBe(502);
     expect((await asked[7].response).status).toBe(200);
     expect(client.cover.mock.calls.map(([id]) => id)).not.toContain('al-6');
+  });
+});
+
+describe('serveSourceAlbum', () => {
+  beforeEach(() => {
+    client.tracksOf.mockReset().mockResolvedValue([{ title: 'One' }]);
+    clientOf.mockReset().mockResolvedValue(client);
+  });
+
+  it('answers the tracks of the album from its server', async () => {
+    const response = await serveSourceAlbum(path, sources);
+
+    expect(await response.json()).toEqual([{ title: 'One' }]);
+    expect(client.tracksOf).toHaveBeenCalledWith('song:1');
+  });
+
+  it('is not found for a path of no server', async () => {
+    expect((await serveSourceAlbum('/music', sources)).status).toBe(404);
+    expect((await serveSourceAlbum(null, sources)).status).toBe(404);
+    clientOf.mockResolvedValue(undefined);
+    expect((await serveSourceAlbum(path, sources)).status).toBe(404);
+  });
+
+  it('is a bad gateway when the server, or its saved password, fails', async () => {
+    client.tracksOf.mockRejectedValue(new Error('offline'));
+    expect((await serveSourceAlbum(path, sources)).status).toBe(502);
+
+    clientOf.mockRejectedValue(new Error('unreadable'));
+    expect((await serveSourceAlbum(path, sources)).status).toBe(502);
   });
 });

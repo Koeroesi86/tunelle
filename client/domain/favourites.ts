@@ -11,7 +11,10 @@ const text = z.string();
 // what the player can show of each kind of favourite, a favourite of another source (saved by a newer version) is left out
 const showableSchema = z.discriminatedUnion('type', [
   z.looseObject({ type: z.literal(['local/track', 'subsonic/track', 'jellyfin/track', 'plex/track']), snapshot: z.looseObject({ path: text }) }),
-  z.looseObject({ type: z.literal('local/album'), snapshot: z.looseObject({ id: text, path: text, title: text }) }),
+  z.looseObject({
+    type: z.literal(['local/album', 'subsonic/album', 'jellyfin/album', 'plex/album']),
+    snapshot: z.looseObject({ id: text, path: text, title: text }),
+  }),
   z.looseObject({ type: z.literal('radio/station'), snapshot: z.looseObject({ uuid: text, name: text }) }),
 ]);
 
@@ -35,13 +38,19 @@ export const stationFavourite = (station: RadioStation): NewFavourite => ({ sour
 /** What names an item in the buttons of its row */
 export const rowLabelOf = (item: NewFavourite) => (item.kind === 'station' ? item.snapshot.name : trackLabel(item.snapshot));
 
+/** The source of what a path names: a server of the user, or the library */
+const sourceOfPath = (path: string) => sourcePathSchema.safeParse(path).data?.source ?? 'local';
+
+/** An album of a server is named by its path, as its id is only one on that server */
 export const albumFavourite = (album: AlbumSummary | Album): NewFavourite => {
   const { id, title, path, artist, cover, duration, year } = album;
 
+  const source = sourceOfPath(path);
+
   return {
-    source: 'local',
+    source,
     kind: 'album',
-    id,
+    id: source === 'local' ? id : path,
     snapshot: { id, title, path, artist, cover, duration, year, trackCount: 'tracks' in album ? album.tracks.length : album.trackCount },
   };
 };
@@ -56,5 +65,5 @@ export const trackFavourite = (track: Track, playing?: RadioStation): NewFavouri
 
   if (uuid) return stationFavourite(stationOfTrack(track, uuid, playing));
 
-  return { source: sourcePathSchema.safeParse(track.path).data?.source ?? 'local', kind: 'track', id: track.path, snapshot: track };
+  return { source: sourceOfPath(track.path), kind: 'track', id: track.path, snapshot: track };
 };

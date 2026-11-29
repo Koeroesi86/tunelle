@@ -8,7 +8,7 @@ import { serveRemoteAudio, serveRemoteCover } from '../remote/remote-media';
 import { fakeDatabase } from '../test-fake-database';
 import { libraryRoutes } from './library-routes';
 import { serveRadio } from './radio-protocol';
-import { serveSource } from './source-protocol';
+import { serveSource, serveSourceAlbum } from './source-protocol';
 import { notFound, serveFile } from './serve-file';
 import { serveTrack } from './serve-track';
 import { handleTunelleProtocol, handleTunelleRequest, registerTunelleScheme, tunelleOrigin } from './tunelle-protocol';
@@ -23,7 +23,7 @@ vi.mock('../library/art/album-art-accents', () => ({ getCoverAccent: vi.fn() }))
 vi.mock('../remote/remote-media', () => ({ serveRemoteAudio: vi.fn(), serveRemoteCover: vi.fn() }));
 vi.mock('./library-routes', () => ({ libraryRoutes: { '/library': vi.fn() } }));
 vi.mock('./radio-protocol', () => ({ serveRadio: vi.fn() }));
-vi.mock('./source-protocol', () => ({ serveSource: vi.fn() }));
+vi.mock('./source-protocol', () => ({ serveSource: vi.fn(), serveSourceAlbum: vi.fn() }));
 vi.mock('./serve-file', () => ({ notFound: vi.fn(), serveFile: vi.fn() }));
 vi.mock('./serve-track', () => ({ serveTrack: vi.fn() }));
 
@@ -85,6 +85,14 @@ describe('the tunelle protocol', () => {
     const asked = (route: string) => expect.objectContaining({ url: expect.stringContaining(route) });
     expect(serveSource).toHaveBeenNthCalledWith(1, 'audio', path, asked('/source/audio'), sources);
     expect(serveSource).toHaveBeenNthCalledWith(2, 'cover', path, asked('/source/cover'), sources);
+  });
+
+  it('serves the tracks of an album of a server by its path', async () => {
+    const path = 'plex:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:7';
+    vi.mocked(serveSourceAlbum).mockResolvedValue(ok('album'));
+
+    expect((await ask(`/source/album?path=${encodeURIComponent(path)}`)).status).toBe(200);
+    expect(serveSourceAlbum).toHaveBeenCalledWith(path, sources);
   });
 
   it('gives the routes a signal that aborts when the page lets the request go', async () => {

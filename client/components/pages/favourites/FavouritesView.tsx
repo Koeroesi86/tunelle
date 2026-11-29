@@ -188,7 +188,7 @@ const FavouritesView = ({
   const playable = side.filter(({ available }) => available);
   const gone = side.filter(({ available }) => !available);
   const count = (kind: string) => side.filter((favourite) => favourite.kind === kind).length;
-  // a local side is told by its tracks and albums, an online one by the tracks of servers and the stations
+  // a local side is told by its tracks and albums, an online one by the tracks and albums of servers and the stations
   const stats: [MessageKey, number][] =
     source === 'local'
       ? [
@@ -198,6 +198,7 @@ const FavouritesView = ({
         ]
       : [
           ['favourites.tracks', count('track')],
+          ['favourites.albums', count('album')],
           ['favourites.stations', count('station')],
         ];
 

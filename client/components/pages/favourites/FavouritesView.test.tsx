@@ -152,6 +152,14 @@ describe('FavouritesView', () => {
     expect(['1 track', '1 station'].map((text) => screen.queryByText(text) !== null)).toEqual([true, true]);
   });
 
+  it('lists the albums of a server under Online', () => {
+    const served = { ...album, title: 'Served', path: 'plex:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:7' };
+    renderView([stored(albumFavourite(served))]);
+
+    expect(screen.getByText('Served')).toBeTruthy();
+    expect(screen.getByText('1 album')).toBeTruthy();
+  });
+
   it('plays a single station as the radio plays it', () => {
     const { playStation, playTracks } = renderView([stored(stationFavourite(station))]);
     openOnline();

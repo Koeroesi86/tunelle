@@ -18,6 +18,11 @@ export const albumCornerActions = (album: AlbumSummary, { favouriteClass, playli
   </>
 );
 
+/** An album of a server can only be liked: a playlist takes the tracks of the library */
+export const serverAlbumActions = (album: AlbumSummary, { favouriteClass, tabIndex }: AlbumActionSlot): ReactNode => (
+  <FavouriteButton item={albumFavourite(album)} className={favouriteClass} tabIndex={tabIndex} />
+);
+
 export const trackActions = (track: Track, { heartClass, actionClass }: TrackActionSlot): ReactNode => (
   <>
     <FavouriteButton item={trackFavourite(track)} className={heartClass} />

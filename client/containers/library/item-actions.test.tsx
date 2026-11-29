@@ -5,7 +5,7 @@ import FavouriteButton from '../ui/favourite-button';
 import { albumFavourite } from '../../domain/favourites';
 import AddToPlaylist from './add-to-playlist';
 import AlbumCoverMenu from './album-cover-menu';
-import { albumCornerActions, albumCoverMenu, albumDetailsActions, serverTrackActions, trackActions } from './item-actions';
+import { albumCornerActions, albumCoverMenu, albumDetailsActions, serverAlbumActions, serverTrackActions, trackActions } from './item-actions';
 
 vi.mock('../ui/favourite-button', () => ({ default: () => <div>favourite</div> }));
 vi.mock('./add-to-playlist', () => ({ default: () => <div>playlist</div> }));
@@ -42,6 +42,12 @@ describe('the buttons of an album', () => {
         <FavouriteButton item={favourite} className="heart" />
         <AddToPlaylist source={album} className="list" />
       </>
+    );
+  });
+
+  it('has the favourite only on the cover of an album of a server', () => {
+    expect(serverAlbumActions(album, { favouriteClass: 'heart', playlistClass: 'list', tabIndex: -1 })).toEqual(
+      <FavouriteButton item={favourite} className="heart" tabIndex={-1} />
     );
   });
 

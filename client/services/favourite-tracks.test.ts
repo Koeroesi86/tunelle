@@ -35,6 +35,26 @@ describe('getFavouriteTracks', () => {
     expect(fetchMock.mock.calls[0]).toEqual([expect.stringContaining('/library/album?path=%2Fmusic&title=Album')]);
   });
 
+  const served = albumFavourite({ ...album, id: '7', path: 'plex:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:7' });
+
+  it('asks the server of an album for its tracks', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify([track])));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await getFavouriteTracks([stored(served)])).toHaveLength(1);
+    expect(fetchMock.mock.calls[0]).toEqual([expect.stringContaining('/source/album?path=plex%3A5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11%3A7')]);
+  });
+
+  it('plays the rest when a server does not answer, and fails when that leaves nothing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(undefined, { status: 502 }))
+    );
+
+    expect(await getFavouriteTracks([stored(served), stored(trackFavourite(track))])).toEqual([track]);
+    await expect(getFavouriteTracks([stored(served)])).rejects.toThrow('502');
+  });
+
   it('leaves out what is not available, without asking the library for it', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

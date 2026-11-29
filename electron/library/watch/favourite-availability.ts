@@ -38,8 +38,8 @@ const missingStations: MissingFinder = async (favourites, { radio }) =>
     .then((stations) => favourites.filter(({ id }) => !stations.some(({ uuid }) => uuid === id)))
     .catch(() => []);
 
-// the server is not asked for the song, so only the removal of the server is known without the network
-const missingServerTracks: MissingFinder = async (favourites, { sources }) => {
+// the server is not asked for the song or album, so only the removal of the server is known without the network
+const missingServerItems: MissingFinder = async (favourites, { sources }) => {
   const servers = new Set((await sources.list()).map(({ id }) => id));
 
   return favourites.filter(({ id }) => !servers.has(sourcePathSchema.safeParse(id).data?.serverId ?? ''));
@@ -50,7 +50,7 @@ const missingFinders: Record<string, MissingFinder> = {
   'local/track': missingTracks,
   'local/album': missingAlbums,
   'radio/station': missingStations,
-  ...Object.fromEntries(sourceKindSchema.options.map((source) => [`${source}/track`, missingServerTracks])),
+  ...Object.fromEntries(sourceKindSchema.options.flatMap((source) => [`${source}/track`, `${source}/album`].map((type) => [type, missingServerItems]))),
 };
 
 const typeOf = ({ source, kind }: Keyed) => `${source}/${kind}`;

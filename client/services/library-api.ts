@@ -2,6 +2,7 @@ import { prettifyError, z, type ZodType } from 'zod';
 import type { Album, AlbumSummary, Track } from '@shared/types/library';
 import { albumSummarySchema, groupSummarySchema, trackFormatSchema, trackSchema } from '@shared/schemas/library';
 import { loudnessAnalysisSchema } from '@shared/schemas/loudness';
+import { sourcePathSchema } from '@shared/schemas/sources';
 import type { AlbumQuery, AlbumSort, GroupKind, GroupQuery, GroupSort, LibraryQuery, TrackSort } from '@shared/types/library-query';
 import { localUrl } from './local-url';
 import { pageSize } from '../constants/library';
@@ -68,12 +69,14 @@ export const fetchGroupCover = (kind: GroupKind, key: string) =>
 export const fetchLibrary = (query: LibraryQuery<TrackSort>) =>
   getJson(withQuery('/library', query), z.array(trackSchema)).then((library) => library.map(toTrack));
 
-/** The album of a summary with its tracks */
+/** The album of a summary with its tracks, from the library or from the server it is of */
 export const fetchAlbum = ({ trackCount: _trackCount, ...album }: AlbumSummary): Promise<Album> =>
-  getJson(`/library/album?path=${encodeURIComponent(album.path)}&title=${encodeURIComponent(album.title)}`, z.array(trackSchema)).then((tracks) => ({
-    ...album,
-    tracks: tracks.map(toTrack),
-  }));
+  getJson(
+    sourcePathSchema.safeParse(album.path).success
+      ? `/source/album?path=${encodeURIComponent(album.path)}`
+      : `/library/album?path=${encodeURIComponent(album.path)}&title=${encodeURIComponent(album.title)}`,
+    z.array(trackSchema)
+  ).then((tracks) => ({ ...album, tracks: tracks.map(toTrack) }));
 
 /** The format and the loudness of a track as the player takes them, undefined for a track the library does not have or when the answer fails: a track plays as it is then */
 export const fetchTrackFormat = (path: string) => getJson(`/library/track?path=${encodeURIComponent(path)}`, trackFormatSchema).catch(() => undefined);
