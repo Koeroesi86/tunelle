@@ -68,6 +68,13 @@ const archivePathSchema = z
     })
   );
 
+/** The item of the Archive that a path names, of a track or an album; none for any other path */
+export const archiveItemOf = (path: string) => {
+  const ref = archivePathSchema.safeParse(path).data;
+
+  return ref && archiveIdSchema.parse(ref.id).identifier;
+};
+
 export const sourcePathSchema = z.union([serverPathSchema, archivePathSchema]);
 export type SourceRef = z.infer<typeof sourcePathSchema>;
 
@@ -160,8 +167,13 @@ export const archiveCreditSchema = z.object({
 });
 export type ArchiveCredit = z.infer<typeof archiveCreditSchema>;
 
+const archiveIdentifierSchema = archiveIdSchema.transform(({ identifier }) => identifier);
+
 /** The item of the Archive, or the collection, whose page on archive.org the user opens */
-export const archivePageSchema = z.object({ identifier: archiveIdSchema.transform(({ identifier }) => identifier) });
+export const archivePageSchema = z.object({ identifier: archiveIdentifierSchema });
+
+/** The items of the Archive that the page shows or has queued, which it asks to be told of when they are gone */
+export const archiveItemsSchema = z.object({ identifiers: z.array(archiveIdentifierSchema).max(10_000) });
 
 export const sourceServerInfoSchema = sourceServerSchema.extend({ protected: z.boolean() });
 

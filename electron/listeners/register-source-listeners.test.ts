@@ -25,10 +25,11 @@ const serverId = '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11';
 const input = { id: serverId, kind: 'subsonic', name: 'Home', url: 'https://music.example.com/', username: 'me', password: 'sesame' };
 const info = { id: serverId, kind: 'subsonic', name: 'Home', url: 'https://music.example.com', username: 'me', protected: true };
 const send = vi.fn();
-const event = { sender: { send } } as unknown as IpcMainEvent;
+const event = { sender: { send, isDestroyed: () => false } } as unknown as IpcMainEvent;
 const client = { artists: vi.fn(), albumsOf: vi.fn(), tracksOf: vi.fn(), search: vi.fn(), library: vi.fn() };
 const search = vi.fn();
-const sources = { list: vi.fn(), check: vi.fn(), save: vi.fn(), remove: vi.fn(), clientOf: vi.fn(), archive: { search } };
+const isGone = vi.fn();
+const sources = { list: vi.fn(), check: vi.fn(), save: vi.fn(), remove: vi.fn(), clientOf: vi.fn(), archive: { search, isGone } };
 const fire = async (channel: string, payload?: unknown) => {
   await listeners.get(channel)?.(event, payload);
 };
@@ -37,7 +38,9 @@ describe('registerSourceListeners', () => {
   beforeEach(() => {
     listeners.clear();
     const { archive, ...calls } = sources;
-    [send, search, ...Object.values(client), ...Object.values(calls), vi.mocked(readCertificate), vi.mocked(approvalCode)].forEach((fn) => fn.mockReset());
+    [send, search, isGone, ...Object.values(client), ...Object.values(calls), vi.mocked(readCertificate), vi.mocked(approvalCode)].forEach((fn) =>
+      fn.mockReset()
+    );
     vi.mocked(shell.openExternal).mockReset().mockResolvedValue(undefined);
     sources.list.mockResolvedValue([info]);
     sources.check.mockResolvedValue(undefined);
@@ -323,6 +326,28 @@ describe('registerSourceListeners', () => {
 
       await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('The page of the Archive could not be opened: no browser'));
       warn.mockRestore();
+    });
+  });
+
+  describe('checking items of the Internet Archive', () => {
+    it('names the ones that are gone, and goes on after one that can not be asked about', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      isGone.mockImplementation((identifier: string) =>
+        identifier === 'offline' ? Promise.reject(new Error('offline')) : Promise.resolve(identifier === 'gone')
+      );
+
+      await fire('ARCHIVE_ITEMS_CHECK', { identifiers: ['offline', 'there', 'gone:a.flac'] });
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalled());
+      expect(send.mock.calls).toEqual([['ARCHIVE_ITEM_GONE', { identifier: 'gone' }]]);
+      expect(warn).toHaveBeenCalledWith('The item offline of the Archive could not be checked: offline');
+      warn.mockRestore();
+    });
+
+    it.each([undefined, { identifiers: ['../etc'] }, { identifiers: 'gd77' }])('asks nothing for %j', async (payload) => {
+      await fire('ARCHIVE_ITEMS_CHECK', payload);
+
+      expect(isGone).not.toHaveBeenCalled();
     });
   });
 });

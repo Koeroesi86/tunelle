@@ -160,6 +160,8 @@ const limitedTo = (response: Response, limit: number) => {
 /** The calls of the Internet Archive, which has no account or key. An item is an album. See docs/app/internet-archive.md */
 export const createArchiveClient = (userAgent: string) => {
   const headers = { 'User-Agent': userAgent };
+  /** Whether each item that was asked for is gone, kept while the app runs */
+  const gone = new Map<string, boolean>();
 
   const getJson = async (url: URL) => {
     const abort = new AbortController();
@@ -182,7 +184,20 @@ export const createArchiveClient = (userAgent: string) => {
 
   const metadataOf = async (identifier: string) => creditSchema.parse(await getJson(archiveUrl(`/metadata/${identifier}/metadata`))).result;
 
+  /** The metadata of an item with its files; none for an item that is gone */
+  const itemOf = async (identifier: string) => {
+    const body = await getJson(archiveUrl(`/metadata/${identifier}`));
+    const isEmpty = goneSchema.safeParse(body).success;
+    gone.set(identifier, isEmpty);
+
+    return isEmpty ? undefined : body;
+  };
+
   return {
+    /** Asks the Archive once for each item; fails when it can not be asked */
+    isGone: async (identifier: string) => gone.get(identifier) ?? (await itemOf(identifier)) === undefined,
+    /** Whether an answer said that the item is gone, without asking the Archive */
+    wasFoundGone: (identifier: string) => gone.get(identifier) === true,
     /** The collection of the band of a live show, whose rights notice its page shows; none for any other item */
     creditOf: async (id: string): Promise<ArchiveCredit> => {
       const collections = (await metadataOf(archiveIdSchema.parse(id).identifier))?.collection ?? [];
@@ -216,8 +231,8 @@ export const createArchiveClient = (userAgent: string) => {
     },
     tracksOf: async (id: string) => {
       const { identifier } = archiveIdSchema.parse(id);
-      const body = await getJson(archiveUrl(`/metadata/${identifier}`));
-      if (goneSchema.safeParse(body).success) throw new Error(`The Archive has no item ${identifier}`);
+      const body = await itemOf(identifier);
+      if (body === undefined) throw new Error(`The Archive has no item ${identifier}`);
 
       return toTracks(identifier, itemSchema.parse(body));
     },
