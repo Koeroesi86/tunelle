@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ArchiveCollection } from '@shared/schemas/sources';
+import ArchiveLibrary from '../archive-library/ArchiveLibrary';
 import OnlineSources from './OnlineSources';
 
 const props = (view: Parameters<typeof OnlineSources>[0]['view'], setView = vi.fn()) => ({
@@ -30,6 +32,16 @@ describe('OnlineSources', () => {
     rerender(<OnlineSources {...props('archive:publicDomain')} />);
 
     expect(screen.getAllByText(/^archive-/).map(({ textContent }) => textContent)).toEqual(['archive-publicDomain']);
+  });
+
+  it('starts a collection of the Internet Archive without what was chosen on the other one', () => {
+    const renderArchive = (collection: ArchiveCollection) => <ArchiveLibrary collection={collection} browsed={{}} renderAlbums={() => null} />;
+    const { rerender } = render(<OnlineSources {...props('archive:live')} renderArchive={renderArchive} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Lossless only' }));
+
+    rerender(<OnlineSources {...props('archive:publicDomain')} renderArchive={renderArchive} />);
+
+    expect(screen.getByRole('button', { name: 'Lossless only' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('opens a section of the library from the servers of a kind', () => {

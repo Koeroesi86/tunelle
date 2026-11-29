@@ -3,6 +3,7 @@ import { PassThrough, Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { request } from 'node:https';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ArchiveSearch } from '@shared/schemas/sources';
 import { memoryFs } from '../../test-memory-fs';
 import { hasDecoder } from '../../protocols/ffmpeg-decoders';
 import { createArchiveClient } from './archive-client';
@@ -48,6 +49,7 @@ const paced = async <T>(call: Promise<T>) => {
 
 const client = () => createArchiveClient('Tunelle/1.0');
 const signal = () => new AbortController().signal;
+const search = (choice: Partial<ArchiveSearch> = {}) => client().search({ collection: 'live', query: '', start: 0, size: 20, ...choice });
 const found = (numFound: number, docs: object[] = []) => json({ response: { numFound, docs } });
 const item = (files: object[], metadata: object = { title: 'Barton Hall', creator: 'Grateful Dead', date: '1977-05-08' }) => json({ metadata, files });
 const tracksOf = (files: object[]) => {
@@ -71,7 +73,7 @@ describe('the search of the Internet Archive', () => {
   it('asks for the most downloaded items of the choice when nothing is typed', async () => {
     reply(found(1, [{ identifier: 'gd77', title: 'Barton Hall', creator: ['Grateful Dead', 'Guest'], date: '1977-05-08T00:00:00Z' }]));
 
-    const page = await paced(client().search('live', '  ', 40, 20));
+    const page = await paced(search({ query: '  ', start: 40 }));
 
     const { origin, pathname, searchParams } = askedUrl();
     expect(origin + pathname).toBe('https://archive.org/advancedsearch.php');
@@ -89,16 +91,49 @@ describe('the search of the Internet Archive', () => {
   it('keeps what is typed from widening the choice', async () => {
     reply(found(0));
 
-    await paced(client().search('publicDomain', 'Don’t*) OR (collection:movies -piano "Café', 0, 20));
+    await paced(search({ collection: 'publicDomain', query: 'Don’t*) OR (collection:movies -piano "Café' }));
 
     expect(askedUrl().searchParams.get('q')).toBe('(don’t or collection movies piano café) AND mediatype:audio AND licenseurl:*publicdomain*');
     expect(askedUrl().searchParams.has('sort[]')).toBe(false);
   });
 
+  it.each([
+    ['week', 'week desc'],
+    ['added', 'publicdate desc'],
+    ['newest', 'date desc'],
+    ['oldest', 'date asc'],
+  ] as const)('sorts by %s as %s, with and without a search', async (sort, order) => {
+    reply(found(0));
+    reply(found(0));
+
+    await paced(search({ sort }));
+    await paced(search({ sort, query: 'dead' }));
+
+    expect([0, 1].map((call) => askedUrl(call).searchParams.getAll('sort[]'))).toEqual([[order], [order]]);
+  });
+
+  it('adds the filters to the words and the choice', async () => {
+    reply(found(0));
+
+    await paced(search({ query: 'dead', lossless: true, decade: 1990 }));
+
+    expect(askedUrl().searchParams.get('q')).toBe(
+      '(dead) AND collection:etree AND mediatype:etree AND format:("Flac" OR "24bit Flac") AND NOT collection:stream_only AND year:[1990 TO 1999]'
+    );
+  });
+
+  it('adds nothing for a filter that is off', async () => {
+    reply(found(0));
+
+    await paced(search({ collection: 'publicDomain', lossless: false }));
+
+    expect(askedUrl().searchParams.get('q')).toBe('mediatype:audio AND licenseurl:*publicdomain*');
+  });
+
   it('names an item without a title or a date by its identifier', async () => {
     reply(found(1, [{ identifier: 'untitled' }]));
 
-    const { items } = await paced(client().search('live', '', 0, 20));
+    const { items } = await paced(search());
 
     expect(items).toEqual([{ id: 'untitled', title: 'untitled', artist: '', year: '', coverArt: 'untitled' }]);
   });
@@ -117,7 +152,7 @@ describe('the search of the Internet Archive', () => {
   ])('gives %s', async (_, format, collection, coverArt) => {
     reply(found(1, [{ identifier: 'gd77', format, collection }]));
 
-    const { items } = await paced(client().search('live', '', 0, 20));
+    const { items } = await paced(search());
 
     expect(items).toEqual([expect.objectContaining({ id: 'gd77', coverArt })]);
   });
@@ -125,8 +160,8 @@ describe('the search of the Internet Archive', () => {
   it('counts no more than the pages that the Archive answers, and asks for none past them', async () => {
     reply(found(45_000));
 
-    expect(await paced(client().search('live', '', 0, 30))).toMatchObject({ total: 9990 });
-    expect(await paced(client().search('live', '', 9990, 30))).toEqual({ items: [] });
+    expect(await paced(search({ size: 30 }))).toMatchObject({ total: 9990 });
+    expect(await paced(search({ start: 9990, size: 30 }))).toEqual({ items: [] });
     expect(request).toHaveBeenCalledTimes(1);
   });
 
@@ -138,7 +173,7 @@ describe('the search of the Internet Archive', () => {
   ])('fails for an answer that is %s', async (_what, response, message) => {
     reply(response);
 
-    await expect(paced(client().search('live', '', 0, 20))).rejects.toThrow(message);
+    await expect(paced(search())).rejects.toThrow(message);
   });
 
   it('fails when the Archive does not answer in time', async () => {
@@ -149,12 +184,12 @@ describe('the search of the Internet Archive', () => {
       return sent as never;
     });
 
-    await expect(paced(client().search('live', '', 0, 20))).rejects.toThrow('archive.org did not answer');
+    await expect(paced(search())).rejects.toThrow('archive.org did not answer');
   });
 
   it('fails when the answer starts and does not end', async () => {
     reply(respond(new PassThrough(), 200, {}));
-    const failure = expect(client().search('live', '', 0, 20)).rejects.toThrow('aborted');
+    const failure = expect(search()).rejects.toThrow('aborted');
 
     await vi.advanceTimersByTimeAsync(30_000);
 
@@ -164,7 +199,7 @@ describe('the search of the Internet Archive', () => {
   it('asks again after the wait that a 429 names', async () => {
     reply(answer('', 429, { 'retry-after': '3' }));
     reply(found(0));
-    const page = client().search('live', '', 0, 20);
+    const page = search();
 
     await vi.advanceTimersByTimeAsync(2999);
     expect(request).toHaveBeenCalledTimes(1);

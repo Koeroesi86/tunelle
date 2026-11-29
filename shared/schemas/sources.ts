@@ -106,6 +106,15 @@ export const sourceServerInputSchema = sourceServerSchema.extend({ password: z.s
 export const archiveCollectionSchema = z.enum(['live', 'publicDomain']);
 export type ArchiveCollection = z.infer<typeof archiveCollectionSchema>;
 
+/** The orders a search of the Internet Archive can be asked in, beside its own. See docs/app/internet-archive-search.md */
+export const archiveSortSchema = z.enum(['week', 'added', 'newest', 'oldest']);
+export type ArchiveSort = z.infer<typeof archiveSortSchema>;
+
+/** The decades a search can be limited to, the earliest show of the Live Music Archive is of 1959 */
+export const archiveDecades = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950] as const;
+const archiveDecadeSchema = z.literal(archiveDecades);
+export type ArchiveDecade = z.infer<typeof archiveDecadeSchema>;
+
 /** A page of a list that is answered in pages */
 const pageShape = { start: z.number().int().min(0).max(1_000_000), size: z.number().int().min(1).max(200) };
 
@@ -122,16 +131,21 @@ export const sourceBrowseSchema = z.discriminatedUnion('what', [
     sort: librarySortSchema,
     ...pageShape,
   }),
-  /** A page of the items of the Internet Archive that the words find, the most downloaded ones without a word */
+  /** A page of the items of the Internet Archive that the words and filters find; without a sort the most relevant ones, or the most downloaded ones without a word */
   z.object({
     what: z.literal('archive'),
     serverId: z.literal('archive'),
     collection: archiveCollectionSchema,
     query: z.string().trim().max(200),
+    sort: archiveSortSchema.optional(),
+    lossless: z.boolean().optional(),
+    decade: archiveDecadeSchema.optional(),
     ...pageShape,
   }),
 ]);
 export type SourceBrowse = z.infer<typeof sourceBrowseSchema>;
+/** What the Internet Archive is searched with */
+export type ArchiveSearch = Omit<Extract<SourceBrowse, { what: 'archive' }>, 'what' | 'serverId'>;
 
 const sourceArtistSchema = z.object({
   id: z.string(),

@@ -6,7 +6,7 @@ Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music
 
 `client/components/pages/archive-library/`. It searches the Archive only while it is shown.
 
-- The Live Music Archive and the public-domain audio are the pages **Live music** and **Public domain** of the **Archive.org** group of the sidebar ([sources.md](sources.md#the-page)), each with its own search field (short names, as longer ones are cut off in the sidebar). The items are album tiles, in pages; without a search they are the most downloaded ones. A search answer has no track data, so the format, the length of a track and its like button are on the album page. A spinner shows while a new list or an item's tracks load.
+- The Live Music Archive and the public-domain audio are the pages **Live music** and **Public domain** of the **Archive.org** group of the sidebar ([sources.md](sources.md#the-page)), each with its own search field, filters and sort ([internet-archive-search.md](internet-archive-search.md); short names, as longer ones are cut off in the sidebar). The items are album tiles, in pages. A search answer has no track data, so the format, the length of a track and its like button are on the album page. A spinner shows while a new list or an item's tracks load.
 - An item opens the album page of a server, with `ArchiveCredit` under its tracks (`client/components/library/archive-credit/`): the credit, a link that opens the item on archive.org in the browser and, for a live show, the rights notice of its band, whole and as plain text, with a link to its collection.
 - The band of a live show is the first collection of the item that is not `etree`, `stream_only` or a `fav-*` list of a user.
 
@@ -47,8 +47,7 @@ What was read and what follows from it: [internet-archive-terms.md](internet-arc
 | A file | `/download/<identifier>/<file>`, with the `Range` of the player |
 | The cover | `/services/img/<identifier>` |
 
-- The search is limited to `collection:etree AND mediatype:etree` (Live Music Archive) or to `mediatype:audio AND licenseurl:*publicdomain*` (public domain mark, CC0 and the older public domain licence). Only the words of what was typed are sent, in lower case, so they can not hold an operator that widens the choice. Without a word the items come by downloads.
-- Past 10,000 results the search answers an error (status 507 at page 101 of 100 rows), so the total is cut to the last full page below it.
+- What a search asks for, in which order, and where its results end: [internet-archive-search.md](internet-archive-search.md).
 
 ## Caches
 

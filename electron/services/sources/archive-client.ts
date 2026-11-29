@@ -1,7 +1,16 @@
 import { posix } from 'node:path';
 import { z } from 'zod';
 import type { Track } from '@shared/types/library';
-import { archiveIdSchema, toSourcePath, type ArchiveCollection, type ArchiveCredit, type SourceAlbum, type SourcePage } from '@shared/schemas/sources';
+import {
+  archiveIdSchema,
+  toSourcePath,
+  type ArchiveCollection,
+  type ArchiveCredit,
+  type ArchiveSearch,
+  type ArchiveSort,
+  type SourceAlbum,
+  type SourcePage,
+} from '@shared/schemas/sources';
 import { hasDecoder } from '../../protocols/ffmpeg-decoders';
 import { createCoverCache } from './archive-covers';
 import { archiveUrl, openArchive } from './archive-request';
@@ -13,6 +22,17 @@ const filters: Record<ArchiveCollection, string> = {
   live: 'collection:etree AND mediatype:etree',
   publicDomain: 'mediatype:audio AND licenseurl:*publicdomain*',
 };
+
+/** What the search is asked to sort by for each order. See docs/app/internet-archive-search.md */
+const orders: Record<ArchiveSort, string> = {
+  week: 'week desc',
+  added: 'publicdate desc',
+  newest: 'date desc',
+  oldest: 'date asc',
+};
+
+/** A show that may only be streamed holds its FLAC files private, so it would play as MP3 */
+const losslessFilter = 'format:("Flac" OR "24bit Flac") AND NOT collection:stream_only';
 
 /** The collections every show of the Live Music Archive can be in, none of them the one of its band */
 const sharedCollections = ['etree', 'stream_only'];
@@ -243,17 +263,20 @@ export const createArchiveClient = (userAgent: string) => {
       const collection = await bandOf(identifier);
       return { collection: { identifier, name: collection?.title ?? identifier, notice: collection?.rights } };
     },
-    /** A page of the items of a choice: what the words find, or the most downloaded ones without a word */
-    search: async (collection: ArchiveCollection, typed: string, start: number, size: number): Promise<SourcePage> => {
+    /** A page of what the words and filters find in a choice. Without a sort the Archive's relevance, or the most downloaded items without a word */
+    search: async ({ collection, query, start, size, sort, lossless, decade }: ArchiveSearch): Promise<SourcePage> => {
       const reachable = Math.floor(searchLimit / size) * size;
       if (start >= reachable) return { items: [] };
 
-      const words = wordsOf(typed);
+      const words = wordsOf(query);
+      const clauses = [words && `(${words})`, filters[collection], lossless && losslessFilter, decade && `year:[${decade} TO ${decade + 9}]`];
+      const unchosen = words ? undefined : 'downloads desc';
+      const order = sort ? orders[sort] : unchosen;
       const url = archiveUrl('/advancedsearch.php');
       url.search = new URLSearchParams([
-        ['q', words ? `(${words}) AND ${filters[collection]}` : filters[collection]],
+        ['q', clauses.filter(Boolean).join(' AND ')],
         ...['identifier', 'title', 'creator', 'date', 'format', 'collection'].map((field) => ['fl[]', field]),
-        ...(words ? [] : [['sort[]', 'downloads desc']]),
+        ...(order ? [['sort[]', order]] : []),
         ['rows', String(size)],
         ['page', String(Math.floor(start / size) + 1)],
         ['output', 'json'],

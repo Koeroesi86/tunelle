@@ -280,7 +280,7 @@ describe('registerSourceListeners', () => {
       await fire('SOURCE_BROWSE', request(100, 'dead'));
 
       await vi.waitFor(() => expect(send).toHaveBeenCalledWith('SOURCE_BROWSED', { request: request(100, 'dead'), result: { total: 0, items: [] } }));
-      expect(search).toHaveBeenCalledWith('live', 'dead', 100, 100);
+      expect(search).toHaveBeenCalledWith(request(100, 'dead'));
       expect(sources.clientOf).not.toHaveBeenCalled();
     });
 
@@ -297,7 +297,7 @@ describe('registerSourceListeners', () => {
       await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(6));
       answers.forEach((resolve) => resolve({ items: [] }));
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(6));
-      expect(search.mock.calls.slice(4).map(([, query, start]) => [query, start])).toEqual([
+      expect(search.mock.calls.slice(4).map(([{ query, start }]) => [query, start])).toEqual([
         ['', 500],
         ['dead', 400],
       ]);

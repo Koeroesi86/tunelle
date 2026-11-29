@@ -71,6 +71,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Jellyfin servers](docs/app/jellyfin.md)
 - [Plex servers](docs/app/plex.md)
 - [The Internet Archive](docs/app/internet-archive.md)
+- [Searching the Internet Archive](docs/app/internet-archive-search.md)
 - [Covers of the Internet Archive](docs/app/internet-archive-covers.md)
 - [Terms of the Internet Archive](docs/app/internet-archive-terms.md)
 - [Measuring the battery use](docs/development/battery.md)

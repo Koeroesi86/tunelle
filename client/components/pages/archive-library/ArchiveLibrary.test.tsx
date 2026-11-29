@@ -27,6 +27,81 @@ describe('ArchiveLibrary', () => {
     expect(asked()).toMatchObject({ query: 'a'.repeat(200) });
   });
 
+  const orderChip = () => screen.getByRole('button', { name: /^Sort/ });
+  const pickOrder = (name: string) => {
+    fireEvent.click(orderChip());
+    fireEvent.click(screen.getByRole('menuitemradio', { name }));
+  };
+  const orders = () => {
+    fireEvent.click(orderChip());
+    return screen.getAllByRole('menuitemradio').map((item) => item.textContent);
+  };
+
+  it('names its own order by whether there is a search', () => {
+    vi.useFakeTimers();
+    render(<ArchiveLibrary collection="live" browsed={{}} renderAlbums={renderAlbums} />);
+    expect(orderChip().textContent).toBe('SortMost downloaded');
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'dead' } });
+    act(() => void vi.advanceTimersByTime(400));
+
+    expect(orderChip().textContent).toBe('SortBest match');
+    expect(asked()).not.toHaveProperty('sort', expect.anything());
+  });
+
+  it.each([
+    ['live', ['Most downloaded', 'Popular this week', 'Recently added', 'Newest shows', 'Oldest shows']],
+    ['publicDomain', ['Most downloaded', 'Popular this week', 'Recently added']],
+  ] as const)('offers the orders of the %s collection', (collection, offered) => {
+    render(<ArchiveLibrary collection={collection} browsed={{}} renderAlbums={renderAlbums} />);
+
+    expect(orders()).toEqual(offered);
+  });
+
+  it.each([
+    ['Popular this week', 'week'],
+    ['Recently added', 'added'],
+    ['Newest shows', 'newest'],
+    ['Oldest shows', 'oldest'],
+  ])('asks for the order %s, until the default is picked again', (name, sort) => {
+    render(<ArchiveLibrary collection="live" browsed={{}} renderAlbums={renderAlbums} />);
+
+    pickOrder(name);
+    expect(asked()).toMatchObject({ sort });
+
+    pickOrder('Most downloaded');
+    expect(asked()).not.toHaveProperty('sort', expect.anything());
+  });
+
+  it('asks for lossless items only while its button is pressed', () => {
+    render(<ArchiveLibrary collection="publicDomain" browsed={{}} renderAlbums={renderAlbums} />);
+    const toggle = screen.getByRole('button', { name: 'Lossless only', pressed: false });
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(asked()).toMatchObject({ lossless: true });
+
+    fireEvent.click(toggle);
+    expect(asked()).not.toHaveProperty('lossless', expect.anything());
+  });
+
+  it('limits the live shows to a decade, until all years are picked again', () => {
+    render(<ArchiveLibrary collection="live" browsed={{}} renderAlbums={renderAlbums} />);
+    const decades = screen.getByRole('combobox', { name: 'Decade' });
+
+    fireEvent.change(decades, { target: { value: '1990' } });
+    expect(asked()).toMatchObject({ decade: 1990 });
+
+    fireEvent.change(decades, { target: { value: '' } });
+    expect(asked()).not.toHaveProperty('decade', expect.anything());
+  });
+
+  it('has no decade to pick for the public domain', () => {
+    render(<ArchiveLibrary collection="publicDomain" browsed={{}} renderAlbums={renderAlbums} />);
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
   it('says why the Archive could not be asked for the shown list', () => {
     const { rerender } = render(<ArchiveLibrary collection="live" browsed={{}} renderAlbums={renderAlbums} />);
     expect(screen.queryByRole('alert')).toBeNull();
