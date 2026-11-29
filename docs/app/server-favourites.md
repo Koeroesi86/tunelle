@@ -8,6 +8,7 @@ A track of a [server](sources.md) is liked from its row in the Songs list and th
 - Favourites shows both on the Online side, with the stations.
 - It is Not available when its server is no longer set up (`missingServerItems` in `electron/library/watch/favourite-availability.ts`). The page loads the favourites again when a server is removed. A server that is added again gets a new id, so the old favourites stay Not available.
 - The server is not asked whether it still has the song, as that is a call for each favourite on every load. A song or album the server removed is listed as available and fails when it is played. A server that does not answer is the same.
+- A liked album or track of the [Internet Archive](internet-archive.md#items-that-are-gone) is asked about, and is Not available when the item is gone.
 - A server track can not be put in a playlist, and is not recorded in the history.
 - A track of a followed host has no like button: its path (`remote://…`) names what plays, not a track that can be asked for again.
 - A version before this saved a like from Now playing as a `local` track, which showed as Not available. The migration `023` moves it to the source of its server.
