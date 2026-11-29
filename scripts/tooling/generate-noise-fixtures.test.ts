@@ -27,11 +27,11 @@ describe('generate-noise-fixtures', () => {
     process.argv = argv;
   });
 
-  it('writes every fixture with ffmpeg or wavpack, from a WAV of its own noise', async () => {
+  it('writes every fixture with ffmpeg, wavpack or mac, from a WAV of its own noise', async () => {
     vi.resetModules();
     await import('./generate-noise-fixtures');
 
-    const calls = vi.mocked(execFileSync).mock.calls.map(([tool, args]) => [tool, args?.at(-1)]);
+    const calls = vi.mocked(execFileSync).mock.calls.map(([tool, args]) => [tool, args?.find((argument) => argument.startsWith(`${folder}${path.sep}`))]);
     expect(calls).toEqual(noiseFixtures.map(({ tool, file }) => [tool, path.join(folder, file)]));
   });
 

@@ -5,7 +5,7 @@ import { join } from 'path';
 import { wavHeader } from '../../electron/protocols/wav-header';
 import { noiseFixtures, noiseFrames, noisePcm, type NoiseFixture } from './noise-fixtures';
 
-// Needs the ffmpeg and the wavpack of the system: the ffmpeg of the app only encodes PCM. See e2e/fixtures/README.md
+// Needs the ffmpeg and the wavpack of the system, as the ffmpeg of the app only encodes PCM, and `mac`. See e2e/fixtures/README.md
 const folder = process.argv[2] ?? join(__dirname, '..', '..', 'e2e', 'fixtures', 'noise');
 const temp = mkdtempSync(join(tmpdir(), 'tunelle-noise-'));
 const source = join(temp, 'source.wav');
@@ -17,6 +17,7 @@ const write = ({ file, tool, args, channels, bits, sampleRate }: NoiseFixture) =
   const command = {
     ffmpeg: ['-nostdin', '-v', 'error', '-i', source, '-map_metadata', '-1', '-fflags', '+bitexact', ...args, '-y', target],
     wavpack: [...args, '-y', source, '-o', target],
+    mac: [source, target, ...args],
   };
   execFileSync(tool, command[tool]);
 };

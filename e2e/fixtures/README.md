@@ -55,7 +55,7 @@ ffmpeg -f lavfi -i "sine=frequency=440:duration=6:sample_rate=48000" -ac 1 -c:a 
 
 The second track is the same with 880 Hz, "Octave Up" and track 2.
 
-`noise/` has files of 6000 frames of noise, other in each channel, for `electron/protocols/bit-exact.integration.test.ts`: stereo in each lossless format at 16 bit, 44.1 kHz and 24 bit, 96 kHz (AIFF-C at 16 bit only), and FLAC and WAV in 5.1 and at 176.4, 192 and 384 kHz. The stereo FLAC files at 44.1 and 48 kHz are also played by `e2e/functional/bit-exact.spec.ts` ([bit-exact output](../../docs/app/bit-exact-output.md)). There is no Monkey's Audio file, which needs the `mac` tool of its SDK. `scripts/tooling/noise-fixtures.ts` lists them and makes their PCM, which the test makes again to compare. It needs `ffmpeg` and `wavpack` on `PATH`:
+`noise/` has files of 6000 frames of noise, other in each channel, for `electron/protocols/bit-exact.integration.test.ts`: stereo in each lossless format at 16 bit, 44.1 kHz and 24 bit, 96 kHz (AIFF-C at 16 bit only), and FLAC and WAV in 5.1 and at 176.4, 192 and 384 kHz. The stereo FLAC files at 44.1 and 48 kHz are also played by `e2e/functional/bit-exact.spec.ts` ([bit-exact output](../../docs/app/bit-exact-output.md)). The stereo ones include Monkey's Audio (normal compression), which only the `mac` tool of its SDK writes (below). `scripts/tooling/noise-fixtures.ts` lists them and makes their PCM, which the test makes again to compare. It needs `ffmpeg`, `wavpack` and `mac` on `PATH`:
 
 ```sh
 npm run fixtures:noise
@@ -95,6 +95,14 @@ ffmpeg -f lavfi -i "sine=frequency=440:duration=6:sample_rate=44100" -ac 1 -c:a 
 ```sh
 ffmpeg -f lavfi -i "sine=frequency=440:duration=6:sample_rate=44100" -ac 1 -c:a pcm_s16le 1-concert-a.wav
 mac 1-concert-a.wav ape/1-concert-a.ape -c2000 -t "Title=Concert A|Artist=The Sine Waves|Album Artist=The Sine Waves|Album=Lossless Monkey|Track=1"
+```
+
+The SDK builds `mac` on Linux with CMake (the `ape-2ch-*` files of `noise/` are from SDK 13.50). Nothing of the SDK is in the repository:
+
+```sh
+unzip MAC_1350_SDK.zip -d sdk
+cmake -S sdk -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+PATH="$PWD/build:$PATH" npm --prefix <repository> run fixtures:noise
 ```
 
 `dsd/` has the two tracks as DSD64 (1 bit, mono, 2.8224 MHz, 3 s), the first as DSF and the second as DFF, in the album "Lossless DSD", for `e2e/functional/dsd.spec.ts`. ffmpeg cannot encode DSD, so `scripts/tooling/generate-dsd-fixtures.ts` modulates the sines itself and writes both files with ID3 tags (the result is the same bytes each time):
