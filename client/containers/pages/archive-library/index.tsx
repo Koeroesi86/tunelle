@@ -8,4 +8,4 @@ const renderAlbums: ComponentProps<typeof ArchiveLibrary>['renderAlbums'] = (req
 
 const mapState = ({ sources }: RootState) => ({ browsed: sources.browsed });
 
-export default connect(mapState, null, (state) => ({ ...state, renderAlbums }))(ArchiveLibrary);
+export default connect(mapState, () => ({ renderAlbums }))(ArchiveLibrary);

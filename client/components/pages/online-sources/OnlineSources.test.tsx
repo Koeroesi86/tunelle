@@ -6,7 +6,7 @@ const props = (view: Parameters<typeof OnlineSources>[0]['view'], setView = vi.f
   view,
   setView,
   radio: <div>radio-slot</div>,
-  archive: <div>archive-slot</div>,
+  renderArchive: (collection: string) => <div>{`archive-${collection}`}</div>,
   nearby: <div>nearby-slot</div>,
   renderServers: (kind: string, openSection: (section: 'albums') => void) => (
     <button type="button" onClick={() => openSection('albums')}>{`servers-${kind}`}</button>
@@ -21,13 +21,15 @@ describe('OnlineSources', () => {
     expect(screen.getByText('radio-slot')).toBeTruthy();
   });
 
-  it('searches the Internet Archive only while its page is shown', () => {
+  it('searches a collection of the Internet Archive only while its page is shown', () => {
     const { rerender } = render(<OnlineSources {...props('radio')} />);
-    expect(screen.queryByText('archive-slot')).toBeNull();
+    expect(screen.queryByText(/^archive-/)).toBeNull();
 
-    rerender(<OnlineSources {...props('archive')} />);
+    rerender(<OnlineSources {...props('archive:live')} />);
+    expect(screen.getAllByText(/^archive-/).map(({ textContent }) => textContent)).toEqual(['archive-live']);
+    rerender(<OnlineSources {...props('archive:publicDomain')} />);
 
-    expect(screen.getByText('archive-slot')).toBeTruthy();
+    expect(screen.getAllByText(/^archive-/).map(({ textContent }) => textContent)).toEqual(['archive-publicDomain']);
   });
 
   it('opens a section of the library from the servers of a kind', () => {

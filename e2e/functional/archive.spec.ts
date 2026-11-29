@@ -9,7 +9,7 @@ test('finds a show on the Internet Archive page, credits it and plays and seeks 
   const { page } = await start({ env: { TUNELLE_ARCHIVE_URL: archive.url } });
   const controls = player(page);
 
-  await navigate(page, 'Internet Archive');
+  await navigate(page, 'Live Music Archive');
   await page.getByLabel('Search the Internet Archive').fill('far field');
   await page.getByText('Far Field Live', { exact: true }).filter({ visible: true }).click();
 

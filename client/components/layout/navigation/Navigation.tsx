@@ -20,10 +20,10 @@ import {
   MdAccountBalance as ArchiveIcon,
   MdSettings as SettingsIcon,
 } from 'react-icons/md';
-import type { NavigationGroup, LibraryView, OnlineView, Tab } from '../../../domain/navigation';
+import type { NavigationGroup, LibraryView, OnlineGroup, OnlineView, Tab } from '../../../domain/navigation';
 import type { Playlist } from '@shared/types/playlists';
 import { sourceCapabilities, type SourceKind } from '@shared/schemas/sources';
-import { libraryViews, providers, sectionViews, sourceNames } from './navigation-items';
+import { archiveViews, libraryViews, providers, sectionViews, sourceNames } from './navigation-items';
 import { useReorder } from '../../../hooks/use-reorder';
 import style from './Navigation.scss';
 import NameField from '../../ui/name-field';
@@ -44,8 +44,8 @@ interface NavigationProps {
   onlineOpen?: boolean;
   /** The kinds of server that have a server of the user: only they show the sections of their library */
   sourceKinds?: SourceKind[];
-  /** The providers that are folded: they show only their row */
-  closedSources?: SourceKind[];
+  /** The Internet Archive and the providers that are folded: they show only their row */
+  closedSources?: OnlineGroup[];
   loadSources?: () => void;
   /** The group whose welcome page is shown */
   overviewGroup?: NavigationGroup;
@@ -88,7 +88,7 @@ interface OnlineItemProps {
   title?: string;
   Icon: IconType;
   current: boolean;
-  /** Inside a provider: two levels in */
+  /** Inside a group of the online group: two levels in */
   nested?: boolean;
   onClick: () => void;
 }
@@ -144,7 +144,7 @@ function Navigation({
   libraryOpen = false,
   onlineOpen = false,
   sourceKinds = [],
-  closedSources = ['subsonic', 'jellyfin', 'plex'],
+  closedSources = ['archive', 'subsonic', 'jellyfin', 'plex'],
   loadSources = () => {},
   overviewGroup = 'library',
   openOverview: openOverviewOf = () => {},
@@ -180,6 +180,37 @@ function Navigation({
     openOverviewOf(group);
   };
   const isOnline = (view: OnlineView) => tab === 'online-sources' && onlineView === view;
+
+  /** The row of the Internet Archive that folds, and its collections */
+  const archiveRows = () => {
+    const open = !closedSources.includes('archive');
+    const inside = archiveViews.some(({ collection }) => isOnline(`archive:${collection}`));
+
+    return (
+      <>
+        <Group
+          nested
+          label={t('nav.archive')}
+          icon={<ArchiveIcon size={'12px'} />}
+          open={open}
+          active={overviewShown('archive') || (!open && inside)}
+          onClick={() => clickGroup('archive', open)}
+        />
+        {open &&
+          archiveViews.map(({ collection, label, Icon }) => (
+            <OnlineItem
+              key={collection}
+              nested
+              label={t(label)}
+              title={t('nav.sourceSection', { source: t('nav.archive'), section: t(label) })}
+              Icon={Icon}
+              current={isOnline(`archive:${collection}`)}
+              onClick={() => openOnlineView(`archive:${collection}`)}
+            />
+          ))}
+      </>
+    );
+  };
 
   /** The row of a provider that folds, the page of its servers, and the sections of its library once it has a server */
   const providerRows = ({ kind, serversView }: (typeof providers)[number]) => {
@@ -283,7 +314,7 @@ function Navigation({
         {onlineOpen && (
           <>
             <OnlineItem label={t('nav.radio')} Icon={RadioIcon} current={isOnline('radio')} onClick={() => openOnlineView('radio')} />
-            <OnlineItem label={t('nav.archive')} Icon={ArchiveIcon} current={isOnline('archive')} onClick={() => openOnlineView('archive')} />
+            {archiveRows()}
             {providers.map(providerRows)}
             <OnlineItem label={t('nav.nearby')} Icon={NearbyIcon} current={isOnline('nearby')} onClick={() => openOnlineView('nearby')} />
           </>

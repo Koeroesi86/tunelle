@@ -1,6 +1,6 @@
 import { connect } from 'react-redux';
 import type { Dispatch } from 'redux';
-import type { LibraryKind, SourceKind } from '@shared/schemas/sources';
+import type { ArchiveCollection, LibraryKind, SourceKind } from '@shared/schemas/sources';
 import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import type { OnlineView } from '../../../domain/navigation';
@@ -12,8 +12,8 @@ import SourceLibrary from '../source-library';
 import SourceServers from '../source-servers';
 
 const radio = <RadioStations />;
-const archive = <ArchiveLibrary />;
 const nearby = <RemoteListener />;
+const renderArchive = (collection: ArchiveCollection) => <ArchiveLibrary collection={collection} />;
 const renderServers = (kind: SourceKind, openSection: (section: LibraryKind) => void) => <SourceServers kind={kind} openSection={openSection} />;
 const renderLibrary = (kind: SourceKind, section: LibraryKind) => <SourceLibrary kind={kind} section={section} />;
 
@@ -24,6 +24,6 @@ const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
   setView: (view: OnlineView) => dispatch({ type: 'SET_ONLINE_VIEW', payload: { view } }),
 });
 
-export default connect(mapState, mapDispatch, (state, dispatch) => ({ ...state, ...dispatch, radio, archive, nearby, renderServers, renderLibrary }))(
+export default connect(mapState, mapDispatch, (state, dispatch) => ({ ...state, ...dispatch, radio, nearby, renderArchive, renderServers, renderLibrary }))(
   OnlineSources
 );

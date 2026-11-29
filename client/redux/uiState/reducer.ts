@@ -1,6 +1,5 @@
 import type { Reducer } from 'redux';
 import type { Track } from '@shared/types/library';
-import type { SourceKind } from '@shared/schemas/sources';
 import { restoreCoverSize } from '../../utils/cover-size';
 import { isGone } from '../../domain/gone-items';
 import { knownFolders, parseFolders } from '@shared/types/library-query';
@@ -8,7 +7,7 @@ import { parseRadioQuery } from '@shared/types/radio-query';
 import { defaultPowerSavingMode } from '@shared/schemas/settings';
 import { isAppAction } from '../types';
 import type { UiState } from '../types';
-import type { NavigationGroup, OnlineView } from '../../domain/navigation';
+import type { NavigationGroup, OnlineGroup, OnlineView } from '../../domain/navigation';
 import { radioUuidOf } from '../../domain/radio-track';
 import { defaultTheme, parseAccent, restoreTheme } from '../../theme';
 import { defaultNormalization } from '../../audio/loudness';
@@ -17,9 +16,9 @@ import { clampGain, defaultGains, restoreGains } from '../../audio/equalizer';
 import { autoAccent } from '../../constants/theme';
 import { coverSizes } from '../../constants/cover-size';
 
-const allSources: SourceKind[] = ['subsonic', 'jellyfin', 'plex'];
+const allSources: OnlineGroup[] = ['archive', 'subsonic', 'jellyfin', 'plex'];
 
-/** Opens or folds a group of the sidebar as an accordion: opening one folds the others of its level, the providers of the online group being kept in the list of the folded ones */
+/** Opens or folds a group of the sidebar as an accordion: opening one folds the others of its level, the groups inside the online group being kept in the list of the folded ones */
 const setGroupOpen = (state: UiState, group: NavigationGroup, open: boolean): UiState => {
   const topLevel = group === 'library' || group === 'online' || group === 'playlists';
   if (topLevel && open) return { ...state, libraryOpen: group === 'library', onlineOpen: group === 'online', playlistsOpen: group === 'playlists' };
@@ -37,7 +36,7 @@ const initialState: UiState = {
   libraryOpen: false,
   onlineOpen: false,
   playlistsOpen: false,
-  closedSources: ['subsonic', 'jellyfin', 'plex'],
+  closedSources: allSources,
   overviewGroup: 'library',
   tab: 'home',
   favouritesSource: undefined,
