@@ -27,6 +27,10 @@ All in `.claude/hooks/`, wired in `.claude/settings.json`, tested in `claude-hoo
 
 The `handoff` skill writes the 15 lines a new session needs. The skills that only the user starts (`open-pr`, `task-gaps`, `handoff`) have `disable-model-invocation: true`, so their descriptions are not in the context. `verify-change` and `verify-task` do not, as `open-pr` and `verify-change` call them.
 
+`check-ci` and `verify-task` run as a subagent (`context: fork`), so logs, diffs and issue text stay out of the session. They see the arguments and `CLAUDE.md`, not the conversation, and edit nothing. `background: false` makes the caller wait for the report, as `verify-change` needs it. `open-pr`, `verify-change` and `handoff` stay in the session, which knows what was tried.
+
+The `model` of a skill that is not forked switches the session for the turn when the skill is typed. Each model has its own cache, so the whole context is written again (weight 2, a read is 0.1). Nov 19 to 29, 2026: 22 switches from Sonnet to Haiku, as many as the runs of `handoff`, wrote 105K tokens each on average, about 4% of the weighted tokens (which do not count that Haiku is cheaper). So `handoff` names no model. To check, count `cache_creation_input_tokens` of the `assistant` entries whose `message.model` differs from the one before, without `isSidechain`.
+
 ## Settings and rules
 
 - `env` in `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL=haiku` (the model of a subagent that names none, see [Subagents](#subagents)) and `CLAUDE_CODE_AUTO_COMPACT_WINDOW=220000` (a session that goes on is summarized automatically before the window is full, at 187K to 195K tokens, so the last nudge is at 160K; the summary loses detail, so end the session at the nudge when you can).
@@ -50,7 +54,7 @@ Deterministic scripts in `scripts/claude/` (unit tested next to them) give in on
 - `npx tsx scripts/claude/usage.ts [--since YYYY-MM-DD] [--top N]`: this analysis from the transcripts in `~/.claude/projects/` (cost per day, the share of cache reads, writes and output, of calls over 200K tokens and of the costliest sessions, the start context, the growth of the context per call, the compactions and the largest tool results with the command). Run it after a change to a guard to see what it did.
 - `npx tsx scripts/claude/context.ts [issue]`: the branch, the pull request with the state of its checks, the issue it closes (title and the start of each section, at most 60 lines; the number comes from the argument, the pull request or the branch name) and the changed files against `origin/master`.
 - `npx tsx scripts/claude/test-failure.ts [vitest arguments]`: `vitest run` with only the totals and, for each failed test, its name and the first 8 lines of its message. For one test file or project; `scripts/checks/verify.ts` stays for the whole chain.
-- `npx tsx scripts/claude/handoff.ts <file> --next … --decisions … --unverified …`: used by the `handoff` skill (which runs on `haiku`, as it only supplies three lines) to write the 15 lines with the facts from git and gh.
+- `npx tsx scripts/claude/handoff.ts <file> --next … --decisions … --unverified …`: used by the `handoff` skill (which only supplies three lines) to write the 15 lines with the facts from git and gh.
 
 Not done: denying `export PATH=…` (the 24 of Nov 17 are the only ones after Nov 9, and a worktree outside the repository does not get the path of `session-node.sh`).
 
