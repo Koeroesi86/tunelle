@@ -34,6 +34,17 @@ describe('the container of AlbumDetails', () => {
     expect(propsOf(View)).toMatchObject({ album, failed: true });
   });
 
+  it.each([
+    { path: 'archive:gd77', loading: true, expected: true },
+    { path: 'archive:gd77', loading: false, expected: false },
+    { path: 'subsonic:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:al1', loading: true, expected: false },
+  ])('says that it loads from the Archive: $expected for $path while loading is $loading', ({ path, loading, expected }) => {
+    const album = { id: 'al1', path, title: 'A', artist: 'B', year: '', cover: null, duration: null, tracks: [] };
+    renderContainer(<Container />, (state) => ({ ...state, uiState: { ...state.uiState, selectedAlbum: album, selectedAlbumLoading: loading } }));
+
+    expect(propsOf(View).loadingFromArchive).toBe(expected);
+  });
+
   it('plays and queues tracks and closes the album', () => {
     const tracks = [aTrack({ path: '/music/a.flac' })];
     const { sent } = renderContainer(<Container />);

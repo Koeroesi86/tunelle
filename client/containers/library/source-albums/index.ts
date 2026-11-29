@@ -5,6 +5,7 @@ import type { SourceBrowse } from '@shared/schemas/sources';
 import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { listKey } from '../../../redux/sources/lists';
+import { browseKey, pageRequest } from '../../../domain/source-library';
 import AlbumView from '../../../components/library/album-view/AlbumView';
 import { serverAlbumActions } from '../item-actions';
 import { sourceAlbumActions } from '../source-album';
@@ -16,11 +17,17 @@ interface OwnProps {
   toolbar?: ReactNode;
 }
 
-const mapState = (state: RootState, { request }: OwnProps) => ({
-  albums: state.sources.lists.albums[listKey(request)] ?? unanswered,
-  coverSize: state.uiState.coverSize,
-  search: 'query' in request ? request.query || undefined : undefined,
-});
+const mapState = (state: RootState, { request }: OwnProps) => {
+  const albums = state.sources.lists.albums[listKey(request)] ?? unanswered;
+  const failed = state.sources.browsed[browseKey(pageRequest(request, 0))]?.error;
+
+  return {
+    albums,
+    coverSize: state.uiState.coverSize,
+    search: 'query' in request ? request.query || undefined : undefined,
+    loadingFromArchive: request.what === 'archive' && albums.total === undefined && !failed,
+  };
+};
 
 const mapDispatch = (dispatch: Dispatch<AppAction>, { request }: OwnProps) => ({
   ...sourceAlbumActions(dispatch),

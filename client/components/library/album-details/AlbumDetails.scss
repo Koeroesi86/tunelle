@@ -197,7 +197,8 @@
     color: var(--danger, var(--text));
   }
 
-  .empty {
+  .empty,
+  .loading {
     padding-bottom: 12px;
   }
 

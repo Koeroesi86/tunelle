@@ -14,6 +14,7 @@ import style from './AlbumView.scss';
 import AlbumViewThumbnail from '../album-view-thumbnail/AlbumViewThumbnail';
 import type { AlbumActionSlot } from '../album-view-thumbnail/AlbumViewThumbnail';
 import CoverSizeSlider from '../../ui/cover-size-slider';
+import LoadingIndicator from '../../ui/loading-indicator';
 import { selectedFolders } from '../../../domain/library-query';
 
 const noFolders: string[] = [];
@@ -35,6 +36,8 @@ interface AlbumViewProps {
   folders?: Folder[];
   /** The text the albums are searched for, undefined is no search */
   search: string | undefined;
+  /** The first answer of the Internet Archive is waited for, so there is no count yet */
+  loadingFromArchive?: boolean;
   /** The tracks of an album are not in the list, the container fetches them where the album is from */
   openAlbum: (album: AlbumSummary) => void;
   playAlbum: (album: AlbumSummary) => void;
@@ -62,6 +65,7 @@ const AlbumView = ({
   selected = noFolders,
   folders = noKnownFolders,
   search,
+  loadingFromArchive,
   coverSize,
   setCoverSize,
   loadPage,
@@ -105,6 +109,11 @@ const AlbumView = ({
       {toolbar && <div className={style.toolbar}>{toolbar}</div>}
       <div ref={separator} className={style.separator} />
       {search && albums.total === 0 && <div className={style.empty}>{t('library.noResults', { search })}</div>}
+      {loadingFromArchive && (
+        <div className={style.empty}>
+          <LoadingIndicator label={t('archive.loading')} />
+        </div>
+      )}
       <div className={style.listing} ref={setListing}>
         <div className={style.window} style={{ height, paddingTop: offsetTop }}>
           {rows.map((indexes) => (
@@ -130,7 +139,7 @@ const AlbumView = ({
         </div>
       </div>
       <div className={style.footer}>
-        <span>{t('albums.count', { count: albums.total ?? 0 })}</span>
+        <span>{!loadingFromArchive && t('albums.count', { count: albums.total ?? 0 })}</span>
         <CoverSizeSlider size={coverSize} setSize={setCoverSize} />
       </div>
     </div>

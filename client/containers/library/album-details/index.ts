@@ -5,11 +5,13 @@ import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { albumCoverMenu, albumDetailsActions, albumFooter, albumTrackActions } from '../item-actions';
 import AlbumDetails from '../../../components/library/album-details/AlbumDetails';
+import { isArchivePath } from '../../../domain/source-track';
 
 const mapState = (state: RootState) => ({
   album: state.uiState.selectedAlbum,
   failed: state.uiState.selectedAlbumFailed,
   loading: state.uiState.selectedAlbumLoading,
+  loadingFromArchive: state.uiState.selectedAlbumLoading && isArchivePath(state.uiState.selectedAlbum?.path),
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
