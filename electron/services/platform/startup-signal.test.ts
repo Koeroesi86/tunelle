@@ -1,4 +1,4 @@
-import type { BrowserWindow } from 'electron';
+import type { AppWindows } from '@shared/types/global';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listeners = new Map<string, (event: { sender: unknown }) => void>();
@@ -10,7 +10,9 @@ const { createStartupSignal } = await import('./startup-signal');
 const setup = () => {
   const webContents = { send: vi.fn(), isDestroyed: () => false };
 
-  return { webContents, signal: createStartupSignal({ webContents } as unknown as BrowserWindow) };
+  const windows = { main: { webContents } } as unknown as AppWindows;
+
+  return { webContents, windows, signal: createStartupSignal(windows) };
 };
 
 describe('createStartupSignal', () => {
@@ -44,5 +46,19 @@ describe('createStartupSignal', () => {
     listeners.get('STARTUP_STATUS')?.({ sender: {} });
 
     expect(webContents.send).not.toHaveBeenCalled();
+  });
+
+  it('follows the window that is open: nothing without one, and the page of the next one is answered', () => {
+    const { windows, webContents, signal } = setup();
+    windows.main = null;
+
+    signal.start();
+    listeners.get('STARTUP_STATUS')?.({ sender: webContents });
+    expect(webContents.send).not.toHaveBeenCalled();
+
+    const next = { send: vi.fn(), isDestroyed: () => false };
+    windows.main = { webContents: next } as unknown as AppWindows['main'];
+    listeners.get('STARTUP_STATUS')?.({ sender: next });
+    expect(next.send).toHaveBeenCalledExactlyOnceWith('APP_STARTED', undefined);
   });
 });

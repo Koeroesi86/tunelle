@@ -2,7 +2,7 @@
 
 ## Sleep
 
-On `powerMonitor` `suspend` the main process sends `SET_PLAYING` with `false` to the page (`electron/listeners/register-window-listeners.ts`). It is the same pause as the one of the button: a file keeps its position, a station lets go of its stream and connects to the live one when play is pressed. Nothing happens on `resume`, so the player stays paused.
+On `powerMonitor` `suspend` the main process sends `SET_PLAYING` with `false` to the page (`electron/listeners/register-window-listeners.ts`). It is the same pause as the one of the button: a file keeps its position, a station lets go of its stream and connects to the live one when play is pressed. Nothing happens on `resume`, so the player stays paused. Without a window (macOS, [closed](window-reopen.md)) there is nothing to pause.
 
 The message is queued before the computer sleeps. Whether the page handles it before or after the sleep is not known.
 

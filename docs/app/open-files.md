@@ -9,7 +9,7 @@ Tunelle is offered for audio files by the system (the "Open with" menu, the defa
 
 ## What happens at the start
 
-`electron/library/opened/opened-files.ts` takes the audio files among the arguments of a start (a path, or the `file:` address that `%U` passes), from three places: `process.argv` of the first start, the `second-instance` event (the running window comes forward, as before) and the `open-file` event of macOS, which also comes before the app is ready.
+`electron/library/opened/opened-files.ts` takes the audio files among the arguments of a start (a path, or the `file:` address that `%U` passes), from three places: `process.argv` of the first start, the `second-instance` event (the running window comes forward; on macOS a [closed one is opened again](window-reopen.md)) and the `open-file` event of macOS, which also comes before the app is ready.
 
 The tags are read with the track reader of the library scan, and a file with a codec that does not play is left out. The tracks are sent to the page as `OPENED_FILES` when it is ready (`APP_READY`), and kept until then; the page plays them (`PLAY_TRACKS`).
 

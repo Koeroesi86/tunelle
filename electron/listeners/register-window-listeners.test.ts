@@ -60,29 +60,27 @@ describe('registerWindowListeners', () => {
     expect(mocks.main.focus).toHaveBeenCalled();
   });
 
-  it('tells the window when it is maximized and restores it on the next ask', async () => {
+  it('maximizes the main window when the window asks', async () => {
     (await load('linux'))({ windows: [] } as unknown as ListenerContext);
-    const on = (event: string) => mocks.main.on.mock.calls.find(([name]) => name === event)?.[1];
 
-    on('maximize')();
-    mocks.handlers.get('MAXIMIZE_APP')?.();
-    on('unmaximize')();
     mocks.handlers.get('MAXIMIZE_APP')?.();
 
-    expect(mocks.main.webContents.send.mock.calls).toEqual([
-      ['MAXIMIZED_APP', { maximized: true }],
-      ['MAXIMIZED_APP', { maximized: false }],
-    ]);
-    expect(mocks.main.unmaximize).toHaveBeenCalledTimes(1);
     expect(mocks.main.maximize).toHaveBeenCalledTimes(1);
   });
 
   it('pauses the player when the computer goes to sleep', async () => {
-    (await load('linux'))({ windows: [] } as unknown as ListenerContext);
+    (await load('linux'))({ windows: { main: mocks.main } } as unknown as ListenerContext);
 
     mocks.handlers.get('suspend')?.();
 
     expect(mocks.main.webContents.send.mock.calls).toEqual([['SET_PLAYING', { isPlaying: false }]]);
+  });
+
+  it('lets the computer go to sleep without a window', async () => {
+    (await load('darwin'))({ windows: { main: null } } as unknown as ListenerContext);
+
+    expect(() => mocks.handlers.get('suspend')?.()).not.toThrow();
+    expect(mocks.main.webContents.send).not.toHaveBeenCalled();
   });
 
   it('has no playback buttons off Windows', async () => {
