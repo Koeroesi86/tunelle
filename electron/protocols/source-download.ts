@@ -4,12 +4,10 @@ import { readdir, rename, rm, stat } from 'fs/promises';
 import { join } from 'path';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
-import type { Sources } from '../services/sources/sources';
+import type { PlayingClient } from '../services/sources/sources';
 import { logError } from '../utils/log-error';
 import { cacheFolder, makeCacheFolder } from './cache-folder';
 import { isHeld } from './held-files';
-
-type SourceClient = NonNullable<Awaited<ReturnType<Sources['clientOf']>>>;
 
 /** How many downloaded tracks stay in the folder: the one that plays, the next one and the previous one */
 const keptFiles = 3;
@@ -74,7 +72,7 @@ const refreshing = (idle: ReturnType<typeof setTimeout>) =>
     }
   };
 
-const fetchToFile = async (client: SourceClient, id: string, target: string, signal: AbortSignal, onSilence: () => void) => {
+const fetchToFile = async (client: PlayingClient, id: string, target: string, signal: AbortSignal, onSilence: () => void) => {
   const response = await client.stream(id, undefined, signal);
   if (!response.ok || !response.body) throw new Error(`The server answered ${response.status}`);
 
@@ -96,7 +94,7 @@ const forget = (target: string, abort: AbortController) => {
   if (downloads.get(target)?.abort === abort) downloads.delete(target);
 };
 
-const startDownload = (client: SourceClient, id: string, target: string): Download => {
+const startDownload = (client: PlayingClient, id: string, target: string): Download => {
   const abort = new AbortController();
   const onSilence = () => {
     logError(new Error(`The server stopped sending ${id}`));
@@ -115,7 +113,7 @@ const startDownload = (client: SourceClient, id: string, target: string): Downlo
  * A track of a server in a file of the cache, once for all the requests that ask for it meanwhile: the decoder proxy and the ranges of the page work on a file.
  * Undefined when the download fails or its request is gone, and the track then plays as the server sends it; `stalled` when the server went silent. See docs/app/decoder-sources.md
  */
-export const downloadSource = async (key: string, client: SourceClient, id: string, signal: AbortSignal) => {
+export const downloadSource = async (key: string, client: PlayingClient, id: string, signal: AbortSignal) => {
   if (!(await makeCacheFolder('source').catch(logError))) return undefined;
   const target = join(folder(), `${createHash('sha256').update(key).digest('hex').slice(0, 32)}.src`);
   const existing = await stat(target).then(

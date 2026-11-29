@@ -41,7 +41,7 @@ describe('tunelle protocol', () => {
   const handle = () =>
     handleTunelleRequest({
       getDatabase: () => database,
-      sources: { clientOf: () => Promise.resolve(undefined) },
+      sources: { playerOf: () => Promise.resolve(undefined) },
       appRoot,
       radio: {
         resolveStream: () => Promise.reject(new Error('no radio')),
@@ -152,7 +152,7 @@ describe('tunelle protocol', () => {
     it('does not serve before the database is connected', async () => {
       const response = await handleTunelleRequest({
         getDatabase: () => undefined,
-        sources: { clientOf: () => Promise.resolve(undefined) },
+        sources: { playerOf: () => Promise.resolve(undefined) },
         appRoot,
         radio: { resolveStream: () => Promise.reject(new Error('no radio')), onTitle: () => {}, onSampleRate: () => {} },
       })(new Request(`tunelle://app/track?path=${encodeURIComponent(libraryFile())}`));

@@ -20,6 +20,15 @@ const station: RadioStation = { uuid: 'abc', name: 'Jazz FM', country: 'Hungary'
 const summary: AlbumSummary = { id: '/music - Album', title: 'Album', path: '/music', artist: 'A', cover: null, duration: 20, year: 2020, trackCount: 2 };
 
 describe('favourite keys', () => {
+  it('keys a track and an album of the Internet Archive by their paths, under its name, and can show them', () => {
+    const served = { ...track, path: 'archive:gd77:t01.flac' };
+    const item = { ...summary, path: 'archive:gd77' };
+
+    expect(trackFavourite(served)).toEqual({ source: 'archive', kind: 'track', id: served.path, snapshot: served });
+    expect(albumFavourite(item)).toEqual({ source: 'archive', kind: 'album', id: item.path, snapshot: item });
+    expect([trackFavourite(served), albumFavourite(item)].every((favourite) => isFavourite({ ...favourite, addedAt: 1, available: true }))).toBe(true);
+  });
+
   it('keys a track of the library by its path', () => {
     expect(trackFavourite(track)).toEqual({ source: 'local', kind: 'track', id: '/music/a.flac', snapshot: track });
   });

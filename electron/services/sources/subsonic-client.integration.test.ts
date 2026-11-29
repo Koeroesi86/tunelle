@@ -79,7 +79,7 @@ describe('the Subsonic client against a server', () => {
   it('plays a range of a track through the route, and has no audio for a file that the server does not have', async () => {
     const port = await listen(createHttpServer(subsonic));
     const client = createSubsonicClient(serverOf(`http://127.0.0.1:${port}`), 'sesame', 'Tunelle/test');
-    const sources = { clientOf: async () => client };
+    const sources = { playerOf: async () => client };
     const ask = (id: string, headers: Record<string, string> = {}) =>
       serveSource('audio', `subsonic:${serverId}:${id}`, new Request('tunelle://app/source/audio', { headers }), sources);
 

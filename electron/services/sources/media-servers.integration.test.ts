@@ -101,7 +101,7 @@ describe.each(kinds)('the $kind client against a server', ({ kind, answer, clien
   it('plays a range of a track through the route, and has no audio for a file that the server does not have', async () => {
     const client = clientOf(await listen(createServer(answer)), 'sesame');
     const ask = (id: string, headers: Record<string, string> = {}) =>
-      serveSource('audio', `${kind}:${serverId}:${id}`, new Request('tunelle://app/source/audio', { headers }), { clientOf: async () => client });
+      serveSource('audio', `${kind}:${serverId}:${id}`, new Request('tunelle://app/source/audio', { headers }), { playerOf: async () => client });
 
     const part = await ask('song-1', { range: 'bytes=5-9' });
     expect(part.status).toBe(206);
@@ -115,7 +115,7 @@ describe.each(kinds)('the $kind client against a server', ({ kind, answer, clien
   it('answers that a server that has stopped is not there, and does not hang', async () => {
     const server = createServer(answer);
     const client = clientOf(await listen(server), 'sesame');
-    const ask = () => serveSource('audio', `${kind}:${serverId}:song-1`, new Request('tunelle://app/source/audio'), { clientOf: async () => client });
+    const ask = () => serveSource('audio', `${kind}:${serverId}:song-1`, new Request('tunelle://app/source/audio'), { playerOf: async () => client });
     expect(await (await ask()).text()).toBe(audio.toString());
 
     server.close();

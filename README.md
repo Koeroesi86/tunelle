@@ -70,6 +70,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Servers of the user: load and rate limits](docs/app/sources-limits.md)
 - [Jellyfin servers](docs/app/jellyfin.md)
 - [Plex servers](docs/app/plex.md)
+- [The Internet Archive](docs/app/internet-archive.md)
 - [Measuring the battery use](docs/development/battery.md)
 - [Library notifications](docs/app/library-notifications.md)
 - [Calls on the library folders](docs/app/mount-guard.md)

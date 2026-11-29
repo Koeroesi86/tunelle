@@ -190,7 +190,7 @@ describe('the streaming decode of radio stations and server tracks', () => {
     const client = { stream: vi.fn(async () => new Response(new Uint8Array(alac))) };
     const serverId = '5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11';
     const ask = (headers: Record<string, string> = {}) => new Request('tunelle://app/source/audio?codec=ALAC&bitDepth=16', { headers: { ...headers } });
-    const sources = { clientOf: async () => client as never };
+    const sources = { playerOf: async () => client as never };
 
     const whole = await serveSource('audio', `subsonic:${serverId}:song-1`, ask(), sources);
     const file = path.join(temp, 'alac.wav');
@@ -208,7 +208,7 @@ describe('the streaming decode of radio stations and server tracks', () => {
     const client = { stream: async () => new Response(new Uint8Array(body)) };
     const request = new Request(`tunelle://app/source/audio?${new URLSearchParams({ codec: name })}`);
     const response = await serveSource('audio', `subsonic:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:${id}`, request, {
-      clientOf: async () => client as never,
+      playerOf: async () => client as never,
     });
     const file = path.join(temp, `${id}.served`);
     fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));

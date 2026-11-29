@@ -26,7 +26,7 @@ export const sourceCapabilities: Record<SourceKind, SourceCapabilities> = {
 };
 
 /** What a track of a server is called: `<source>:<serverId>:<id>`, the id is whatever the server calls the song and may hold a colon */
-export const sourcePathSchema = z
+const serverPathSchema = z
   .string()
   .regex(/^[a-z]+:[^:]+:.+$/)
   .transform((path) => {
@@ -34,9 +34,44 @@ export const sourcePathSchema = z
     return { source, serverId, id: id.join(':') };
   })
   .pipe(z.object({ source: sourceKindSchema, serverId: serverIdSchema, id: z.string().max(512) }));
+
+/** A file name may hold a colon, and the folders it is in: only the first colon ends the identifier */
+const splitArchiveId = (id: string) => {
+  const [identifier, ...file] = id.split(':');
+  return { identifier, ...(file.length > 0 ? { file: file.join(':') } : {}) };
+};
+
+// the two end up in the path of an address, so no segment may lead out of it
+const archiveItemSchema = z.object({
+  identifier: z.string().regex(/^(?!\.)[\w.-]+$/),
+  file: z
+    .string()
+    .refine((file) => file.split('/').every((segment) => !['', '.', '..'].includes(segment)))
+    .optional(),
+});
+
+/** The id of the Internet Archive: `<identifier>[:<file>]`, without a file it names the item, for its album and cover */
+export const archiveIdSchema = z.string().max(512).transform(splitArchiveId).pipe(archiveItemSchema);
+
+const archivePrefix = 'archive:';
+
+/** A service has no server of the user, so its path is `archive:<id>` and its name stands where a server has its id. See docs/app/sources.md */
+const archivePathSchema = z
+  .string()
+  .startsWith(archivePrefix)
+  .transform((path) => ({ source: 'archive', serverId: 'archive', id: path.slice(archivePrefix.length) }))
+  .pipe(
+    z.object({
+      source: z.literal('archive'),
+      serverId: z.literal('archive'),
+      id: z.string().refine((id) => archiveIdSchema.safeParse(id).success),
+    })
+  );
+
+export const sourcePathSchema = z.union([serverPathSchema, archivePathSchema]);
 export type SourceRef = z.infer<typeof sourcePathSchema>;
 
-export const toSourcePath = ({ source, serverId, id }: SourceRef) => `${source}:${serverId}:${id}`;
+export const toSourcePath = ({ source, serverId, id }: SourceRef) => (source === 'archive' ? `${archivePrefix}${id}` : `${source}:${serverId}:${id}`);
 
 const httpUrl = z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, ''));
 

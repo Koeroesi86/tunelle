@@ -81,4 +81,20 @@ describe('the sources', () => {
   it('lists the servers of the store', () => {
     expect(createSources('/user-data', 'Tunelle/1.0').list).toBe(store.list);
   });
+
+  it('plays a service by its name, without asking the stored servers', async () => {
+    const sources = createSources('/user-data', 'Tunelle/1.0');
+
+    const player = await sources.playerOf('archive');
+
+    expect(player).toMatchObject({ stream: expect.any(Function), cover: expect.any(Function), tracksOf: expect.any(Function) });
+    expect(await sources.playerOf('archive')).toBe(player);
+    expect(store.get).not.toHaveBeenCalled();
+  });
+
+  it('plays a stored server by its id', async () => {
+    const sources = createSources('/user-data', 'Tunelle/1.0');
+
+    expect(await sources.playerOf(server.id)).toBe(await sources.clientOf(server.id));
+  });
 });

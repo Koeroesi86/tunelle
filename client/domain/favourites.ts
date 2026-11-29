@@ -10,9 +10,12 @@ const text = z.string();
 
 // what the player can show of each kind of favourite, a favourite of another source (saved by a newer version) is left out
 const showableSchema = z.discriminatedUnion('type', [
-  z.looseObject({ type: z.literal(['local/track', 'subsonic/track', 'jellyfin/track', 'plex/track']), snapshot: z.looseObject({ path: text }) }),
   z.looseObject({
-    type: z.literal(['local/album', 'subsonic/album', 'jellyfin/album', 'plex/album']),
+    type: z.literal(['local/track', 'subsonic/track', 'jellyfin/track', 'plex/track', 'archive/track']),
+    snapshot: z.looseObject({ path: text }),
+  }),
+  z.looseObject({
+    type: z.literal(['local/album', 'subsonic/album', 'jellyfin/album', 'plex/album', 'archive/album']),
     snapshot: z.looseObject({ id: text, path: text, title: text }),
   }),
   z.looseObject({ type: z.literal('radio/station'), snapshot: z.looseObject({ uuid: text, name: text }) }),
@@ -38,7 +41,7 @@ export const stationFavourite = (station: RadioStation): NewFavourite => ({ sour
 /** What names an item in the buttons of its row */
 export const rowLabelOf = (item: NewFavourite) => (item.kind === 'station' ? item.snapshot.name : trackLabel(item.snapshot));
 
-/** The source of what a path names: a server of the user, or the library */
+/** The source of what a path names: a server of the user, a service, or the library */
 const sourceOfPath = (path: string) => sourcePathSchema.safeParse(path).data?.source ?? 'local';
 
 /** An album of a server is named by its path, as its id is only one on that server */
