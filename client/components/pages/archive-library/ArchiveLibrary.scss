@@ -1,3 +1,6 @@
+@use '../../../styles/breakpoints' as *;
+@use '../../../styles/filter-chip' as *;
+
 // the page fills the area as the library of a server does: the toolbar stays, the view takes the rest
 .archiveLibrary {
   position: absolute;
@@ -13,6 +16,52 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 16px;
+
+    button,
+    select {
+      @include touch {
+        min-height: $touch-target;
+      }
+    }
+  }
+
+  // the search takes the left, the filters and the sort the right, also on a row of their own
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+
+  .lossless {
+    @include chip;
+  }
+
+  // a select drawn as a chip; the caret is two gradients so that it takes the colour of the text
+  .decade {
+    @include chip;
+    padding-right: 28px;
+    appearance: none;
+
+    // the background of the chip is a shorthand in each of its states, which would drop the caret
+    &,
+    &:hover,
+    &.limited {
+      background-image: linear-gradient(45deg, transparent 50%, currentcolor 50%), linear-gradient(135deg, currentcolor 50%, transparent 50%);
+      background-position:
+        calc(100% - 17px) center,
+        calc(100% - 12px) center;
+      background-size: 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    // the open list takes the background of the select, which is translucent: it gets a solid one of the theme
+    option {
+      color: var(--text);
+      background-color: var(--panel-solid);
+    }
   }
 
   .view {

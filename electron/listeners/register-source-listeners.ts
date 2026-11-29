@@ -43,7 +43,7 @@ const browseServer = async (client: SourceClient, request: Exclude<SourceBrowse,
 
 /** What answers a request: the Internet Archive, or the server it names; undefined for a server that is not known */
 const browserOf = async (sources: Sources, request: SourceBrowse) => {
-  if (request.what === 'archive') return () => sources.archive.search(request.collection, request.query, request.start, request.size);
+  if (request.what === 'archive') return () => sources.archive.search(request);
 
   const client = await sources.clientOf(request.serverId);
   return client ? () => browseServer(client, request) : undefined;
