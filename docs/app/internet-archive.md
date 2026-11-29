@@ -1,6 +1,14 @@
 # The Internet Archive
 
-Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music Archive and the public-domain audio of [archive.org](https://archive.org), with no account or key. It is a service, not a server of the user ([sources.md](sources.md#a-service)). The client, the routes and playback are there; **no page of the app shows it yet**.
+Part of [#533](https://github.com/Koeroesi86/tunelle/issues/533): the Live Music Archive and the public-domain audio of [archive.org](https://archive.org), with no account or key. It is a service, not a server of the user ([sources.md](sources.md#a-service)). Its page is in the Online group of the sidebar.
+
+## The page
+
+`client/components/pages/archive-library/`. It asks the Archive only while it is shown.
+
+- A search field and two choices, of which one is always on: **Live Music Archive** (the default) and **Public domain**. The items are album tiles, in pages; without a search they are the most downloaded ones. A search answer has no track data, so the format, the length of a track and its like button are on the album page.
+- An item opens the album page of a server, with `ArchiveCredit` under its tracks (`client/components/library/archive-credit/`): the credit, a link that opens the item on archive.org in the browser and, for a live show, the rights notice of its band, whole and as plain text, with a link to its collection.
+- The band of a live show is the first collection of the item that is not `etree`, `stream_only` or a `fav-*` list of a user.
 
 ## Terms
 
@@ -49,7 +57,11 @@ Checked against archive.org on 2026-11-29:
 - `length` is seconds (`96.98`) or `mm:ss`, `track` can be `1/17`, and `title` or `creator` can be a list.
 - The track numbers of a show can start again on each disc, so they order an item only when each file has its own; else the names do.
 
+## Testing
+
+`e2e/support/archive-server.ts` is a fake Archive of one live show on `http://127.0.0.1`; `TUNELLE_ARCHIVE_URL` points the app to it ([building.md](../development/building.md)). The host and redirect rule follows that address, so it holds for the fake too. The fake answers no `Range`: a track is downloaded whole before it plays, and the pass-through of the range is a unit test (`source-protocol.test.ts`). `e2e/functional/archive.spec.ts` finds the show, plays and seeks its FLAC track; the labels of the lossy formats are unit tests (`archive-client.test.ts`).
+
 ## Not verified
 
-- The tests run against a mocked `https`. The client alone was run once against archive.org on 2026-11-29: both searches, a show that may only be streamed, a public-domain item, a ranged download of each (206), a cover and a gone item.
+- The unit tests run against a mocked `https`, the end to end and accessibility tests against a fake Archive. The client alone was run once against archive.org on 2026-11-29: both searches, a show that may only be streamed, a public-domain item, a ranged download of each (206), a cover and a gone item.
 - Nothing from the real Archive was played in the running app, and no FLAC item was read from it.
