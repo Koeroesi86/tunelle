@@ -31,7 +31,9 @@ Claude Code hooks (`.claude/hooks/`, wired in `.claude/settings.json`, tested in
 
 ## Context
 
-Every call re-reads the whole session, so keep it small ([docs/development/claude-usage.md](docs/development/claude-usage.md)): one issue or pull request per session; read a part of a file (`grep -n`, `sed -n A,Bp`, Read with offset and limit), never `cat` several files; send a wide search or a long log to a subagent; run independent calls together; at a task boundary, or when a hook says the context is large, `/handoff` and `/clear`.
+Every call re-reads the whole session, so keep it small ([docs/development/claude-usage.md](docs/development/claude-usage.md)): one issue or pull request per session; read a part of a file (`grep -n`, `sed -n A,Bp`, Read with offset and limit), never `cat` several files; run independent calls together; at a task boundary, or when a hook says the context is large, `/handoff` and `/clear`.
+
+Delegate without being asked: a wide search to the `Explore` subagent, a CI failure to the `check-ci` skill, another long log to `log-reader`. Pass implementation to `code-writer` only when all hold: the plan is settled (what, where, how to tell it works), the task can be written down without the conversation, and it changes 3 or more files. Smaller edits stay in the session ([when and why](docs/development/claude-usage.md#subagents)).
 
 ## Conventions
 

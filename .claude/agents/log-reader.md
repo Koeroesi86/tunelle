@@ -1,6 +1,6 @@
 ---
 name: log-reader
-description: Reads a long log (CI run, test run, build, packaged app) and reports the root cause. Use it instead of reading the log in the main session. Reads only, fixes nothing.
+description: Reads a long log (CI run, test run, build, packaged app) and reports the root cause. Use proactively, instead of reading the log in the main session. Reads only, fixes nothing.
 tools: Read, Grep, Glob, Bash
 model: haiku
 ---

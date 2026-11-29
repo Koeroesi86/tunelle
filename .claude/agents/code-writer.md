@@ -1,6 +1,6 @@
 ---
 name: code-writer
-description: Writes code for a bug fix or a feature that is already described (what to change, where, and how to tell it works), with its tests and docs. Not for searches, logs, design decisions or review.
+description: Writes code for a bug fix or a feature that is already described (what to change, where, and how to tell it works), with its tests and docs. Use proactively when the plan is settled, the task can be written down without the conversation and it changes 3 or more files. Not for smaller edits, searches, logs, design decisions or review.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---

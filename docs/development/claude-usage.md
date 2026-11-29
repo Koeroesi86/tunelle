@@ -45,6 +45,12 @@ A subagent has its own context, so the files and logs it reads stay out of the m
 - `log-reader` (`haiku`, no edit tools): the root cause of a long CI, test or build log.
 - `code-writer` (`sonnet`): a fix or feature that is already described, with its tests, docs and checks; it commits only when the task says so.
 
+`CLAUDE.md` and the `description` of each agent say to delegate without being asked. This guides Claude and does not force it: no hook starts an agent. `code-writer` has conditions, as it starts cold and reads the code again, which for a small edit costs more than making it:
+
+- The plan is settled and the task can be written down (what, where, how to tell it works). A task that needs a design decision or the conversation stays in the session.
+- It changes 3 or more files. This limit is a judgement, not a measurement: move it when the usage shows otherwise.
+- One writer at a time in a checkout. The caller checks the report and `git diff --stat` and reads only what is in doubt, as reading it all again loses the saving.
+
 The model is the first of: the one named in the call, `model` of the agent file, `CLAUDE_CODE_SUBAGENT_MODEL`, the model of the session ([sub-agents](https://code.claude.com/docs/en/sub-agents)). The variable does not change `Explore`: it ran on `claude-sonnet-5-5`, not `haiku`, in the 5 transcripts that were kept (Claude Code 2.1.314 to 2.1.332, Nov 2026). To check, read `agentType` of `~/.claude/projects/<project>/<session>/subagents/agent-*.meta.json` and `message.model` in the `.jsonl` next to it.
 
 ## Scripts and the skill
