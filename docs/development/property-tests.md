@@ -7,6 +7,8 @@ What reads bytes that the app did not write is tested with [fast-check](https://
 | WAV and RF64, MP4 and FLAC slicers | `client/loudness/slicing/slicers.property.test.ts` | pieces or a `SliceError`, a bounded number of reads of ranges that are ranges; all the sound of a valid file |
 | RF64 and Wave64, DST length | `electron/library/reading/large-files.property.test.ts` | a finite length that is not negative, nothing, or an error with a text of the reader |
 | ICY metadata of a station | `electron/protocols/icy-metadata.property.test.ts` | the same audio and titles however the stream is cut into chunks |
+| Chains of an Ogg station | `electron/protocols/ogg-chains.property.test.ts` | every byte once and in order, and the same chains however the stream is cut |
+| ALAC configuration of MP4 and CAF | `electron/library/reading/read-alac-config.property.test.ts` | never throws; a depth and a rate or nothing; finds those of a valid file |
 | M3U, PLS and XSPF | `electron/library/playlists/formats/parse-playlist.property.test.ts` | never throws; each entry has a location, and a finite length or none; reads the locations the app writes |
 
 ## Seed and number of cases
