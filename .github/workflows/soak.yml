@@ -54,3 +54,33 @@ jobs:
           name: soak-${{ matrix.os }}
           path: playwright-report
           if-no-files-found: ignore
+
+  # no pull request waits for this run, so a scheduled one that does not pass opens an issue, or adds to the open one
+  report:
+    name: Report
+    needs: soak
+    # a timed out run, or one skipped as ffmpeg failed, has not passed either
+    if: ${{ always() && github.event_name == 'schedule' && needs.soak.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # to open the issue or to comment on it
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: The scheduled soak run failed
+        run: |
+          open=$(gh issue list --state open --label bug --limit 500 --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Failed again: $RUN"
+            exit
+          fi
+          printf '%s\n\n' \
+            '## Problem' "The weekly soak run did not pass: $RUN" \
+            '## Where it is in the code' '`soak.yml` in `.github/workflows/`, and `e2e/soak/`' \
+            '## Proposed fix' 'Not known yet: read the log of the run.' \
+            '## To check' '`gh workflow run soak.yml` passes on every system (docs/development/soak-run.md).' |
+            gh issue create --title "$TITLE" --label bug --body-file -

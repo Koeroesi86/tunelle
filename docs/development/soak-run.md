@@ -2,6 +2,8 @@
 
 `e2e/soak/` (`npm run soak` after `npm run build`) plays the built app for a long time and looks for what no shorter test shows: what builds up (`soak.spec.ts`) and what happens minutes into one radio stream (`radio.spec.ts`). `.github/workflows/soak.yml` runs both on Linux, macOS and Windows every Monday and by hand (`gh workflow run soak.yml`). They never run for a pull request.
 
+As no pull request waits for it, a scheduled run that does not pass (a failed, timed out or skipped `soak` job) opens the issue "The scheduled soak run failed" with the `bug` label, or comments on that issue while it is open (the `report` job). A run by hand does not. When a change has to run it or add to it is in `.claude/rules/tests.md`.
+
 ## The radio station
 
 `radio.spec.ts` plays one generated station, a FLAC stream sent in real time that the app decodes with its ffmpeg, for `SOAK_RADIO_MINUTES` (10 by default). It is there for a report of one channel going silent after some minutes of radio on macOS ([#591](https://github.com/Koeroesi86/tunelle/issues/591)). Every 30 s it takes all the windows the probe heard since the last time, so none is skipped, and fails when:

@@ -458,4 +458,13 @@ describe('workflows', () => {
     expect(workflows.filter(([, text]) => text.includes('/soak.yml'))).toEqual([]);
     expect(read('soak.yml')).toContain('npm run soak -- --global-timeout');
   });
+
+  it('soak.yml reports a scheduled run that does not pass in an issue, with that right on the job of the report alone', () => {
+    const [run, report] = read('soak.yml').split('\n  report:\n');
+
+    expect(report).toContain("if: ${{ always() && github.event_name == 'schedule' && needs.soak.result != 'success' }}");
+    expect(report).toMatch(/permissions:\n(?:\s+#.*\n)*\s+issues: write\n/);
+    expect(report).toContain('gh issue create');
+    expect(run).not.toContain('issues: write');
+  });
 });

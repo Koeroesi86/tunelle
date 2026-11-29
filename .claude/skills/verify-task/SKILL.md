@@ -24,6 +24,7 @@ Per requirement, tests: ✅ / ⚠️ / ❌ / N/A (reason). Read the tests, a tou
 
 Repository rules (`CLAUDE.md`), report only the ones that apply:
 - a test next to the code (`name.test.ts`) that fails without the change, for the success and the failure path; no fixed sleeps
+- each point of "When to extend the other tests" in `.claude/rules/tests.md` that applies to the diff (read it): property test for a reader of outside bytes, soak rounds for what can build up, perf scenario for scanning, startup or library lists
 - database change: a new file in `migrations/` (a shipped one is not edited), covered by `electron/migrations.test.ts`-style tests
 - main/renderer boundary: new IPC channel is wired in `electron/preload.ts`, `client/services/electron-api.ts` and `electron/listeners/setup-listeners.ts`
 - no `any`/casts, flat conditions, no dead comments; fallow suppressions have a reason; no new unused export or dependency
