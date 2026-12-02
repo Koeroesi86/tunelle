@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Git hook for a client without the Claude Code hooks (enable: git config core.hooksPath .githooks): no commit on master, no change of "version" in
+# package.json (the release workflow stamps it), no change of a migration that has shipped. See docs/development/local-agents.md.
+set -uo pipefail
+
+deny() { echo "pre-commit: blocked: $1" >&2; exit 1; }
+
+cd "$(git rev-parse --show-toplevel)"
+
+[ "$(git branch --show-current)" != master ] || deny "commit on a branch, master changes through pull requests only."
+
+git diff --cached -U0 -- package.json | grep -Eq '^[+-][[:space:]]*"version"' \
+  && deny "never edit version in package.json; scripts/release/version.js stamps it in the release workflow."
+
+git diff --cached --name-only --diff-filter=MD -- 'migrations/*.sql' | while read -r file; do
+  grep -q "\"$(basename "$file")\"" electron/database/migrations-checksums.json && echo "$file"
+done | grep -q . \
+  && deny "a migration that has shipped is not changed; add a new migration with the next number instead."
+
+exit 0

@@ -16,3 +16,5 @@ playwright-report
 .stryker-tmp
 reports
 electron/schemas/database
+
+.env
