@@ -57,6 +57,8 @@ It runs `scripts/local-agents/mcp-commands.ts` (MCP over stdin and stdout) and o
 
 A general shell server gives the model the run of the machine; add one only when you accept that. Then tell the model to read `AGENTS.md` and the `SKILL.md` of the skill.
 
+A model with a shell tool of its own (Bionic, LM Studio) hits the same problem there: `npx: command not found`, because the client does not load your shell profile. [`.claude/configs/with-node.sh`](../../.claude/configs/with-node.sh) finds Node (the newest 24 of nvm, then any nvm version, fnm, volta, then the `PATH`) and runs the command with it: `.claude/configs/with-node.sh npx tsx scripts/checks/verify.ts`. It exits 127 with a message when it finds no Node. `AGENTS.md` and the `verify-change` skill tell the model to use it, and the `run_check` tool needs none of this.
+
 ## Git hooks
 
 The Claude Code hooks block a push to `master`, a changed `version` and a changed migration that has shipped. For any other client the same rules are git hooks in [`.githooks/`](../../.githooks), which you switch on once per checkout:

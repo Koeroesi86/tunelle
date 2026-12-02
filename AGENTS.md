@@ -33,6 +33,7 @@ Load the LM Studio preset for the step first: `implement` for editing and runnin
 
 - Once per checkout: `git config core.hooksPath .githooks` (the git hooks keep the rules below for a push to `master`, `version`, shipped migrations, and run lint and typecheck before a push).
 - Without a shell, run the checks through the command server (`.claude/configs/mcp-commands.sh`, tool `run_check` with `verify`).
+- With a shell, `node`, `npm` or `npx` may be missing from the `PATH` (a desktop client has no nvm): put `.claude/configs/with-node.sh` in front of the command, for example `.claude/configs/with-node.sh npx tsx scripts/checks/verify.ts`.
 - Never push to `master`, never skip the git hooks (`--no-verify`), never `prettier --write` (use `npm run lint:fix`).
 - Never edit `version` of `package.json` or a migration that has shipped.
 - A comment block is at most 4 lines; longer reasoning goes into `docs/`.

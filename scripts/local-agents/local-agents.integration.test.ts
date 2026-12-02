@@ -144,3 +144,33 @@ describe.skipIf(!hasTools)('mcp-commands', () => {
     expect(call.result).toMatchObject({ isError: false, content: [{ type: 'text', text: expect.stringContaining('exit code 0') }] });
   }, 60_000);
 });
+
+describe.skipIf(!hasTools)('with-node.sh', () => {
+  let home: string;
+
+  const fakeNode = (...path: string[]) => {
+    const bin = join(home, ...path);
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'node'), '#!/bin/sh\n');
+    chmodSync(join(bin, 'node'), 0o755);
+  };
+  const run = (...command: string[]) =>
+    spawnSync('sh', [join(root, '.claude', 'configs', 'with-node.sh'), ...command], { encoding: 'utf8', env: { HOME: home, PATH: '/usr/bin:/bin' } });
+
+  beforeAll(() => {
+    home = mkdtempSync(join(tmpdir(), 'with-node-'));
+  });
+  afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+  it('puts the newest Node 24 of nvm in front of the PATH', () => {
+    fakeNode('.nvm', 'versions', 'node', 'v24.2.0', 'bin');
+    fakeNode('.nvm', 'versions', 'node', 'v24.10.0', 'bin');
+    fakeNode('.nvm', 'versions', 'node', 'v26.0.0', 'bin');
+    expect(run('sh', '-c', 'command -v node').stdout.trim()).toBe(join(home, '.nvm', 'versions', 'node', 'v24.10.0', 'bin', 'node'));
+  });
+
+  it('passes the exit code of the command on and needs a command', () => {
+    expect(run('sh', '-c', 'exit 3').status).toBe(3);
+    expect(run().status).toBe(2);
+  });
+});
