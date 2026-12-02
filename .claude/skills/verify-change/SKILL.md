@@ -5,6 +5,8 @@ model: sonnet
 allowed-tools: Read, Bash, Skill
 ---
 
+Local model only (LM Studio, Bionic; a Claude model skips this): first call the `load_preset` tool with `implement` (with a shell: `npx tsx scripts/local-agents/lm-preset.ts implement`) and send the `reasoning` value it prints with each request.
+
 Run what `CLAUDE.md` requires before something is called done. The report feeds the Verification and **Not verified** sections of the pull request (`open-pr`).
 
 ## Checks
