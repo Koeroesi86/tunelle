@@ -57,20 +57,23 @@ git config core.hooksPath .githooks
 
 A client that skips git hooks skips these; the checks of the pull request still run.
 
-## Power limit
+## Power limit and clock cap
 
-Local inference runs the GPU at full power. `GPU_POWER_LIMIT` in `.env` (whole watts, empty means off; `.env.example` says how to pick one; `.env` is not committed) is applied by [`gpu-power.sh`](../../.claude/configs/gpu-power.sh), NVIDIA only, with `sudo`:
+Local inference runs the GPU at full power. `GPU_POWER_LIMIT` (whole watts) and `GPU_CLOCK_LIMIT` (MHz) in `.env` (empty means off; `.env.example` says how to pick them; `.env` is not committed) are applied by [`gpu-power.sh`](../../.claude/configs/gpu-power.sh), NVIDIA only, with `sudo`:
 
 | Command | Does |
 |---|---|
-| `gpu-power.sh on` | saves the current limit once, applies `GPU_POWER_LIMIT` |
-| `gpu-power.sh off` | restores the saved limit |
-| `gpu-power.sh status` | current limit, configured value, saved original |
+| `gpu-power.sh on` | saves the current limit once and applies `GPU_POWER_LIMIT`; caps the clock at `GPU_CLOCK_LIMIT` |
+| `gpu-power.sh off` | restores the saved limit, removes the clock cap |
+| `gpu-power.sh status` | current limit and clock, configured values, saved original |
 
-`sudo` asks for a password on the terminal, which a desktop client can not answer. Allow only this command without one (`sudo visudo -f /etc/sudoers.d/nvidia-power-limit`; `command -v nvidia-smi` shows the path, and `*` allows any watts, which is fine on your own machine):
+A laptop GPU often locks the power limit in its firmware: `nvidia-smi -pl 55` prints "not supported ... moving on" and exits 0, and `nvidia-smi --query-gpu=power.limit` says `[N/A]`. The script reads the limit back and fails with a message then. The clock cap (`nvidia-smi -lgc 0,<MHz>`) usually still works (tried on an RTX laptop GPU: 1980 MHz down to 1395 MHz with `GPU_CLOCK_LIMIT=1400`); lower clocks mean less power and heat, with less speed. Try it by hand first and undo it with `sudo nvidia-smi -rgc`.
+
+`sudo` asks for a password on the terminal, which a desktop client can not answer. Allow only these commands without one (`sudo visudo -f /etc/sudoers.d/nvidia-power-limit`; `command -v nvidia-smi` shows the path, and `*` allows any value, which is fine on your own machine; leave out the line you do not use):
 
 ```
 youruser ALL=(root) NOPASSWD: /usr/bin/nvidia-smi -pl *
+youruser ALL=(root) NOPASSWD: /usr/bin/nvidia-smi -lgc *, /usr/bin/nvidia-smi -rgc
 ```
 
 [`local-agent.sh`](../../.claude/configs/local-agent.sh) wraps a client: `.claude/configs/local-agent.sh <command>` applies the limit, runs the command, restores the limit when it ends (also after a crash or Ctrl-C) and passes the exit code on. It is for a client that stays in the foreground. A desktop launcher that detaches at once ends the wrapper at once, and the limit with it: use `on` before and `off` after the session by hand (`AGENTS.md` tells local agents the same). The limit resets on reboot.

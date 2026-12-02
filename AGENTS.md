@@ -9,8 +9,8 @@ Entry point for any coding agent, local models included. It is short on purpose:
 ```sh
 .claude/configs/local-agent.sh <client command>   # applies the limit, runs a client that stays in the foreground, restores the limit when it ends
 # or by hand, for a client that detaches:
-.claude/configs/gpu-power.sh on    # before the first model call: applies GPU_POWER_LIMIT from .env (empty = no throttling)
-.claude/configs/gpu-power.sh off   # after the last one, also when the task failed: restores the saved limit
+.claude/configs/gpu-power.sh on    # before the first model call: applies GPU_POWER_LIMIT and GPU_CLOCK_LIMIT from .env (empty = no throttling)
+.claude/configs/gpu-power.sh off   # after the last one, also when the task failed: restores the saved limit and removes the clock cap
 ```
 
 ## Read on demand
