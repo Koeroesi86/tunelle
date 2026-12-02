@@ -282,7 +282,7 @@
     "webpack-dev-server": "^6.1.0"
   },
   "overrides": {
-    "tar": "^7.5.22",
+    "tar": "^8.0.5",
     "xmldom": "npm:@xmldom/xmldom@^0.9.12",
     "glob@13": "^14.0.2",
     "minimatch@10": "^11.0.1",
