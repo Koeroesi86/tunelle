@@ -20,6 +20,7 @@ import type { PowerSavingMode } from '@shared/schemas/settings';
 import type { DiscoveredServer, PlexAccount, SourceBrowse, SourceBrowseResult, SourceServerInfo } from '@shared/schemas/sources';
 import type { PersistedSettings } from './persisted-settings';
 import type { FavouritesOrder, FavouritesSource, LibraryView, NavigationGroup, OnlineGroup, OnlineView, OpenGroup, Tab } from '../domain/navigation';
+import type { CustomFfmpegSettings } from './services/custom-ffmpeg-settings';
 
 export type { PersistedSettings };
 
@@ -309,3 +310,15 @@ export type AppAction =
 
 export const isAppAction = (action: unknown): action is AppAction =>
   typeof action === 'object' && action !== null && 'type' in action && typeof action.type === 'string';
+
+/** Redux actions for custom FFmpeg settings */
+export const CustomFfmpegActionTypes = {
+  OPEN_FFMPEG_DIALOG: 'OPEN_FFMPEG_DIALOG',
+  RESET_FFMPEG_TO_BUNDLED: 'RESET_FFMPEG_TO_BUNDLED',
+  SET_CUSTOM_FFMPEG_PATH: 'SET_CUSTOM_FFMPEG_PATH',
+} as const;
+
+export type CustomFfmpegAction =
+  | { type: typeof CustomFfmpegActionTypes.OPEN_FFMPEG_DIALOG }
+  | { type: typeof CustomFfmpegActionTypes.RESET_FFMPEG_TO_BUNDLED }
+  | { type: typeof CustomFfmpegActionTypes.SET_CUSTOM_FFMPEG_PATH; path?: string };

@@ -8,6 +8,7 @@ import type { AppWindows } from '@shared/types/global';
 import { directoryUrlSchema } from './electron/schemas/environment';
 import getAppDataPath from './electron/utils/app-data-path';
 import { readUpdatePreference, saveUpdatePreference } from './electron/services/updates/update-preference';
+import { readCustomFfmpegSettings, saveCustomFfmpegSettings } from './electron/services/custom-ffmpeg-settings';
 import { isMeteredConnection } from './electron/services/updates/metered-connection';
 import { askOnSplash } from './electron/services/updates/splash-confirm';
 import { copyOldLibrary, copyOldUserData, getAppName } from './electron/utils/user-data';
