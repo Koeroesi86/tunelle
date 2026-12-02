@@ -20,6 +20,21 @@ A suggestion, not a setting. The small model fits the skills that run a command 
 
 `handoff` is for Claude Code (it ends a session with `/clear`) and has no local use.
 
+## Presets: context and thinking
+
+The quant (qwen3.5-9b: Q4_K_S) is the file you load, and the client does not pick it. The context length, the offload and the reasoning budget are load settings of LM Studio: they apply when the model is loaded, so a client such as Bionic cannot change them per skill. Save two presets in LM Studio and load the one for the step before you start the skill (the same weights, so a reload takes seconds).
+
+| Setting | `implement` (editing code, `check-ci`, `verify-change`) | `verify` (`verify-task`, `task-gaps`, `open-pr`) |
+|---|---|---|
+| Context Length | 16000 | 32000 (lower it when the load fails or VRAM is full) |
+| Reasoning Budget | on, 512 | on, 4096 to 8192 |
+| Temperature | 0.2 to 0.6 | 0.2 to 0.6 |
+| GPU Offload | maximum | maximum that fits (a large model keeps the rest in RAM) |
+| Flash Attention, K and V cache type | on, Q8_0 | on, Q8_0 |
+| CPU Thread Pool Size | 4 | 4 |
+
+Do not leave Context Length at the maximum of the model (128000 and more): the KV cache is allocated at load, it fills the RAM and the VRAM, and every prompt gets slower. Check with `nvidia-smi --query-gpu=memory.used --format=csv` after the load: when the model is fully offloaded, `llama-server` in `top` stays well below 400% CPU. A reasoning budget that is too large is paid in generated tokens before the answer; the text in "Reasoning Budget Message" is what the server injects when the budget runs out. Whether a model such as qwen3.5 accepts a budget of 0 or a `/no_think` in the system prompt differs by model, so try it with one prompt.
+
 ## Give the model the repository
 
 A client such as Bionic or LM Studio takes MCP servers (Bionic: Custom MCP, connection "On this computer"). Without one the model cannot read files:
