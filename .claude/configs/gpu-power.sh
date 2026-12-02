@@ -41,6 +41,8 @@ case "${1:-status}" in
     readable
     [ -f "$state" ] || { mkdir -p "$(dirname "$state")"; current > "$state"; }
     set_limit "$limit"
+    # nvidia-smi exits 0 with "not supported ... moving on" when the firmware locks the limit
+    [ "$(current)" = "$limit" ] || { rm "$state"; echo "the limit is still $(current) W: this GPU does not accept \`nvidia-smi -pl\` (firmware lock)" >&2; exit 1; }
     echo "GPU power limit $(cat "$state") W -> $limit W, run \`gpu-power.sh off\` when the agent is done"
     ;;
   off)
