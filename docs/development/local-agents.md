@@ -22,18 +22,17 @@ A suggestion, not a setting. The small model fits the skills that run a command 
 
 ## Presets: context and thinking
 
-The quant (qwen3.5-9b: Q4_K_S) is the file you load, and the client does not pick it. The context length, the offload and the reasoning budget are load settings of LM Studio: they apply when the model is loaded, so a client such as Bionic cannot change them per skill. Save two presets in LM Studio and load the one for the step before you start the skill (the same weights, so a reload takes seconds).
+The quant (qwen3.5-9b: Q4_K_S) is the file you load, and the client does not pick it. The context length is a load setting of LM Studio and Bionic, so something has to load the model again when the step changes. `npx tsx scripts/local-agents/lm-preset.ts implement|verify` does it through the native REST API of the server (`POST /api/v1/models/load` and `unload`; the `lms` CLI does not find the server of Bionic): it unloads the other model, loads the one of the step with flash attention on, and does nothing when that model already has the context. The command server offers the same as the tool `load_preset`, for a client without a shell. Nothing runs it by itself: the five skills (`check-ci`, `verify-change`: `implement`; `open-pr`, `task-gaps`, `verify-task`: `verify`) start with a line for a local model that tells it to load its preset, and `AGENTS.md` says the same, so it depends on the model following the instruction. A load takes 3 to 12 seconds.
 
 | Setting | `implement` (editing code, `check-ci`, `verify-change`) | `verify` (`verify-task`, `task-gaps`, `open-pr`) |
 |---|---|---|
+| Model | qwen3.5-9b@q4_k_s | gemma-4-26b |
 | Context Length | 16000 | 32000 (lower it when the load fails or VRAM is full) |
-| Reasoning Budget | on, 512 | on, 4096 to 8192 |
-| Temperature | 0.2 to 0.6 | 0.2 to 0.6 |
-| GPU Offload | maximum | maximum that fits (a large model keeps the rest in RAM) |
-| Flash Attention, K and V cache type | on, Q8_0 | on, Q8_0 |
-| CPU Thread Pool Size | 4 | 4 |
+| `reasoning` of each request | `off` | `on` |
 
-Do not leave Context Length at the maximum of the model (128000 and more): the KV cache is allocated at load, it fills the RAM and the VRAM, and every prompt gets slower. Check with `nvidia-smi --query-gpu=memory.used --format=csv` after the load: when the model is fully offloaded, `llama-server` in `top` stays well below 400% CPU. A reasoning budget that is too large is paid in generated tokens before the answer; the text in "Reasoning Budget Message" is what the server injects when the budget runs out. Whether a model such as qwen3.5 accepts a budget of 0 or a `/no_think` in the system prompt differs by model, so try it with one prompt.
+The URL (`LM_STUDIO_URL`, default `http://localhost:1234`), the model (a part of its name, with `@quant` when two files share a name), the context and the reasoning can be changed per step in `.env` (`.env.example` lists the names). The script only writes the result: the reasoning is not a load setting but a field of each request (`"reasoning": "off"` on `POST /api/v1/chat`; an OpenAI-style client sends it as it can), and the model must be told it. Tried on the server of Bionic: every model of the list accepts only `off` and `on` (`high` is refused, `reasoning_effort` is an unknown key); `off` gave `reasoning_output_tokens: 0`, and gemma-4-26b with `on` answered at 26 tokens/s with the 32000 context loaded. The load call has no field for the reasoning budget, the temperature or the K and V cache type: they stay at what you saved for the model in the app (Temperature 0.2 to 0.6, K and V cache Q8_0, CPU Thread Pool Size 4, Reasoning Budget 512 to 4096 are the values that worked).
+
+A request for a model that is not loaded makes the server load it with the saved defaults (a context of 128000 and more for these models) or fail: load the preset first. Do not leave Context Length at the maximum of the model: the KV cache is allocated at load, it fills the RAM and the VRAM, and every prompt gets slower. Check with `nvidia-smi --query-gpu=memory.used --format=csv` after the load: when the model is fully offloaded, `llama-server` in `top` stays well below 400% CPU. Gemma-4-26b is 15 GB and does not fit 8 GB of VRAM: it runs partly on the CPU, which is warmer than the 9B.
 
 ## Give the model the repository
 

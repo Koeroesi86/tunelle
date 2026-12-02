@@ -95,6 +95,7 @@ describe('tools', () => {
     ['git_log', { limit: 500 }],
     ['ci_failure', { run: '1; ls' }],
     ['ci_failure', { run: 'https://github.com/x/y/actions/runs/1' }],
+    ['load_preset', { name: 'rm' }],
   ] as const)('%s rejects %j and runs nothing', async (name, input) => {
     await expect(tools[name].run(input)).rejects.toThrow();
     expect(spawn).not.toHaveBeenCalled();

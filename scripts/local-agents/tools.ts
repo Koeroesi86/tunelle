@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import { z } from 'zod';
+import { loadEnvironment, loadPreset, presetName } from './lm-preset';
 
 // The commands a local model may run through scripts/local-agents/mcp-commands.ts: a fixed list, each with a fixed shape (no shell, no free arguments).
 // See docs/development/local-agents.md.
@@ -44,6 +45,8 @@ const tool = <S extends z.ZodType>(description: string, schema: S, command: (inp
   run: async (input: unknown) => runCommand(command(schema.parse(input))),
 });
 
+const presetInput = z.object({ name: presetName });
+
 export const tools = {
   run_check: tool(
     'Run one check of the repository and return the end of its output: lint, lint_fix (ESLint with Prettier), fallow, typecheck, test, test_integration, or verify (all required checks in order).',
@@ -70,4 +73,18 @@ export const tools = {
     z.object({ run: z.string().regex(/^\d+$/).optional() }),
     ({ run }) => ['npx', 'tsx', 'scripts/checks/ci-failure.ts', ...(run ? [run] : [])]
   ),
+  load_preset: {
+    description:
+      'Load the model of a step into LM Studio or Bionic with its context length: implement (editing code, checks) or verify (verify-task, task-gaps, open-pr). Answers which "reasoning" value to send with each request.',
+    inputSchema: z.toJSONSchema(presetInput),
+    run: async (input: unknown) => {
+      const { name } = presetInput.parse(input);
+      loadEnvironment();
+
+      return loadPreset(name).then(
+        (text) => ({ text, isError: false }),
+        (error: unknown) => ({ text: error instanceof Error ? error.message : String(error), isError: true })
+      );
+    },
+  },
 };

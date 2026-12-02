@@ -13,7 +13,7 @@ Entry point for any coding agent, local models included. It is short on purpose:
 .claude/configs/gpu-power.sh off   # after the last one, also when the task failed: restores the saved limit and removes the clock cap
 ```
 
-Load the LM Studio preset for the step first: `implement` for editing and running checks, `verify` for `verify-task`, `task-gaps` and `open-pr` (context and reasoning budget in `docs/development/local-agents.md`).
+Load the model of the step first: `npx tsx scripts/local-agents/lm-preset.ts implement` for editing and running checks, `verify` for `verify-task`, `task-gaps` and `open-pr` (or the `load_preset` tool without a shell), and send the `reasoning` value it prints with each request (details in `docs/development/local-agents.md`).
 
 ## Read on demand
 

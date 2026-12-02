@@ -6,6 +6,8 @@ model: sonnet
 allowed-tools: Read, Bash
 ---
 
+Local model only (LM Studio, Bionic; a Claude model skips this): first call the `load_preset` tool with `verify` (with a shell: `npx tsx scripts/local-agents/lm-preset.ts verify`) and send the `reasoning` value it prints with each request.
+
 Open a pull request for the current branch, applying the rules of `CLAUDE.md` in this order.
 
 ## Before pushing
