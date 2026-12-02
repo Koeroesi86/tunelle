@@ -16,6 +16,11 @@ current() {
   nvidia-smi --query-gpu=power.limit --format=csv,noheader,nounits | head -n 1 | cut -d. -f1
 }
 
+# a laptop GPU often reports [N/A]: that is not a limit that can be saved or restored
+readable() {
+  [[ "$(current)" =~ ^[1-9][0-9]*$ ]] || { echo "nvidia-smi does not report a power limit ($(current)): this GPU probably does not support \`nvidia-smi -pl\`" >&2; exit 1; }
+}
+
 set_limit() {
   # sudo gets the terminal, so it can ask for a password
   sudo nvidia-smi -pl "$1" >/dev/null
@@ -28,12 +33,14 @@ case "${1:-status}" in
     [ -n "$limit" ] || { echo "GPU_POWER_LIMIT is empty, not throttling"; exit 0; }
     [[ "$limit" =~ ^[1-9][0-9]*$ ]] || { echo "GPU_POWER_LIMIT must be a whole number of watts" >&2; exit 1; }
     # keep the first saved value, so a second `on` does not store the throttled limit as the original
+    readable
     [ -f "$state" ] || { mkdir -p "$(dirname "$state")"; current > "$state"; }
     set_limit "$limit"
     echo "GPU power limit $(cat "$state") W -> $limit W, run \`gpu-power.sh off\` when the agent is done"
     ;;
   off)
     [ -f "$state" ] || { echo "nothing to restore"; exit 0; }
+    [[ "$(cat "$state")" =~ ^[1-9][0-9]*$ ]] || { rm "$state"; echo "saved limit was not a number, dropped it" >&2; exit 1; }
     set_limit "$(cat "$state")"
     echo "GPU power limit back to $(cat "$state") W"
     rm "$state"
