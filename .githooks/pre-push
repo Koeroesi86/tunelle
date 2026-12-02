@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Git hook for a client without the Claude Code hooks (enable: git config core.hooksPath .githooks): never a push to master, and the cheap checks of CI
+# (lint and typecheck) before any other push. See docs/development/local-agents.md.
+set -uo pipefail
+
+while read -r _ _ remote_ref _; do
+  [ "$remote_ref" != refs/heads/master ] || { echo "pre-push: blocked: never push to master, open a pull request from a branch." >&2; exit 1; }
+done
+
+# Claude Code runs the same checks in push-gate.sh before the push
+[ -z "${CLAUDECODE:-}" ] || exit 0
+
+cd "$(git rev-parse --show-toplevel)"
+for check in lint typecheck; do
+  npm run --silent "$check" || { echo "pre-push: blocked: npm run $check fails." >&2; exit 1; }
+done
