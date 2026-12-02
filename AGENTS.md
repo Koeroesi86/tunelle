@@ -1,0 +1,37 @@
+# Agent instructions
+
+Entry point for any coding agent, local models included. It is short on purpose: read the linked file for a topic only when the task touches it.
+
+`CLAUDE.md` is the source of truth for the checks, the conventions and the pull request rules. Read it first; do not copy its rules anywhere else.
+
+## Before and after a local model session
+
+```sh
+.claude/configs/local-agent.sh <client command>   # applies the limit, runs a client that stays in the foreground, restores the limit when it ends
+# or by hand, for a client that detaches:
+.claude/configs/gpu-power.sh on    # before the first model call: applies GPU_POWER_LIMIT from .env (empty = no throttling)
+.claude/configs/gpu-power.sh off   # after the last one, also when the task failed: restores the saved limit
+```
+
+## Read on demand
+
+| Task touches | Read |
+|---|---|
+| anything (checks, layout, conventions, pull requests) | `CLAUDE.md` |
+| tests | `.claude/rules/tests.md`, then `docs/development/unit-tests.md` |
+| `client/**` | `.claude/rules/client.md` |
+| `migrations/**` | `.claude/rules/migrations.md` |
+| the `tunelle://app` protocol | `.claude/rules/protocol.md` |
+| `.github/**` | `.claude/rules/workflows.md` |
+| releases, packaging | `.claude/rules/releases.md` |
+| LM Studio, Bionic, models per skill, power limit | `docs/development/local-agents.md` |
+| a workflow with a skill (`check-ci`, `open-pr`, `task-gaps`, `verify-change`, `verify-task`) | `.claude/skills/<name>/SKILL.md` |
+
+## Hard rules (the Claude Code hooks enforce them, a local client has to keep them itself)
+
+- Once per checkout: `git config core.hooksPath .githooks` (the git hooks keep the rules below for a push to `master`, `version`, shipped migrations, and run lint and typecheck before a push).
+- Without a shell, run the checks through the command server (`.claude/configs/mcp-commands.sh`, tool `run_check` with `verify`).
+- Never push to `master`, never skip the git hooks (`--no-verify`), never `prettier --write` (use `npm run lint:fix`).
+- Never edit `version` of `package.json` or a migration that has shipped.
+- A comment block is at most 4 lines; longer reasoning goes into `docs/`.
+- Before saying a change is done: `npx tsx scripts/checks/verify.ts`, and say which checks you did not run (the **Not verified:** section of the pull request).
