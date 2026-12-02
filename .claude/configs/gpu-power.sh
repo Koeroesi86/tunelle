@@ -12,8 +12,12 @@ if [ -z "${GPU_POWER_LIMIT+x}" ] && [ -f "$root/.env" ]; then
 fi
 limit="${GPU_POWER_LIMIT:-}"
 
+# newer drivers answer [N/A] to the power.limit query and list the limit under "GPU Ceiling Power Limit" of `-q -d POWER`
 current() {
-  nvidia-smi --query-gpu=power.limit --format=csv,noheader,nounits | head -n 1 | cut -d. -f1
+  local value
+  value="$(nvidia-smi --query-gpu=power.limit --format=csv,noheader,nounits | head -n 1 | cut -d. -f1)"
+  [[ "$value" =~ ^[1-9][0-9]*$ ]] || value="$(nvidia-smi -q -d POWER | awk '/Current Power Limit/ && $NF == "W" { print $(NF-1); exit }' | cut -d. -f1)"
+  echo "$value"
 }
 
 # a laptop GPU often reports [N/A]: that is not a limit that can be saved or restored
