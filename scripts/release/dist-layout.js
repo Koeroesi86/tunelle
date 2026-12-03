@@ -14,7 +14,12 @@ const resources = {
   linux: 'resources',
   darwin: 'Tunelle.app/Contents/Resources',
   win32: 'resources'
-}
+};
+const electronResources = {
+  linux: 'resources',
+  darwin: 'Tunelle.app/Contents/Resources',
+  win32: 'resources'
+};
 
 const unpackedFolder = (platform, arch) => `dist/${unpackedFolders[platform](arch)}`
 

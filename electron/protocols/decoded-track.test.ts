@@ -24,7 +24,7 @@ vi.mock('fs/promises', async () => ({
 }));
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
 vi.mock('./probe-audio', () => ({ probeFormat: vi.fn() }));
-vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app/dist', isPackaged: false } }));
+vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app', isPackaged: false } }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
 const cache = cacheFolder('whole-decodes');
@@ -79,7 +79,7 @@ describe('decodeTrack', () => {
     await decodeTrack(source, format, signal());
 
     const [program, args] = vi.mocked(spawn).mock.calls[0] as unknown as [string, string[]];
-    expect(program).toBe(path.join('/app', '.cache', 'ffmpeg', 'install', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'));
+    expect(program).toBe(path.join('/app', '..', '.cache', 'ffmpeg', 'install', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'));
     expect(args).toEqual(expect.arrayContaining(['-i', source, '-map', '0:a:0', '-map_metadata', '-1', '-f', 'wav']));
     expect(args.join(' ')).toContain('-rf64 auto -f wav');
     // written under another name, so that a copy that is not whole is never served
