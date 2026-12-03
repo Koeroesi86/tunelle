@@ -171,7 +171,9 @@ const main = async () => {
   if (baselineData) {
     reportLines.push(`Baseline: ${JSON.stringify(baselineData)}`);
     reportLines.push(`Current:  ${JSON.stringify(profile)}`);
-    reportLines.push(`Delta:    ${JSON.stringify(profile.tracks - baselineData.tracks)} tracks, ${JSON.stringify(profile.tags.sampled - baselineData.tags.sampled)} reads`);
+    reportLines.push(
+      `Delta:    ${JSON.stringify(profile.tracks - baselineData.tracks)} tracks, ${JSON.stringify(profile.tags.sampled - baselineData.tags.sampled)} reads`
+    );
     reportLines.push('');
     reportLines.push('Optimizations suggested:');
     reportLines.push('- Consider increasing `size` to read more files for better sampling');

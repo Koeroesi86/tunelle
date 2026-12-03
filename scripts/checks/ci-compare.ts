@@ -19,25 +19,53 @@ const runNpm = (args: string[]) => {
 
 const runChecks = (list: string[]) => {
   return list
-    .map(name => {
-      const currentRun = name === 'test:coverage' ? 'run test:coverage' : name === 'test:integration' ? 'run test:integration' : name === 'security:electron' ? 'run security:electron' : name === 'build' ? 'run build' : name === 'lint' ? 'run lint' : name === 'fallow' ? 'run fallow' : name === 'typecheck' ? 'run typecheck' : '';
-      const masterRun = name === 'test:coverage' ? 'run test:coverage' : name === 'test:integration' ? 'run test:integration' : name === 'security:electron' ? 'run security:electron' : name === 'build' ? 'run build' : name === 'lint' ? 'run lint' : name === 'fallow' ? 'run fallow' : name === 'typecheck' ? 'run typecheck' : '';
+    .map((name) => {
+      const currentRun =
+        name === 'test:coverage'
+          ? 'run test:coverage'
+          : name === 'test:integration'
+            ? 'run test:integration'
+            : name === 'security:electron'
+              ? 'run security:electron'
+              : name === 'build'
+                ? 'run build'
+                : name === 'lint'
+                  ? 'run lint'
+                  : name === 'fallow'
+                    ? 'run fallow'
+                    : name === 'typecheck'
+                      ? 'run typecheck'
+                      : '';
+      const masterRun =
+        name === 'test:coverage'
+          ? 'run test:coverage'
+          : name === 'test:integration'
+            ? 'run test:integration'
+            : name === 'security:electron'
+              ? 'run security:electron'
+              : name === 'build'
+                ? 'run build'
+                : name === 'lint'
+                  ? 'run lint'
+                  : name === 'fallow'
+                    ? 'run fallow'
+                    : name === 'typecheck'
+                      ? 'run typecheck'
+                      : '';
       const m = runNpm([...process.argv.slice(2), masterRun]);
       const c = runNpm([...process.argv.slice(2), currentRun]);
       return {
         name,
         master: m.ok,
         current: c.ok,
-        newOnly: m.ok !== c.ok
+        newOnly: m.ok !== c.ok,
       };
     })
-    .filter(r => !r.newOnly && !r.master && !r.current); // only flag new or different
+    .filter((r) => !r.newOnly && !r.master && !r.current); // only flag new or different
 };
 
 const report = (results: CheckResult[]) =>
-  results
-    .map(r => r.newOnly ? `NEW FAILURE: ${r.name}` : r.master && r.current ? 'OK' : r.master && !r.current ? `BROKEN: ${r.name}` : '')
-    .join('\n');
+  results.map((r) => (r.newOnly ? `NEW FAILURE: ${r.name}` : r.master && r.current ? 'OK' : r.master && !r.current ? `BROKEN: ${r.name}` : '')).join('\n');
 
 if (require.main === module) {
   const results = runChecks(checks);

@@ -20,43 +20,44 @@ const runCoverage = (args: string[]) => {
   return { ok: status === 0, output: stdout };
 };
 
-const coverageFiles = readdirSync(process.argv[2] || 'electron').filter(f => extname(f).toLowerCase() === '.ts');
+const coverageFiles = readdirSync(process.argv[2] || 'electron').filter((f) => extname(f).toLowerCase() === '.ts');
 
 function parseCoverage(output: string): Map<string, { lines: number; branches: number }> {
   const map = new Map<string, { lines: number; branches: number }>();
-  const lines = output.split('\n').filter(l => /statements|branches/i.test(l)).map(l => l.trim());
-  return lines.map(l => {
-    const [file, stmts, br] = l.split(':').map(s => s.trim());
-    if (stmts && br) {
-      return map.set(file, { lines: parseInt(stmts, 10), branches: parseInt(br, 10) });
-    }
-    return null;
-  }).filter(Boolean);
+  const lines = output
+    .split('\n')
+    .filter((l) => /statements|branches/i.test(l))
+    .map((l) => l.trim());
+  return lines
+    .map((l) => {
+      const [file, stmts, br] = l.split(':').map((s) => s.trim());
+      if (stmts && br) {
+        return map.set(file, { lines: parseInt(stmts, 10), branches: parseInt(br, 10) });
+      }
+      return null;
+    })
+    .filter(Boolean);
 }
 
 function findGaps(reports: Map<string, { lines: number; branches: number }>, totalFiles: string[]) {
   const gaps = [];
   for (const [file, cov] of reports.entries()) {
     if (!totalFiles.includes(file)) continue;
-    const totalStmts = totalFiles.indexOf(file) >= 0 ? totalFiles.findIndex(f => f === file) : -1;
+    const totalStmts = totalFiles.indexOf(file) >= 0 ? totalFiles.findIndex((f) => f === file) : -1;
     gaps.push({ file, lines: cov.lines, branches: cov.branches });
   }
   return gaps;
 }
 
 const runChecks = (list: string[]) => {
-  return list
-    .map(name => {
-      const args = name === 'test:coverage' ? ['run', 'test:coverage'] : [];
-      const result = runCoverage(args);
-      return { name, ok: result.ok, output: result.output };
-    });
+  return list.map((name) => {
+    const args = name === 'test:coverage' ? ['run', 'test:coverage'] : [];
+    const result = runCoverage(args);
+    return { name, ok: result.ok, output: result.output };
+  });
 };
 
-const report = (results: any) =>
-  results
-    .map(r => r.ok ? `PASS ${r.name}` : `FAIL ${r.name}`)
-    .join('\n');
+const report = (results: any) => results.map((r) => (r.ok ? `PASS ${r.name}` : `FAIL ${r.name}`)).join('\n');
 
 if (require.main === module) {
   const reports = runChecks(checks);
