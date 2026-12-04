@@ -30,6 +30,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Containers (the components connected to the store)](docs/development/containers.md)
 - [Checks in CI](docs/development/ci.md)
 - [CI runners that are slow or missing](docs/development/ci-runners.md)
+- [Hermes plugin development](docs/development/plugin-development.md)
 - [The decode-only ffmpeg build](docs/development/ffmpeg-build.md)
 - [Patents of the codecs in the ffmpeg build](docs/development/ffmpeg-patents.md)
 - [Startup and the splash](docs/app/startup.md)

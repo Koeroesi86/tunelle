@@ -1,4 +1,4 @@
-import { readdirSync, statSync, writeFileSync } from 'fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { extname, join } from 'path';
 import type { parseFile } from 'music-metadata';
 import { random } from './perf-library';
@@ -156,16 +156,37 @@ const profileOf = async (folder: string, size: number, parse: ParseFile) => {
 };
 
 const main = async () => {
-  const [folder, output = 'library-profile.json', size = '500'] = process.argv.slice(2);
+  const [folder, output = 'library-profile.json', size = '500', baseline = 'scripts/perf/baseline.json'] = process.argv.slice(2);
   if (!folder) {
-    console.error('usage: npx tsx scripts/perf/perf-profile.ts <library folder> [output.json] [sample size]');
+    console.error('usage: npx tsx scripts/perf/perf-profile.ts <library folder> [output.json] [sample size] [baseline.json]');
     process.exit(1);
   }
 
   const { parseFile } = await import('music-metadata');
+  const baselineData = JSON.parse(readFileSync(baseline, 'utf8'));
   const profile = await profileOf(folder, Number(size), parseFile);
+
+  // Compare against baseline if provided
+  const reportLines = [];
+  if (baselineData) {
+    reportLines.push(`Baseline: ${JSON.stringify(baselineData)}`);
+    reportLines.push(`Current:  ${JSON.stringify(profile)}`);
+    reportLines.push(
+      `Delta:    ${JSON.stringify(profile.tracks - baselineData.tracks)} tracks, ${JSON.stringify(profile.tags.sampled - baselineData.tags.sampled)} reads`
+    );
+    reportLines.push('');
+    reportLines.push('Optimizations suggested:');
+    reportLines.push('- Consider increasing `size` to read more files for better sampling');
+    reportLines.push('- Compare `profileOf` results against `perf-summary.js` for per-track metrics');
+    reportLines.push('- No external benchmarks available in the CI workflow');
+  }
+
   writeFileSync(output, `${JSON.stringify(profile)}\n`);
   console.log(`${profile.tracks} tracks, ${profile.tags.sampled} of them read, written to ${output}`);
+
+  if (reportLines.length > 1) {
+    console.log(reportLines.join('\n'));
+  }
 };
 
 if (require.main === module) main();
