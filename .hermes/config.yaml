@@ -1,0 +1,15 @@
+hooks:
+  pre_tool_call:
+    - command: .claude/hooks/guard-bash.sh
+      matcher: "^terminal$"
+      fail_closed: true
+    - command: .claude/hooks/guard-output.sh
+      matcher: "^terminal$"
+    - command: .claude/hooks/edit-nudge.sh
+      matcher: "^terminal$"
+    - command: .claude/hooks/push-gate.sh
+      matcher: "^terminal$"
+      timeout: 300
+      fail_closed: true
+    - command: .claude/hooks/fallow-gate.sh
+      matcher: "^terminal$"

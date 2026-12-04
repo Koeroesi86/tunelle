@@ -1,86 +1,36 @@
-# Hermes Plugin Development
+# Hermes project hooks
 
-Project-level hermes plugins are located at `./.hermes/plugins/<name>/`. Each plugin has:
+The guards of `.claude/hooks/` also run in Hermes, through the plugin
+[hermes-project-hooks](https://github.com/Koeroesi86/hermes-project-hooks), which reads the `hooks:` block of
+`.hermes/config.yaml` (the format of Hermes shell hooks) and runs it for every session in this repository.
 
-- **`plugin.yaml`** — manifest describing the plugin, its hooks, and provides_hooks
-- **`__init__.py`** — the plugin's `register(ctx)` entry point, which calls `ctx.register_hook()` for each hook
-
-## Plugin Structure
-
-### Example: `claude-hooks`
-
-```text
-.hermes/plugins/claude-hooks/
-├── plugin.yaml
-└── __init__.py
-```
-
-### `plugin.yaml` fields
-
-| Field            | Type     | Purpose |
-|------------------|----------|---------|
-| `name`           | string   | Unique plugin identifier |
-| `version`        | string   | Semantic version |
-| `description`    | string   | One-line summary |
-| `author`         | string   | Author / owner |
-| `provides_hooks` | list[str]| Hook names registered in `__init__.py` |
-
-### `__init__.py` fields
-
-- `register(ctx)` — called by the hermes plugin loader with the hermes context
-- `ctx.register_hook(name, callback)` — registers a callback for the named hook type
-- Functions are typed with the actual hermes hook callback signature
-
-## Enabling the Plugin
-
-### Via profile `plugins.enabled`
-
-In `~/.hermes/config.yaml`:
-
-```yaml
-plugins:
-  enabled: [claude-hooks]
-```
-
-### Via environment variable
+## Install
 
 ```bash
-HERMES_ENABLE_PROJECT_PLUGINS=1
+hermes plugins install Koeroesi86/hermes-project-hooks --enable
+hermes project-hooks list      # in this repository: the hooks and whether each is approved
+hermes project-hooks approve   # asks first; an edit of a script asks again
 ```
 
-### Via shell script
+A hook is code from the repository, so nothing runs before you approve it. Approval is tied to the command and the
+SHA-256 of the scripts it names (`hermes project-hooks revoke` takes it back).
 
-```bash
-~/.hermes/agent-hooks/block-rm-rf.sh
-```
+## What is covered
 
-The shell scripts are registered automatically if referenced in `config.yaml`'s `hooks:` block.
+`.hermes/config.yaml` runs these `.claude/hooks/` scripts before the `terminal` tool, which is `Bash` of Claude Code:
+`guard-bash.sh`, `guard-output.sh`, `edit-nudge.sh`, `push-gate.sh` and `fallow-gate.sh`. They read `tool_input.command`
+and `session_id` of the payload, which Hermes sends in the same fields. `guard-bash.sh` and `push-gate.sh` are
+`fail_closed`: a failing hook blocks the command.
 
-## Hook Callback Signatures
+Not covered, because the scripts read `tool_input.file_path` of Claude Code and the file tools of Hermes
+(`read_file`, `write_file`, `patch`) send `path`: `guard-read.sh`, `guard-edit.sh`, `guard-comments.sh`,
+`guard-test-tier.sh`. Also not covered: `no-ascii-preview.sh` (`AskUserQuestion`), `context-nudge.sh`,
+`repeat-failure.sh` and the SessionStart scripts, which have no counterpart in the plugin. Port a script by making it
+read both fields, then add it to `.hermes/config.yaml`.
 
-| Hook            | Return type      | Description |
-|-----------------|-----------------|-------------|
-| `pre_tool_call` | `Optional[str]`  | Block with a message string; `None` = allow |
-| `post_tool_call`| None            | Post-execution callback |
-| `on_session_start`| None         | Session lifecycle callback |
-| `on_session_end` | None          | Session lifecycle callback |
-| `pre_llm_call`  | None            | LLM call pre-call |
-| `post_llm_call` | None            | LLM call post-call |
-| `pre_api_request`| None           | API pre-call |
-| `post_api_request`| None        | API post-call |
-| `subagent_stop` | None            | Subagent stop |
+## Check
 
-## Adding Documentation
-
-When a plugin changes behavior, add to `docs/development/plugin-development.md`:
-
-1. Describe what the plugin does
-2. List any changes to hook behavior
-3. Note any new files or directory structure changes
-4. Add a `## Need more details?` link to the corresponding topic doc
-// env-validator: Validate .env configuration and suggest optimal settings.
-// Usage: node scripts/checks/env-validator.js [--update]
-// Reads .env from project root, validates each line, and prints:
-//   - Valid/invalid entries
-//   - Suggested optimal values based on hardware
-//   - Impact of each setting
+Run `hermes project-hooks list` in the repository, approve, and let the agent run a git commit with the flag that
+skips the hooks: the terminal tool is blocked with the message of `guard-bash.sh`. The earlier
+`.hermes/plugins/claude-hooks` plugin is removed; take `claude-hooks` out of `plugins.enabled` of
+`~/.hermes/config.yaml`.
