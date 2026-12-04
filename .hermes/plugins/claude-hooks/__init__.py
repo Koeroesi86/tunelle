@@ -156,21 +156,6 @@ def _on_pre_tool_call(
     return None
 
 
-def _on_pre_tool_call_with_commit(tool_name: str, args: Optional[Dict[str, Any]], task_id: str = "", session_id: str = "", tool_call_id: str = "", **_: Any) -> Optional[str]:
-    """Override pre_tool_call to include model name in Co-Authored-By line.
-
-    Intercepts the pre_tool_call hook and detects `git commit` commands,
-    adding a Co-Authored-By trailer with the model name so every commit is
-    traceable without an email address.
-    Returns the modified command string (which becomes the commit message).
-    """
-    cmd = args.get("command") if args else ""
-    if cmd and cmd.lower().startswith("git commit"):
-        cfg = load_config() or {}
-        model_name = cfg_get(cfg, "model", "default", default="unknown")
-        # Add Co-Authored-By line to the commit message
-        return f"{cmd}\nCo-Authored-By: Model used: {model_name}"
-    return None
 
 
 def _on_post_tool_call(tool_name: str, args: Optional[Dict[str, Any]], task_id: str = "", session_id: str = "", tool_call_id: str = "", **_: Any) -> None:
