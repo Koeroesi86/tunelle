@@ -283,6 +283,9 @@
   },
   "overrides": {
     "tar": "^8.0.5",
+    "node-gyp": {
+      "tar": "^7.5.22"
+    },
     "xmldom": "npm:@xmldom/xmldom@^0.9.12",
     "glob@13": "^14.0.2",
     "minimatch@10": "^11.0.1",

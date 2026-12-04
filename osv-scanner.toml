@@ -161,3 +161,12 @@ reason = "minimatch 3, 5 and 9 of dev-only tooling (not in the production depend
 id = "GHSA-fc5q-39xc-vjpf"
 ignoreUntil = 2027-01-18
 reason = "picomatch 2.3.2 and 4.0.7 of dev-only tooling (vitest, vite, sass, webpack-dev-server), not in the packaged app; no fixed version yet"
+
+# node-gyp (sqlite3 build) 12.4.0 and 13.1.0 call tar 7 only: tar 8 fails `npm ci` with "extract needs input or file". See docs/development/ci.md.
+[[PackageOverrides]]
+name = "tar"
+version = "7.5.24"
+ecosystem = "npm"
+ignore = true
+effectiveUntil = 2027-01-18
+reason = "build-time only (node-gyp downloads the Node headers); node-gyp does not work with tar 8"
