@@ -28,6 +28,7 @@ import sys
 from datetime import datetime, timezone, UTC
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
+from re import compile
 
 from hermes_constants import get_hermes_home
 from hermes_cli.config import load_config, cfg_get
@@ -166,8 +167,9 @@ def _on_pre_tool_call_with_commit(tool_name: str, args: Optional[Dict[str, Any]]
     if cmd and cmd.lower().startswith("git commit"):
         cfg = load_config() or {}
         model_name = cfg_get(cfg, "model", "default", default="unknown")
-        footer = f"Model used: {model_name}\n"
-        return cmd + "\n" + footer
+        _m = compile(r'-m "([^"]+)"')
+        new_cmd = _m.sub(lambda m: f'-m "{m.group(1)}\nModel used: {model_name}"', cmd)
+        return new_cmd
     return None
 
 
