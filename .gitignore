@@ -18,4 +18,3 @@ reports
 electron/schemas/database
 
 .env
-.hermes/plugins/claude-hooks/__pycache__/

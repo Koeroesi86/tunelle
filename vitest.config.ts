@@ -51,7 +51,6 @@ export default defineConfig({
             'electron/**/*.test.ts',
             'shared/**/*.test.ts',
             'scripts/**/*.test.ts',
-            '.claude/hooks/*.test.ts',
             '.github/workflows/*.test.ts',
             'packaging/**/*.test.ts',
           ],
@@ -65,7 +64,7 @@ export default defineConfig({
           name: 'integration',
           environment: 'node',
           setupFiles: ['electron/test-utility-process.ts'],
-          include: ['electron/**/*.integration.test.ts', 'scripts/**/*.integration.test.ts', '.claude/hooks/*.integration.test.ts'],
+          include: ['electron/**/*.integration.test.ts', 'scripts/**/*.integration.test.ts'],
           // the caches go below the home folder that a test gives `app.getPath`, not into the one of the machine
           env: { XDG_CACHE_HOME: '' },
           testTimeout: 60_000,

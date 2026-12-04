@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# SessionSummary: proactive session summary for handoffs
-# Triggered after handoff.ts completes; prints a concise summary of:
-#   - Files changed in the session
-#   - Tests that were run
-#   - Checks that were skipped
-#   - Pending tasks
+# SessionSummary: summary for a handoff, run after handoff.ts: files changed, tests run, checks skipped, pending tasks.
 set -euo pipefail
 
 command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1 || exit 0

@@ -19,7 +19,7 @@ const run = (hook: string, toolInput: object, env: Record<string, string> = {}) 
   return { status, stderr };
 };
 
-describe.skipIf(!hasTools)('claude hooks', () => {
+describe.skipIf(!hasTools)('hooks', () => {
   beforeAll(() => {
     project = mkdtempSync(join(tmpdir(), 'tunelle-hooks-'));
     mkdirSync(join(project, 'electron/database'), { recursive: true });
@@ -352,6 +352,24 @@ describe.skipIf(!hasTools)('claude hooks', () => {
   describe('session-node', () => {
     it('does nothing without an environment file', () => {
       expect(run('session-node.sh', {}, { CLAUDE_ENV_FILE: '' }).status).toBe(0);
+    });
+  });
+
+  describe('payload of the file tools of Hermes', () => {
+    it('guard-edit finds a shipped migration by its relative path', () => {
+      expect(run('guard-edit.sh', { path: 'migrations/001-shipped.sql', new_string: 'x' }).status).toBe(2);
+      expect(run('guard-edit.sh', { path: 'migrations/002-new.sql', content: 'x' }).status).toBe(0);
+    });
+
+    it('guard-edit finds the version of package.json', () => {
+      expect(run('guard-edit.sh', { path: 'package.json', old_string: '"version": "26.10.1"', new_string: '"version": "26.10.2"' }).status).toBe(2);
+    });
+
+    it('guard-read blocks a whole long file by its path', () => {
+      writeFileSync(join(project, 'long.txt'), 'line\n'.repeat(400));
+
+      expect(run('guard-read.sh', { path: 'long.txt' }).status).toBe(2);
+      expect(run('guard-read.sh', { path: 'long.txt', limit: 50 }).status).toBe(0);
     });
   });
 });

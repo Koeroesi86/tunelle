@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { join, resolve } from 'path';
 import { memoryFs } from '../../electron/test-memory-fs';
-import { findEditProblem, findFilesWithoutReason, findMissingReason } from './test-tier-reason';
+import { editSchema, findEditProblem, findFilesWithoutReason, findMissingReason } from './test-tier-reason';
 
 vi.mock('fs', async () => {
   const { memoryFs } = await import('../../electron/test-memory-fs');
@@ -31,7 +31,7 @@ describe('findMissingReason', () => {
     [integration, code],
     [integration, '// Needs the real database:\n'],
     ['scripts/tooling/new.integration.test.ts', code],
-    ['.claude/hooks/new.integration.test.ts', code],
+    ['scripts/hooks/new.integration.test.ts', code],
   ])('finds %s with %j', (file, text) => {
     expect(findMissingReason(file, text)).toContain(`${file} lacks the line`);
   });
@@ -64,6 +64,15 @@ describe('findFilesWithoutReason', () => {
 });
 
 describe('findEditProblem', () => {
+  it('reads the path of the file tools of Hermes like file_path', () => {
+    const { file_path: file } = editSchema.parse({ path: spec, content: code });
+    expect(file).toBe(spec);
+  });
+
+  it('refuses an edit without a file', () => {
+    expect(editSchema.safeParse({ content: code }).success).toBe(false);
+  });
+
   it('finds a new file written without the reason', () => {
     expect(findEditProblem({ file_path: join(root, spec), content: code })).toContain(spec);
   });
