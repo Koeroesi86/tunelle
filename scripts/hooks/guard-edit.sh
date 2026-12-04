@@ -8,6 +8,9 @@ command -v jq >/dev/null 2>&1 || exit 0
 INPUT="$(cat)"
 FILE="$(jq -r --arg pwd "$PWD" '(.tool_input.file_path // .tool_input.path // empty) as $f | if ($f | startswith("/")) or $f == "" then $f else (.cwd // $pwd) + "/" + $f end' <<<"$INPUT")"
 PROJECT="${CLAUDE_PROJECT_DIR:-$PWD}"
+# a symlinked folder (/var to /private/var on macOS) must not make the same file look like another
+PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P || echo "$PROJECT")"
+[ ! -d "$(dirname "$FILE")" ] || FILE="$(cd "$(dirname "$FILE")" && pwd -P)/$(basename "$FILE")"
 
 deny() {
   echo "guard-edit: blocked: $1" >&2

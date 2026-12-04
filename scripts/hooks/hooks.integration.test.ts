@@ -365,6 +365,17 @@ describe.skipIf(!hasTools)('hooks', () => {
       expect(run('guard-edit.sh', { path: 'package.json', old_string: '"version": "26.10.1"', new_string: '"version": "26.10.2"' }).status).toBe(2);
     });
 
+    it('guard-edit finds the file when the project is reached through a symlink', () => {
+      const link = `${project}-link`;
+      symlinkSync(project, link);
+
+      try {
+        expect(run('guard-edit.sh', { file_path: join(link, 'migrations/001-shipped.sql'), new_string: 'x' }, { CLAUDE_PROJECT_DIR: project }).status).toBe(2);
+      } finally {
+        rmSync(link);
+      }
+    });
+
     it('guard-read blocks a whole long file by its path', () => {
       writeFileSync(join(project, 'long.txt'), 'line\n'.repeat(400));
 
