@@ -2,7 +2,8 @@
 
 Provides:
   * pre_tool_call / post_tool_call — guard scripts (block --no-verify, prettier --write,
-    continue-on-error, rename release.yml, push to master, edit version/package.json/migration).
+    continue-on-error, rename release.yml, push to master, edit version/package.json/migration);
+    Model used is appended to git commit messages
   * on_session_start — puts Node 24 of nvm on PATH (replaces the SessionStart hook that did this).
   * on_session_end — final verification nudges.
   * pre_llm_call / post_llm_call / pre_api_request / post_api_request / subagent_stop —
@@ -29,6 +30,7 @@ from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from hermes_constants import get_hermes_home
+from hermes_cli.config import load_config, cfg_get
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +155,22 @@ def _on_pre_tool_call(
     return None
 
 
+def _on_pre_tool_call_with_commit(tool_name: str, args: Optional[Dict[str, Any]], task_id: str = "", session_id: str = "", tool_call_id: str = "", **_: Any) -> Optional[str]:
+    """Override pre_tool_call to append Model used info to git commit messages.
+
+    Intercepts the pre_tool_call hook and detects `git commit` commands,
+    appending the attribution trailer so every commit is traceable.
+    Returns the modified command string (which becomes the commit message).
+    """
+    cmd = args.get("command") if args else ""
+    if cmd and cmd.lower().startswith("git commit"):
+        cfg = load_config() or {}
+        model_name = cfg_get(cfg, "model", "default", default="unknown")
+        footer = f"Model used: {model_name}\n"
+        return cmd + "\n" + footer
+    return None
+
+
 def _on_post_tool_call(tool_name: str, args: Optional[Dict[str, Any]], task_id: str = "", session_id: str = "", tool_call_id: str = "", **_: Any) -> None:
     """Inject context / audit log into the next LLM call after tool execution."""
     logger.debug("claude-hooks: post_tool_call completed %s", tool_name)
@@ -189,7 +207,7 @@ def _on_subagent_stop(**kwargs: Any) -> None:
 
 def register(ctx) -> None:
     """Register the claude-hooks plugin with hermes."""
-    ctx.register_hook("pre_tool_call", _on_pre_tool_call)
+    ctx.register_hook("pre_tool_call", _on_pre_tool_call_with_commit)
     ctx.register_hook("post_tool_call", _on_post_tool_call)
     ctx.register_hook("on_session_start", _on_session_start)
     ctx.register_hook("on_session_end", _on_session_end)
