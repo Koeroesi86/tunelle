@@ -6,7 +6,7 @@ set -euo pipefail
 command -v jq >/dev/null 2>&1 || exit 0
 
 INPUT="$(cat)"
-FILE="$(jq -r '.tool_input.file_path // empty' <<<"$INPUT")"
+FILE="$(jq -r --arg pwd "$PWD" '(.tool_input.file_path // .tool_input.path // empty) as $f | if ($f | startswith("/")) or $f == "" then $f else (.cwd // $pwd) + "/" + $f end' <<<"$INPUT")"
 RANGE="$(jq -r '(.tool_input.limit // .tool_input.offset // .tool_input.pages // .tool_input.allow_large // empty) | tostring' <<<"$INPUT")"
 MAX_LINES=300
 MAX_BYTES=12000

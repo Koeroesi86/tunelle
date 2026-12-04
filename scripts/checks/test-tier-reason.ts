@@ -15,13 +15,18 @@ const tiers = [
   },
 ];
 
-const editSchema = z.object({
-  file_path: z.string(),
-  content: z.string().optional(),
-  old_string: z.string().optional(),
-  new_string: z.string().optional(),
-  replace_all: z.boolean().optional(),
-});
+// Claude Code sends file_path, the file tools of Hermes send path
+export const editSchema = z
+  .object({
+    file_path: z.string().optional(),
+    path: z.string().optional(),
+    content: z.string().optional(),
+    old_string: z.string().optional(),
+    new_string: z.string().optional(),
+    replace_all: z.boolean().optional(),
+  })
+  .refine(({ file_path: claude, path: hermes }) => (claude ?? hermes) !== undefined, 'file_path or path is missing')
+  .transform(({ file_path: claude, path: hermes, ...rest }) => ({ ...rest, file_path: claude ?? hermes ?? '' }));
 
 type Edit = z.infer<typeof editSchema>;
 
@@ -67,7 +72,7 @@ export const findEditProblem = (edit: Edit): string | undefined => {
   return findMissingReason(file, textAfter(edit, current ?? ''));
 };
 
-// the input of one Edit or Write on stdin, for .claude/hooks/guard-test-tier.sh
+// the input of one Edit or Write on stdin, for scripts/hooks/guard-test-tier.sh
 const main = () => {
   const problem = findEditProblem(z.object({ tool_input: editSchema }).parse(JSON.parse(readFileSync(0, 'utf8'))).tool_input);
   if (problem) console.error(problem);

@@ -1,0 +1,24 @@
+hooks:
+  pre_tool_call:
+    - command: scripts/hooks/guard-bash.sh
+      matcher: "^terminal$"
+      fail_closed: true
+    - command: scripts/hooks/guard-output.sh
+      matcher: "^terminal$"
+    - command: scripts/hooks/edit-nudge.sh
+      matcher: "^terminal$"
+    - command: scripts/hooks/push-gate.sh
+      matcher: "^terminal$"
+      timeout: 300
+      fail_closed: true
+    - command: scripts/hooks/fallow-gate.sh
+      matcher: "^terminal$"
+    - command: scripts/hooks/guard-read.sh
+      matcher: "^read_file$"
+    - command: scripts/hooks/guard-edit.sh
+      matcher: "^(write_file|patch)$"
+      fail_closed: true
+    - command: scripts/hooks/guard-comments.sh
+      matcher: "^(write_file|patch)$"
+    - command: scripts/hooks/guard-test-tier.sh
+      matcher: "^(write_file|patch)$"

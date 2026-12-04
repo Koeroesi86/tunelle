@@ -4,7 +4,7 @@ The skills in `.claude/skills/` are plain markdown, so a local model can follow 
 
 [`AGENTS.md`](../../AGENTS.md) is the short entry point for any agent and lists which file to read for which task. [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md) does the same for GitHub Copilot. Both point to `CLAUDE.md`; the rules are not copied.
 
-The extra keys of the Claude Code frontmatter (`model`, `allowed-tools`, `context`) mean nothing to another client. The Claude Code hooks (`.claude/hooks/`) do not run there either: the git hooks below keep the main rules for any client, and CI is the check that stays.
+The extra keys of the Claude Code frontmatter (`model`, `allowed-tools`, `context`) mean nothing to another client. The Claude Code hooks (`scripts/hooks/`) do not run there either: the git hooks below keep the main rules for any client, and CI is the check that stays.
 
 ## Which model for a skill
 

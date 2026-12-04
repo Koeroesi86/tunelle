@@ -15,7 +15,7 @@ The symptom: sessions were summarized after about half as many calls. The mean g
 
 ## What enforces it
 
-All in `.claude/hooks/`, wired in `.claude/settings.json`, tested in `claude-hooks.integration.test.ts`:
+All in `scripts/hooks/`, wired in `.claude/settings.json` (and `.hermes/config.yaml` for Hermes), tested in `hooks.integration.test.ts`:
 
 - `guard-output.sh` (PreToolUse, Bash) blocks `cat` of several files, of a glob or of a file over 300 lines or 12,000 bytes, and a whole log, diff or issue (`gh run view --log`, `gh pr diff`, `git show`, `git diff`, `gh issue view`, `npm ci`, `npm install`) that is not piped through `tail`, `head`, `grep`, `wc`, `jq` or `sed -n`, redirected, or (for `git`) limited with `--stat`, `--name-only` or `--name-status`. `npx tsx scripts/checks/ci-failure.ts` prints only what failed.
 - `guard-test-tier.sh` (PreToolUse, Edit and Write) blocks a new e2e spec or integration test file without its reason line, and an edit that removes it ([the reason line](unit-tests.md#the-reason-line)).

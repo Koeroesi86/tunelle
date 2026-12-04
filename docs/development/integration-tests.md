@@ -1,6 +1,6 @@
 # Integration tests
 
-`electron/**/*.integration.test.ts`, `scripts/**/*.integration.test.ts` and `.claude/hooks/*.integration.test.ts` are the Vitest project `integration` (`npm run test:integration`). It sits between the unit tests and `e2e/`: the code of the main process runs against the real things around it, in Node and without Electron.
+`electron/**/*.integration.test.ts`, `scripts/**/*.integration.test.ts` and `scripts/hooks/*.integration.test.ts` are the Vitest project `integration` (`npm run test:integration`). It sits between the unit tests and `e2e/`: the code of the main process runs against the real things around it, in Node and without Electron.
 
 - **Real:** SQLite (`createTestDatabase()`, all migrations applied), the files of `e2e/fixtures/`, `music-metadata`, and the ffmpeg of this system (`.cache/ffmpeg/install/bin`, `npm run ffmpeg` builds it, CI downloads it).
 - **Replaced:** only the `electron` module, with `vi.mock('electron')`: where the app is (`app.getAppPath()`), where it writes (`app.getPath()`), and a utility process that answers with the code of the worker in the same process.
