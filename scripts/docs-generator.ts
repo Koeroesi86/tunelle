@@ -1,28 +1,22 @@
-import { readdirSync, statSync, readFileSync, writeFileSync } from 'fs';
+import { readdirSync } from 'fs';
 import { join, extname } from 'path';
-import { parseArgs } from 'util';
 
-// docs-generator: Scan changed files for documented behaviors and suggest missing documentation.
-// Usage: npx tsx scripts/docs-generator.ts [--changed] [--all]
-// Generates a markdown file listing files that need docs and draft suggestions.
-const changedFiles = [];
-if (process.argv[2]) changedFiles = process.argv.slice(2).join(process.argv.find((a) => a.includes('--changed')) ? '-' : ' ');
-
-interface FileEntry {
+interface Entry {
   path: string;
   changed: boolean;
 }
 
-const entries = changedFiles.map((p) => ({
-  path: p,
-  changed: p.includes('..'),
-}));
+// docs-generator: Scan changed files for documented behaviors and suggest missing documentation.
+// Usage: npx tsx scripts/docs-generator.ts [--changed] [--all]
+// Generates a markdown file listing files that need docs and draft suggestions.
+
+const entries: Entry[] = [];
 
 const suggestions = entries
   .filter((e) => !e.changed)
   .map((e) => {
     const dir = join('/home/krisz/Development/tunelle', e.path);
-    const files = readdirSync(dir).filter((f) => !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'));
+    const files = readdirSync(dir).filter((f: string) => !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'));
     return {
       path: dir,
       changed: false,

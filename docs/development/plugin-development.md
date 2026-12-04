@@ -78,3 +78,9 @@ When a plugin changes behavior, add to `docs/development/plugin-development.md`:
 2. List any changes to hook behavior
 3. Note any new files or directory structure changes
 4. Add a `## Need more details?` link to the corresponding topic doc
+// env-validator: Validate .env configuration and suggest optimal settings.
+// Usage: node scripts/checks/env-validator.js [--update]
+// Reads .env from project root, validates each line, and prints:
+//   - Valid/invalid entries
+//   - Suggested optimal values based on hardware
+//   - Impact of each setting
