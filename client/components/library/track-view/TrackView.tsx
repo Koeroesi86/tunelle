@@ -141,7 +141,7 @@ const TrackView = ({
                 isSelected={Object.hasOwn(selectedTracks, track.path)}
                 isCurrent={currentSong?.path === track.path}
                 isOffline={isOffline(track.path, offlineFolders)}
-                missingDecoders={track.codec ? missingDecoders?.[track.codec] : undefined}
+                missingDecoders={track.codec ? missingDecoders?.[track.codec.toUpperCase()] : undefined}
                 clickTrack={toggleTrack}
                 doubleClickTrack={doubleClickTrack}
                 isTabStop={track.path === tabStopPath}

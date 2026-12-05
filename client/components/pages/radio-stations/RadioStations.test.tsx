@@ -26,9 +26,11 @@ const radio = (state: Partial<RadioState> = {}): RadioState => ({
   ...state,
 });
 
-const renderPanel = (state?: Partial<RadioState>, currentStation?: string) => {
+const renderPanel = (state?: Partial<RadioState>, currentStation?: string, missingDecoders?: Record<string, string[]>) => {
   const handlers = { search: vi.fn(), loadTags: vi.fn(), loadOptions: vi.fn(), play: vi.fn() };
-  const view = render(<RadioStations renderFavourite={renderFavourite} radio={radio(state)} currentStation={currentStation} {...handlers} />);
+  const view = render(
+    <RadioStations renderFavourite={renderFavourite} radio={radio(state)} currentStation={currentStation} missingDecoders={missingDecoders} {...handlers} />
+  );
   return { ...handlers, ...view };
 };
 
@@ -39,6 +41,15 @@ describe('RadioStations', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('strikes out a station whose codec no decoder plays, and says which decoder is missing', () => {
+    renderPanel(undefined, undefined, { FLAC: ['flac'] });
+
+    const struck = screen.getByText('Rock Radio');
+    expect(struck.parentElement?.getAttribute('title')).toMatch(/\(flac\)/);
+    expect(struck.className).toMatch(/unplayable/);
+    expect(screen.getByText('Jazz FM').parentElement?.hasAttribute('title')).toBe(false);
   });
 
   it('loads the genres and the most popular stations when it opens', () => {

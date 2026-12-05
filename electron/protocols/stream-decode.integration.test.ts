@@ -143,11 +143,25 @@ describe('the streaming decode of radio stations and server tracks', () => {
     expect(samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0)).toBeLessThanOrEqual(2);
   });
 
-  it('plays a stream in no known format as it comes', async () => {
+  it('answers 502 for a stream that ffmpeg cannot decode, and never plays it as it comes', async () => {
     const response = await radio('/other');
 
-    expect(response.headers.get('content-type')).toBe('audio/mpeg');
-    expect((await response.text()).startsWith('not audio')).toBe(true);
+    expect(response.status).toBe(502);
+  });
+
+  it('decodes a station whose format shows late, which no detection named', async () => {
+    // a Layer III stream that starts in the middle of a frame: the detection finds no two frames in a row at its start, ffmpeg finds the next one
+    const body = fixture('mp3/1-concert-a.mp3');
+    const late = Buffer.concat([Buffer.alloc(100, 0x55), body]);
+    stations['/mp3-late'] = { type: 'audio/mpeg', body: late };
+
+    const response = await radio('/mp3-late');
+    const file = path.join(temp, 'late.wav');
+    fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+    const { samples, sampleRate } = readWav(file);
+
+    expect(response.headers.get('content-type')).toBe('audio/wav');
+    expect(toneShare(samples, 440, sampleRate)).toBeGreaterThan(0.9);
   });
 
   it('closes the connection to the station when the player leaves a decoded stream', async () => {

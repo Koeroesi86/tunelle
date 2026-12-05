@@ -125,11 +125,11 @@ export const decodeOggStream = async (head: Buffer, rest: Readable, encoder: str
     });
 
   const first = await inputs.next();
-  const decoded = first.done ? undefined : await decode(first.value);
-  if (first.done || !decoded) {
+  if (first.done) throw new Error('The stream has no audio');
+  const decoded = await decode(first.value).catch((error) => {
     rest.unpipe(splitter);
-    return undefined;
-  }
+    throw error;
+  });
 
   const output = new PassThrough();
   let playing: Readable = decoded;
@@ -146,7 +146,8 @@ export const decodeOggStream = async (head: Buffer, rest: Readable, encoder: str
     if (!input.writableEnded) return void output.end();
 
     const next = await inputs.next();
-    const audio = next.done ? undefined : await decode(next.value);
+    // a chain that no decoder takes ends the answer, as the player connects again
+    const audio = next.done ? undefined : await decode(next.value).catch(() => undefined);
     if (next.done || !audio) return void output.end();
 
     const body = new WavBody();

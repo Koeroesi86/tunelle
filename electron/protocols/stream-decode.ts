@@ -1,8 +1,8 @@
 import { spawn } from 'child_process';
 import { PassThrough, Readable, Transform, finished, pipeline } from 'stream';
 import type { TransformCallback } from 'stream';
-import { decoders } from './ffmpeg-program';
-import { noteFailure } from './decode-fallback';
+import { decoders, type Decoder } from './ffmpeg-program';
+import { noteFailure, noteFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { OverscaleGuard } from './overscale-guard';
 
@@ -60,12 +60,25 @@ class WavStart extends Transform {
   }
 }
 
-/** Decodes an encoded stream with the first usable ffmpeg (a stream can not be replayed, so there is no second attempt), from `pipe:0` to a WAV of no set length on `pipe:1`; undefined when it gives nothing and the stream plays as it is. See docs/app/decoder-sources.md */
-export const decodeStream = async (head: Buffer, rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) => {
-  const available = await decoders();
-  return new Promise<Readable | undefined>((resolve) => {
+/** Keeps what went to a decoder until it gives audio, so the next decoder can be given the same bytes */
+class Recorder extends Transform {
+  recording = true;
+
+  constructor(private readonly kept: Buffer[]) {
+    super();
+  }
+
+  override _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback) {
+    if (this.recording) this.kept.push(chunk);
+    callback(undefined, chunk);
+  }
+}
+
+/** One decoder: from `pipe:0` to a WAV of no set length on `pipe:1`; rejects when it gives no audio. `sent` holds the bytes it was given until it started */
+const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) =>
+  new Promise<Readable>((resolve, reject) => {
     const child = spawn(
-      available[0].ffmpeg,
+      decoder.ffmpeg,
       // `buffer` drops an MP3 frame that refers to data it does not have, as after a splice, in place of playing it as noise
       [
         '-v',
@@ -90,21 +103,22 @@ export const decodeStream = async (head: Buffer, rest: Readable, encoder: string
     );
     const audio = new PassThrough();
     const errors: Buffer[] = [];
+    const recorder = new Recorder(sent);
     let started = false;
 
-    const fallBack = (error: Error) => {
+    const fail = (error: Error) => {
       if (started) return;
       started = true;
-      noteFailure({ codec: null, track: 'radio stream' }, available.slice(0, 1), error.message);
-      rest.unpipe(child.stdin);
-      resolve(undefined);
+      rest.unpipe(recorder);
+      reject(error);
     };
 
     child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
     // ffmpeg that ends first closes its input: the writing of the rest is an end, not an error of the app
     child.stdin.on('error', () => undefined);
-    child.on('error', fallBack);
-    child.on('close', (code) => fallBack(new Error(`ffmpeg gave no audio (${code}): ${Buffer.concat(errors).toString().trim()}`)));
+    recorder.on('error', () => undefined);
+    child.on('error', fail);
+    child.on('close', (code) => fail(new Error(`ffmpeg gave no audio (${code}): ${Buffer.concat(errors).toString().trim()}`)));
     // not the default SIGTERM: ffmpeg that waits for input stays after it on Linux. See docs/app/playback-failures.md
     const stop = () => child.kill('SIGKILL');
     audio.on('close', () => {
@@ -116,13 +130,41 @@ export const decodeStream = async (head: Buffer, rest: Readable, encoder: string
 
     const wavStart = new WavStart((header) => {
       started = true;
+      sent.length = 0;
+      recorder.recording = false;
       if (header) onFormat(header.readUInt32LE(24), header.readUInt16LE(22));
       resolve(audio);
     });
     // only float audio can go over full scale
     const guards = encoder.includes('pcm_f32le') ? [new OverscaleGuard()] : [];
     pipeline([child.stdout, wavStart, ...guards, audio], () => undefined);
-    child.stdin.write(head);
-    rest.pipe(child.stdin);
+    child.stdin.write(Buffer.concat(sent));
+    rest.pipe(recorder).pipe(child.stdin);
   });
+
+/**
+ * Decodes an encoded stream into a WAV of no set length. A decoder that fails before its first audio is followed by the next one, given the bytes the first had;
+ * once there is audio there is no second attempt. Rejects when every decoder failed, so the stream is never played as it is. See docs/app/decoder-sources.md
+ */
+export const decodeStream = async (head: Buffer, rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) => {
+  const available = await decoders();
+  const attempt = async (index: number, sent: Buffer): Promise<Readable> => {
+    const kept = [sent];
+    const failure = await decodeWith(available[index], kept, rest, encoder, onFormat).then(
+      (audio) => audio,
+      (error: Error) => error
+    );
+    if (!(failure instanceof Error)) return failure;
+
+    // a stream that is gone can not be given to another decoder
+    if (index === available.length - 1 || rest.destroyed) {
+      noteFailure(subject, available.slice(0, index + 1), failure.message);
+      throw failure;
+    }
+    noteFallback(subject, available[index], failure.message);
+    return attempt(index + 1, Buffer.concat(kept));
+  };
+  return attempt(0, head);
 };
+
+const subject = { codec: null, track: 'radio stream' };

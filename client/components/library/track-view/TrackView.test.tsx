@@ -126,12 +126,12 @@ describe('TrackView', () => {
     expect(getByText('Title 0').closest('[title]')?.getAttribute('title')).toMatch(/cannot be reached/);
   });
 
-  it('says which decoder a track needs when its codec has none, and nothing for another codec', () => {
+  it('says which decoder a track needs when its codec has none (in any case, as a server names it), and nothing for another codec', () => {
     const page = storePage(
       createPageCache<Track>(),
       0,
       [
-        { ...track(0), codec: 'AAC' },
+        { ...track(0), codec: 'aac' },
         { ...track(1), codec: 'FLAC' },
       ],
       2

@@ -4,11 +4,8 @@ import { PassThrough, pipeline } from 'stream';
 import { IcyMetadataStripper } from './icy-metadata';
 import { completeStreamFormat, detectStreamFormat } from './stream-format';
 import { toEncoder } from './pcm-encoder';
-import { SampleRateTap } from './sample-rate-tap';
-import { decodeStream, peekStream, replay } from './stream-decode';
+import { decodeStream, peekStream } from './stream-decode';
 import { decodeOggStream } from './ogg-chains';
-import { isDecodedCodec } from '../utils/is-supported';
-import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
 
 export interface RadioStreamDeps {
   /** The address of the stream of a station */
@@ -69,22 +66,15 @@ export const openRadioStream = async (uuid: string, signal: AbortSignal, { resol
   const clean = new PassThrough();
   pipeline([upstream, ...strippers, clean], () => undefined);
 
-  // a codec that the bundled ffmpeg decodes is decoded by it, any other and a stream with no known format play in Chromium as they come. See docs/app/decoder-sources.md
+  // every station goes to ffmpeg, which finds the format itself; one that none of the decoders takes is an error, never played as it comes. See docs/app/decoder-sources.md
   const head = await peekStream(clean, completeStreamFormat);
   // a stream that was aborted has ended: ffmpeg would wait on it for ever
   signal.throwIfAborted();
   const format = detectStreamFormat(head);
   // an Ogg station can start new chains, each with headers of its own
   const decode = head.toString('latin1', 0, 4) === 'OggS' ? decodeOggStream : decodeStream;
-  // a codec that no decoder plays (AAC in the bundled build) plays as it comes, as ffmpeg would take the bytes and give none back
-  const decoded =
-    format && isDecodedCodec(format.codec) && !(await missingCodecDecoders())[format.codec ?? '']
-      ? await decode(head, clean, toEncoder(format), (sampleRate) => onSampleRate(uuid, sampleRate))
-      : undefined;
-  if (decoded) return { contentType: 'audio/wav', audio: decoded };
+  // a stream with no known format is float, as lossy audio is
+  const audio = await decode(head, clean, toEncoder(format ?? { codec: null, bitDepth: null }, !format), (sampleRate) => onSampleRate(uuid, sampleRate));
 
-  const audio = new PassThrough();
-  pipeline([replay(head, clean), new SampleRateTap((sampleRate) => onSampleRate(uuid, sampleRate)), audio], () => undefined);
-
-  return { contentType: upstream.headers['content-type'] ?? 'audio/mpeg', audio };
+  return { contentType: 'audio/wav', audio };
 };
