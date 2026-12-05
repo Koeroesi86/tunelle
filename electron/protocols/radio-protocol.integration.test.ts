@@ -1,8 +1,12 @@
 // Needs the real network and ffmpeg: a stream over sockets, cut from its metadata and decoded
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import path from 'path';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { serveRadio } from './radio-protocol';
+
+// the electron module is the only thing replaced: it says where the app is, so that the bundled ffmpeg is found
+vi.mock('electron', () => ({ app: { isPackaged: false, getAppPath: () => path.join(__dirname, '..', '..', 'out'), getPath: () => '' } }));
 
 const listen = (server: http.Server) => new Promise<number>((resolve) => server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)));
 
@@ -12,7 +16,7 @@ const metadata = (text: string) => {
   return Buffer.concat([Buffer.from([padded.length / 16]), padded]);
 };
 
-/** An AAC (ADTS) frame of 300 bytes at 44.1 kHz: AAC is not decoded by ffmpeg, so it plays as it comes, and an MP3 would not (stream-decode.integration.test.ts) */
+/** An AAC (ADTS) frame of 300 bytes at 44.1 kHz: the bundled ffmpeg has no AAC decoder, so it plays as it comes, and an MP3 would not (stream-decode.integration.test.ts) */
 const adtsFrame = Buffer.concat([Buffer.from([0xff, 0xf1, (1 << 6) | (4 << 2), 0, 300 >> 3, ((300 & 7) << 5) | 0x1f, 0xfc]), Buffer.alloc(293)]);
 
 describe('serveRadio', () => {

@@ -53,7 +53,11 @@ export type TrackToMeasure = z.output<typeof trackToMeasureRowSchema>;
 export interface LoudnessVersions {
   analysisVersion: number;
   appVersion: string;
+  /** The codecs that no decoder plays: their tracks are not measured and count nowhere, as a failure would be stored for nothing a decoder appearing could not fix */
+  skippedCodecs: string[];
 }
+
+const notSkipped = (codecs: string[]) => `COALESCE(library.codec, '') NOT IN (${codecs.map(() => '?').join(', ')})`;
 
 // a row is current while it is of the file as it is and of the analysis version; a failure only for the app version that met it
 const isCurrent = `track_loudness.analysisVersion = ? AND track_loudness.fileModified IS library.fileModified
@@ -63,21 +67,21 @@ const isCurrent = `track_loudness.analysisVersion = ? AND track_loudness.fileMod
  * The tracks after a path, in the order of their paths, that have no current row: none, one of another file than the library has now (a changed
  * file), one of an older analysis version, or a failure of another version of the app
  */
-export const findTracksToMeasure = (database: Database, afterPath: string, limit: number, { analysisVersion, appVersion }: LoudnessVersions) =>
+export const findTracksToMeasure = (database: Database, afterPath: string, limit: number, { analysisVersion, appVersion, skippedCodecs }: LoudnessVersions) =>
   executeQuery(
     database,
     {
       query: `SELECT library.path, library.duration, library.fileModified, library.fileSize, library.trackGain, library.trackPeak
       FROM library LEFT JOIN track_loudness ON track_loudness.path = library.path
-      WHERE library.path > ? AND (track_loudness.path IS NULL OR NOT (${isCurrent}))
+      WHERE library.path > ? AND ${notSkipped(skippedCodecs)} AND (track_loudness.path IS NULL OR NOT (${isCurrent}))
       ORDER BY library.path ASC LIMIT ?`,
-      variables: [afterPath, analysisVersion, appVersion, limit],
+      variables: [afterPath, ...skippedCodecs, analysisVersion, appVersion, limit],
     },
     trackToMeasureRowSchema
   );
 
 /** The given tracks of the library that have no current row, by the same rule as `findTracksToMeasure` */
-export const findTracksToMeasureAmong = (database: Database, paths: string[], { analysisVersion, appVersion }: LoudnessVersions) =>
+export const findTracksToMeasureAmong = (database: Database, paths: string[], { analysisVersion, appVersion, skippedCodecs }: LoudnessVersions) =>
   paths.length === 0
     ? Promise.resolve([])
     : executeQuery(
@@ -85,8 +89,8 @@ export const findTracksToMeasureAmong = (database: Database, paths: string[], { 
         {
           query: `SELECT library.path, library.duration, library.fileModified, library.fileSize, library.trackGain, library.trackPeak
       FROM library LEFT JOIN track_loudness ON track_loudness.path = library.path
-      WHERE library.path IN (${paths.map(() => '?').join(', ')}) AND (track_loudness.path IS NULL OR NOT (${isCurrent}))`,
-          variables: [...paths, analysisVersion, appVersion],
+      WHERE library.path IN (${paths.map(() => '?').join(', ')}) AND ${notSkipped(skippedCodecs)} AND (track_loudness.path IS NULL OR NOT (${isCurrent}))`,
+          variables: [...paths, ...skippedCodecs, analysisVersion, appVersion],
         },
         trackToMeasureRowSchema
       );
@@ -160,15 +164,16 @@ export const saveAlbumGain = (database: Database, paths: string[], gain: { album
   );
 
 /** How many tracks have a measurement of their file as it is, and how many could not be measured, under the rule of `findTracksToMeasure` */
-export const getLoudnessProgress = (database: Database, { analysisVersion, appVersion }: LoudnessVersions) =>
+export const getLoudnessProgress = (database: Database, { analysisVersion, appVersion, skippedCodecs }: LoudnessVersions) =>
   executeQuery(
     database,
     {
       query: `SELECT COUNT(*) AS total,
         COALESCE(SUM(CASE WHEN track_loudness.status = 'measured' THEN 1 ELSE 0 END), 0) AS measured,
         COALESCE(SUM(CASE WHEN track_loudness.status = 'failed' THEN 1 ELSE 0 END), 0) AS failed
-      FROM library LEFT JOIN track_loudness ON track_loudness.path = library.path AND ${isCurrent}`,
-      variables: [analysisVersion, appVersion],
+      FROM library LEFT JOIN track_loudness ON track_loudness.path = library.path AND ${isCurrent}
+      WHERE ${notSkipped(skippedCodecs)}`,
+      variables: [analysisVersion, appVersion, ...skippedCodecs],
     },
     loudnessProgressSchema
   ).then(([status]): LoudnessProgress => status);

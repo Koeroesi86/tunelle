@@ -99,6 +99,16 @@ describe('rescanLibrary', () => {
     expect(recordLibraryChange).toHaveBeenCalledWith(sender, { removed: 2 });
   });
 
+  it('keeps the AAC tracks, which a missing decoder marks but does not remove', async () => {
+    vi.mocked(getLibrary).mockResolvedValue([track('/a/1.m4a', 'AAC'), track('/a/2.aac', 'AAC')] as never);
+    vi.mocked(findMissingTracks).mockResolvedValue([]);
+
+    await rescanLibrary(sender);
+
+    expect(deleteTracks).toHaveBeenLastCalledWith(database, []);
+    expect(recordLibraryChange).toHaveBeenCalledWith(sender, { removed: 0 });
+  });
+
   it('logs a failure and does not tell the window that the scan is complete', async () => {
     vi.mocked(getFolders).mockRejectedValue(new Error('broken'));
 

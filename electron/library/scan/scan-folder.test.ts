@@ -128,6 +128,13 @@ describe('scanFolder', () => {
     expect(stored().length).toBeLessThanOrEqual(3);
   });
 
+  it('stores an AAC file, which is played through ffmpeg or marked when no decoder has it', async () => {
+    read.mockImplementation(async (name: string) => meta(name, name.endsWith('b.flac') ? 'AAC' : 'flac'));
+    await scanFolder('/music', sender);
+
+    expect(stored()).toContain('/music/b.flac');
+  });
+
   it('tells the window about the files, the folders and the tracks stored, and counts added and updated tracks', async () => {
     vi.mocked(getTracksInside).mockResolvedValue([{ path: '/music/a.flac', fileModified: 1, fileSize: 1 }] as never);
 

@@ -43,6 +43,16 @@ In a Flatpak (`FLATPAK_ID` is set, `is-flatpak.ts`) the runtime has an `ffmpeg` 
 - Failures of the runtime are not in the records: they describe the binary of the user.
 - Not checked in a real Flatpak build: the probe on the runtime's ffmpeg 7.1, the `codecs-extra` extension and the switch in the running app. Options B (a static ffmpeg in a folder the app reads) and C (`flatpak-spawn --host`) need a real sandbox and are a later pull request.
 
+## Tracks without a decoder
+
+AAC (`.m4a`, `.m4b`, `.m4r`, `.aac`) goes through the same selection as the other codecs, and the bundled build has no `aac` decoder (patents, [#549](https://github.com/Koeroesi86/tunelle/issues/549)). It plays when the user's binary or the Flatpak runtime has `aac` or `aac_fixed`.
+
+- `codecDecoders` (`shared/ffmpeg/codec-decoders.ts`) names the ffmpeg decoders that play each codec of the library, and `missingCodecDecoders` (`electron/services/ffmpeg/missing-decoders.ts`) lists the codecs that none of the decoders in use has. The set is computed from the probes each time it is asked for, not stored: no migration, and a decoder that appears needs no rescan.
+- The main process sends it to the page (`MISSING_DECODERS`, after `FFMPEG_GET_MISSING` and each status). The track lists strike the title through and put the decoders in the `title` of the row (`tracks.missingDecoder`); touch screens see the strike-through only.
+- The scan and the rescan keep these tracks (only an unsupported codec is dropped), so choosing an ffmpeg with the decoder makes them play at once.
+- The loudness measurement skips them and stores no failure (`skippedCodecs` of `LoudnessVersions`): they are not counted as waiting, and are measured when a decoder is there.
+- **Symptom in the e2e specs:** an AAC fixture does not play with the bundled ffmpeg. They use the MP3 fixtures instead; set `TUNELLE_FFMPEG` to an ffmpeg with `aac` to test AAC.
+
 ## Not yet
 
-Detected installations, options B and C of the Flatpak, tracks marked unplayable, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.
+Detected installations, options B and C of the Flatpak, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.

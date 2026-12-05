@@ -8,6 +8,7 @@ import { SampleRateTap } from './sample-rate-tap';
 import { decodeStream, peekStream, replay } from './stream-decode';
 import { decodeOggStream } from './ogg-chains';
 import { isDecodedCodec } from '../utils/is-supported';
+import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
 
 export interface RadioStreamDeps {
   /** The address of the stream of a station */
@@ -75,8 +76,11 @@ export const openRadioStream = async (uuid: string, signal: AbortSignal, { resol
   const format = detectStreamFormat(head);
   // an Ogg station can start new chains, each with headers of its own
   const decode = head.toString('latin1', 0, 4) === 'OggS' ? decodeOggStream : decodeStream;
+  // a codec that no decoder plays (AAC in the bundled build) plays as it comes, as ffmpeg would take the bytes and give none back
   const decoded =
-    format && isDecodedCodec(format.codec) ? await decode(head, clean, toEncoder(format), (sampleRate) => onSampleRate(uuid, sampleRate)) : undefined;
+    format && isDecodedCodec(format.codec) && !(await missingCodecDecoders())[format.codec ?? '']
+      ? await decode(head, clean, toEncoder(format), (sampleRate) => onSampleRate(uuid, sampleRate))
+      : undefined;
   if (decoded) return { contentType: 'audio/wav', audio: decoded };
 
   const audio = new PassThrough();

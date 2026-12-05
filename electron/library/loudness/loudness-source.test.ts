@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { app } from 'electron';
 import type { LoudnessAnalysis, LoudnessProgress, TrackLoudness } from '@shared/types/loudness';
 import { analysisVersion } from '@shared/constants/loudness';
+import { missingCodecDecoders } from '../../services/ffmpeg/missing-decoders';
 import { backgroundQueue } from '../tasks/background-queue';
 import type { TaskSource } from '../tasks/task-queue';
 import { findTracksToMeasure, findTracksToMeasureAmong, getLoudnessProgress, saveTrackLoudness } from '../../repositories/loudness-repository';
@@ -27,6 +28,7 @@ vi.mock('../../repositories/loudness-repository', () => ({
   getLoudnessProgress: vi.fn(),
   saveTrackLoudness: vi.fn(),
 }));
+vi.mock('../../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi.fn() }));
 vi.mock('../../repositories/library-repository', () => ({ getFolders: vi.fn() }));
 vi.mock('../../repositories/settings-repository', () => ({ getSettings: vi.fn() }));
 vi.mock('../mounts/mount-guard', () => ({ mountGuard: vi.fn() }));
@@ -67,7 +69,7 @@ const track = (file: string, extra: Partial<TrackToMeasure> = {}): TrackToMeasur
 });
 
 const idle = 30_000;
-const versions = { analysisVersion, appVersion: '26.11.30' };
+const versions = { analysisVersion, appVersion: '26.11.30', skippedCodecs: [] };
 const rest = 60_000;
 const byPath = (a: TrackToMeasure, b: TrackToMeasure) => a.path.localeCompare(b.path);
 
@@ -104,6 +106,7 @@ describe('the measurement of the loudness as a source of the background queue', 
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
     vi.setSystemTime(1_000_000);
     vi.mocked(app.getVersion).mockReturnValue(versions.appVersion);
+    vi.mocked(missingCodecDecoders).mockResolvedValue({});
     delete process.env.TUNELLE_LOUDNESS_IDLE_SECONDS;
     library = [];
     stored = [];
@@ -901,6 +904,21 @@ describe('the measurement of the loudness as a source of the background queue', 
       await waitForStatus();
 
       expect(onStatus).toHaveBeenCalledExactlyOnceWith({ total: 5, measured: 0, failed: 0 });
+    });
+
+    it('leaves the tracks of a codec that no decoder plays out of the count and the measurement', async () => {
+      vi.mocked(missingCodecDecoders).mockResolvedValue({ AAC: ['aac', 'aac_fixed'] });
+      vi.mocked(getLoudnessProgress).mockResolvedValue({ total: 0, measured: 0, failed: 0 });
+      register();
+      onStatus.mockClear();
+
+      vi.mocked(backgroundQueue.isBusy).mockReturnValue(true);
+      scanChange()();
+      vi.mocked(backgroundQueue.isBusy).mockReturnValue(false);
+      scanChange()();
+      await waitForStatus();
+
+      expect(getLoudnessProgress).toHaveBeenLastCalledWith(database, { ...versions, skippedCodecs: ['AAC'] });
     });
 
     it('is not a reason to tell them when no scan ran', () => {

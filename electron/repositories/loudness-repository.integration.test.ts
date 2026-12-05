@@ -17,7 +17,7 @@ import executeQuery from '../database/execute-query';
 import { createTestDatabase } from '../test-database';
 
 const unsorted = { sort: undefined, folders: [] };
-const versions = { analysisVersion: 1, appVersion: '26.11.30' };
+const versions = { analysisVersion: 1, appVersion: '26.11.30', skippedCodecs: [] };
 const newerAnalysis = { ...versions, analysisVersion: 2 };
 const newerApp = { ...versions, appVersion: '26.12.31' };
 
@@ -192,6 +192,19 @@ describe('loudnessRepository', () => {
 
       expect(await among(['/music/ok.flac', '/music/new.flac', '/music/missing.flac'])).toEqual(['/music/new.flac']);
       expect(await among([])).toEqual([]);
+    });
+  });
+
+  describe('the tracks of a codec that no decoder plays', () => {
+    it('are not measured, not counted and not asked for among some, until a decoder is there', async () => {
+      await addTrack(database, track('/music/a.flac'));
+      await addTrack(database, track('/music/b.m4a', { codec: 'AAC' }));
+      const skipping = { ...versions, skippedCodecs: ['AAC'] };
+
+      expect((await findTracksToMeasure(database, '', 10, skipping)).map((found) => found.path)).toEqual(['/music/a.flac']);
+      expect((await findTracksToMeasureAmong(database, ['/music/a.flac', '/music/b.m4a'], skipping)).map((found) => found.path)).toEqual(['/music/a.flac']);
+      expect((await getLoudnessProgress(database, skipping)).total).toBe(1);
+      expect((await findTracksToMeasure(database, '', 10, versions)).map((found) => found.path)).toEqual(['/music/a.flac', '/music/b.m4a']);
     });
   });
 

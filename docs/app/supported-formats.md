@@ -14,4 +14,6 @@ A track of a format or codec that left the list is removed from the library by t
 
 Before a format is added, test it with `<audio>` and `decodeAudioData` in the app, not with `canPlayType`, which answers an empty string for formats that play.
 
+AAC and the MP4 family stay in the library when no decoder plays them: they are marked and not removed ([tracks without a decoder](custom-ffmpeg.md#tracks-without-a-decoder)).
+
 More: [formats the bundled ffmpeg decodes](decoded-formats.md).

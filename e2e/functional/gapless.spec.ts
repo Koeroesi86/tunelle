@@ -39,7 +39,7 @@ const fromServer = async (page: Page) => {
 
 const albums = [
   { name: 'FLAC', play: fromFolder(flacFolder, album.title, tracks.length), frequencies: tracks.map(({ frequency }) => frequency) },
-  { name: 'AAC', play: fromFolder(() => join(__dirname, '..', 'fixtures', 'aac'), 'Priming', 2), frequencies: [440, 880] },
+  { name: 'MP3', play: fromFolder(() => join(__dirname, '..', 'fixtures', 'mp3'), 'Encoder Delay', 2), frequencies: [440, 880] },
   { name: 'Subsonic server', play: fromServer, frequencies: [440, 880] },
 ];
 

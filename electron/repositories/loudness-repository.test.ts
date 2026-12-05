@@ -19,7 +19,7 @@ vi.mock('../database/execute-query', () => ({ default: vi.fn() }));
 vi.mock('../database/execute-queries', () => ({ default: vi.fn() }));
 
 const database = fakeDatabase();
-const versions = { analysisVersion: 4, appVersion: '26.11.30' };
+const versions = { analysisVersion: 4, appVersion: '26.11.30', skippedCodecs: [] };
 const last = () => vi.mocked(executeQuery).mock.calls.at(-1)?.[1];
 const row = {
   path: '/m/a.flac',
