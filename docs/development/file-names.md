@@ -14,10 +14,10 @@ A file can be named `#1 100%.flac`, and a name goes through many forms on its wa
 | a file the system opens, as a path or a `file:` address | `opened-files.test.ts` |
 | each playlist format, written and read back | `playlist-file-names.test.ts` |
 | real files: the scan, SQLite, the protocol and ffmpeg | `scan-folder.file-names.integration.test.ts` |
-| the `net.fetch` of Electron, which the lower tiers replace | `e2e/functional/file-names.spec.ts`, one file |
+| the decode of a file in the real app, which the lower tiers replace | `e2e/functional/file-names.spec.ts`, one file |
 
 - macOS takes the two forms of an accent as one file name, so a test that makes both on disk gives each a folder of its own.
-- The app decodes FLAC to WAV before it serves it. To check that a file goes out as it is, use a format that Chromium plays (AAC).
+- The app never serves the file itself: every track is decoded to WAV first (`playableFile`), so the bytes of the answer are the decoded sound, and a codec that no decoder has answers 404.
 
 ## What went wrong in playlist files
 

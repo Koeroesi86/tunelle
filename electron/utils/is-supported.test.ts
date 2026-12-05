@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import isSupported, { isChromiumCodec, isDecodedCodec, isDsdCodec, isFloatCodec, isProgressiveCodec, isSupportedCodec } from './is-supported';
+import isSupported, { isDecodedCodec, isDsdCodec, isFloatCodec, isProgressiveCodec, isSupportedCodec } from './is-supported';
 
 describe('isSupported', () => {
   it.each([
@@ -63,12 +63,6 @@ describe('isSupportedCodec', () => {
 
   it.each(['MATROSKA-AAC', 'CAF-AAC', 'SPEEX', 'THEORA', 'WMA-VOICE'])('rejects %s, which ffmpeg does not decode here', (codec) => {
     expect(isSupportedCodec(codec)).toBe(false);
-  });
-});
-
-describe('isChromiumCodec', () => {
-  it('names the decoded codecs that Chromium plays too, which the file falls back to', () => {
-    expect(['MP3', 'FLAC', 'AC-3', null, undefined].map(isChromiumCodec)).toEqual([true, false, false, false, false]);
   });
 });
 

@@ -4,14 +4,14 @@ import { measureTrack } from './measure-track';
 /** The main process is told at most once a second, which is often enough for a time of minutes */
 const progressPause = 1000;
 
-window.loudnessAPI.onMeasure(({ id, path, duration }) => {
+window.loudnessAPI.onMeasure(({ id, path }) => {
   let toldAt = 0;
   const progress = () => {
     if (Date.now() - toldAt < progressPause) return;
     toldAt = Date.now();
     window.loudnessAPI.progress(id);
   };
-  measureTrack(id, path, duration, progress)
+  measureTrack(id, path, progress)
     .then(window.loudnessAPI.report)
     .catch(() => window.loudnessAPI.report({ id, outcome: 'undecodable' }));
 });

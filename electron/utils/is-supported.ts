@@ -63,11 +63,6 @@ const decodedCodecs = [
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */
 const progressiveCodecs = ['ALAC', 'FLAC', "MONKEY'S", 'WAVPACK', 'AIFF', 'AIFF-C', 'WAV', 'CAF', 'IEEE_FLOAT'];
 
-/** Decoded codecs that Chromium plays too: where the bundled ffmpeg has no decoder for one (the Flatpak build, see docs/development/ffmpeg-build.md), the file is served as it is */
-const chromiumCodecs = ['MP3'];
-
-export const isChromiumCodec = (codec: string | null | undefined) => chromiumCodecs.includes(codec ?? '');
-
 export const isProgressiveCodec = (codec: string | null | undefined) => progressiveCodecs.includes(codec ?? '');
 
 /** 1 bit audio, as it is (DSD) or compressed (DST) */

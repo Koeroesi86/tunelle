@@ -7,12 +7,11 @@ import type { WebContents } from 'electron';
 import type { Database } from 'sqlite3';
 import { z } from 'zod';
 import { measureBlocks } from '../../client/loudness/block-energies';
-import { measurementRate } from '../../client/loudness/k-weighting';
 import { summarise } from '../../client/loudness/summarise';
 import executeQuery from '../database/execute-query';
 import scanFolder from '../library/scan/scan-folder';
 import { createTestDatabase } from '../test-database';
-import { readWav, resample } from '../test-wav';
+import { readWav } from '../test-wav';
 
 const root = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-loudness-'));
@@ -31,16 +30,18 @@ const { playableFile } = await import('./decoded-track');
 
 const trackSchema = z.object({ path: z.string(), codec: z.string(), bitDepth: z.number().nullable() });
 
-// The measurement as the hidden window of the app does it (client/loudness/measure-track.ts), with the samples resampled to the rate of the measurement where Chromium's
-// decodeAudioData does it. A sine of half the full scale in one channel is at -9.7 LUFS (BS.1770, e2e/functional/loudness.spec.ts); a quarter of that amplitude is 12 dB under.
-const measureSamples = (channels: Float32Array[]) => {
-  const measured = summarise([measureBlocks(channels)]);
+// The measurement as the hidden window of the app does it (client/loudness/measure-track.ts), at the rate of the file. A sine of half the full scale in one channel is at -9.7 LUFS (BS.1770, e2e/functional/loudness.spec.ts); a quarter of that amplitude is 12 dB under.
+const measureSamples = (channels: Float32Array[], sampleRate: number) => {
+  const measured = summarise([measureBlocks(channels, sampleRate)]);
   if (!measured) throw new Error('The sound is silent');
   return measured.analysis;
 };
 const measureDecoded = (file: string) => {
   const { channelData, sampleRate } = readWav(file);
-  return measureSamples(channelData.map((samples) => resample(samples, sampleRate, measurementRate)));
+  return measureSamples(
+    channelData.map((samples) => Float32Array.from(samples)),
+    sampleRate
+  );
 };
 
 // a lossy codec overshoots the peak of the sine a little and its level is a little off (`peakDigits`: 1 allows 0.05, the default 2 allows 0.005; `lufsDigits`: 0 allows 0.5 LU, the default 1 allows 0.05)
@@ -71,9 +72,10 @@ const formats = [
   { folder: 'rf64', amplitude: 0.125 },
   { folder: 'w64', amplitude: 0.125 },
 ];
-// the ideal sine at the rate of the measurement, which the decoded sound is compared with
+// the ideal sine, which the decoded sound is compared with
+const idealRate = 48000;
 const sineLufs = (frequency: number, amplitude: number) =>
-  measureSamples([Float32Array.from({ length: measurementRate * 6 }, (_, index) => amplitude * Math.sin((2 * Math.PI * frequency * index) / measurementRate))])
+  measureSamples([Float32Array.from({ length: idealRate * 6 }, (_, index) => amplitude * Math.sin((2 * Math.PI * frequency * index) / idealRate))], idealRate)
     .integratedLufs;
 
 describe('the loudness of the decoded sound of the formats that Chromium does not play', () => {

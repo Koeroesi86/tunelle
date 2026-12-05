@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockStats } from './block-energies';
-import { measurementRate } from './k-weighting';
+const measurementRate = 48000;
 import { analysisVersion, targetLufs } from '@shared/constants/loudness';
 import { summarise } from './summarise';
 
@@ -9,7 +9,7 @@ const blocks = (lufs: number, count: number) => new Float64Array(count).fill(10 
 
 const join = (...parts: Float64Array[]) => Float64Array.from(parts.flatMap((part) => Array.from(part)));
 
-const stats = (energies: Float64Array, peak = 0.1, channels = 2): BlockStats => ({ energies, peak, channels });
+const stats = (energies: Float64Array, peak = 0.1, channels = 2): BlockStats => ({ energies, peak, channels, sampleRate: measurementRate });
 
 describe('summarise', () => {
   it('gives the loudness of the blocks, and the gain that brings it to the target', () => {

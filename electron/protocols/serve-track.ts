@@ -27,5 +27,5 @@ export const servePlayable = async (track: PlayableTrack, request: RouteRequest)
   const file = await playableFile(track, request.signal, new URL(request.url).searchParams.has('measure'));
   if (!file) return notFound();
   // a decoded copy stays in the cache while it is read
-  return file === track.path ? serveFile(file, request) : answerHolding(file, () => serveFile(file, request));
+  return answerHolding(file, () => serveFile(file, request));
 };

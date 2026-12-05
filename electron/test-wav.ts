@@ -37,14 +37,3 @@ export const readWav = (file: string) => {
   const pcm = data.subarray(body.start, body.start + size);
   return { channels, sampleRate, bytes, float, seconds: frames / sampleRate, samples: channelData[0], channelData, pcm };
 };
-
-/** The samples at another rate, by cubic interpolation: close enough to the resampling of Chromium for the level of a sine to agree within a few hundredths of a LU. */
-export const resample = (samples: Float64Array, from: number, to: number) =>
-  Float32Array.from({ length: Math.floor((samples.length * to) / from) }, (_, index) => {
-    const position = (index * from) / to;
-    const base = Math.floor(position);
-    const t = position - base;
-    const [a, b, c, d] = [-1, 0, 1, 2].map((offset) => samples[Math.min(Math.max(base + offset, 0), samples.length - 1)]);
-
-    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-  });
