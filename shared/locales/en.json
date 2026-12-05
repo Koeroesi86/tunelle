@@ -655,5 +655,7 @@
   "ffmpeg.record.fallback": "{codec}: {count} times the next decoder took over. Last: {error}",
   "ffmpeg.record.failed": "{codec}: {count} times no decoder could decode it. Last: {error}",
   "ffmpeg.record.tracks": "Tracks: {tracks}",
-  "ffmpeg.clear": "Clear this list"
+  "ffmpeg.clear": "Clear this list",
+  "ffmpeg.runtime.title": "ffmpeg of the Flatpak runtime",
+  "ffmpeg.runtime.use": "Use the ffmpeg of the Flatpak runtime after the bundled one"
 }

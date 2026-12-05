@@ -20,6 +20,8 @@ const listing = [
   ' A....D shorten              Shorten',
 ].join('\r\n');
 
+vi.mock('../services/ffmpeg/ffmpeg-probe', () => ({ probeFfmpeg: vi.fn().mockResolvedValue({ usable: true, decoders: ['aac'], demuxers: [] }) }));
+
 /** A module that has not asked yet */
 const load = async () => {
   vi.resetModules();
@@ -27,7 +29,10 @@ const load = async () => {
 };
 
 describe('hasDecoder', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('FLATPAK_ID', '');
+  });
 
   it('asks the bundled ffmpeg for its decoders, with a limit of time and no window', async () => {
     const hasDecoder = await load();
@@ -77,5 +82,16 @@ describe('hasDecoder', () => {
     expect(logError).toHaveBeenCalledTimes(1);
     await expect(hasDecoder('shorten')).resolves.toBe(true);
     expect(execFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes a decoder that only the Flatpak runtime has, and not outside a Flatpak', async () => {
+    vi.stubEnv('FLATPAK_ID', 'org.example.App');
+    const hasDecoder = await load();
+    answer(null, listing);
+    await expect(hasDecoder('aac')).resolves.toBe(true);
+
+    vi.stubEnv('FLATPAK_ID', '');
+    await expect(hasDecoder('aac')).resolves.toBe(false);
+    vi.unstubAllEnvs();
   });
 });

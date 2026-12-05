@@ -2,22 +2,36 @@ import type { FfmpegStatus } from '@shared/ffmpeg/schema';
 import { bundledDecoder, customFfmpegPath } from '../../protocols/ffmpeg-program';
 import { probeFfmpeg } from './ffmpeg-probe';
 import { readFfmpegState } from './ffmpeg-state';
+import { runtimeFfmpeg } from './flatpak-runtime';
 
-/** What the settings show: the chosen binary, whether it is used and why not, what it adds to the bundled one, and the records */
+const bundledDecoders = () => probeFfmpeg(bundledDecoder().ffmpeg).then((probe) => probe.decoders);
+
+/** What the runtime's ffmpeg adds to the bundled one; only in a Flatpak. A switch that is off is not probed */
+const runtimeStatus = async (enabled: boolean): Promise<FfmpegStatus['runtime']> => {
+  const runtime = runtimeFfmpeg();
+  if (!runtime) return undefined;
+  if (!enabled) return { enabled, usable: false, added: [] };
+  const [probe, bundled] = await Promise.all([probeFfmpeg(runtime), bundledDecoders()]);
+  return { enabled, version: probe.version, usable: probe.usable, reason: probe.reason, added: probe.decoders.filter((decoder) => !bundled.includes(decoder)) };
+};
+
+/** What the settings show: the chosen binary, whether it is used and why not, what it adds to the bundled one, the Flatpak runtime's ffmpeg and the records */
 export const ffmpegStatus = async (): Promise<FfmpegStatus> => {
-  const { path, records } = readFfmpegState();
+  const { path, records, useRuntime } = readFfmpegState();
   const chosen = customFfmpegPath();
-  if (!chosen) return { usable: true, added: [], records, fromEnvironment: false };
+  const runtime = await runtimeStatus(useRuntime);
+  if (!chosen) return { usable: true, added: [], records, runtime, fromEnvironment: false };
 
-  const [probe, bundled] = await Promise.all([probeFfmpeg(chosen), probeFfmpeg(bundledDecoder().ffmpeg)]);
+  const [probe, bundled] = await Promise.all([probeFfmpeg(chosen), bundledDecoders()]);
   return {
     path: chosen,
     version: probe.version,
     usable: probe.usable,
     reason: probe.reason,
     detail: probe.detail,
-    added: probe.decoders.filter((decoder) => !bundled.decoders.includes(decoder)),
+    added: probe.decoders.filter((decoder) => !bundled.includes(decoder)),
     records,
+    runtime,
     fromEnvironment: path === undefined,
   };
 };

@@ -8,14 +8,15 @@ export interface FfmpegSettingsProps {
   choose: () => void;
   reset: () => void;
   clearRecords: () => void;
+  setRuntime: (enabled: boolean) => void;
 }
 
-const FfmpegSettings = ({ status, choose, reset, clearRecords }: FfmpegSettingsProps) => {
+const FfmpegSettings = ({ status, choose, reset, clearRecords, setRuntime }: FfmpegSettingsProps) => {
   const { t } = useTranslation();
 
   if (!status) return null;
 
-  const { path, version, usable, reason, detail, added, records, fromEnvironment } = status;
+  const { path, version, usable, reason, detail, added, records, runtime, fromEnvironment } = status;
 
   return (
     <section className={style.ffmpeg} aria-label={t('ffmpeg.title')}>
@@ -30,6 +31,21 @@ const FfmpegSettings = ({ status, choose, reset, clearRecords }: FfmpegSettingsP
         <div className={style.status}>{t('ffmpeg.unusable', { reason: t(`ffmpeg.reason.${reason}`, { detail: detail ?? '' }) })}</div>
       )}
       {path && usable && <div className={style.status}>{added.length > 0 ? t('ffmpeg.added', { decoders: added.join(', ') }) : t('ffmpeg.addedNone')}</div>}
+      {runtime && (
+        <>
+          <div className={style.automaticTitle}>{t('ffmpeg.runtime.title')}</div>
+          <label className={style.status}>
+            <input type="checkbox" checked={runtime.enabled} onChange={(event) => setRuntime(event.target.checked)} /> {t('ffmpeg.runtime.use')}
+          </label>
+          {runtime.enabled && runtime.version && <div className={style.status}>{t('ffmpeg.version', { version: runtime.version })}</div>}
+          {runtime.enabled && !runtime.usable && runtime.reason && (
+            <div className={style.status}>{t('ffmpeg.unusable', { reason: t(`ffmpeg.reason.${runtime.reason}`, { detail: '' }) })}</div>
+          )}
+          {runtime.enabled && runtime.usable && (
+            <div className={style.status}>{runtime.added.length > 0 ? t('ffmpeg.added', { decoders: runtime.added.join(', ') }) : t('ffmpeg.addedNone')}</div>
+          )}
+        </>
+      )}
       {records.length > 0 && <div className={style.automaticTitle}>{t('ffmpeg.records')}</div>}
       {records.map(({ codec, kind, count, tracks, lastError }) => (
         <div key={`${kind}-${codec}`} className={style.status}>

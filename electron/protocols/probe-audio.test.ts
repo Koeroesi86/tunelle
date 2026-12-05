@@ -20,7 +20,10 @@ const stream = (overrides: object = {}, container = 'mov,mp4,m4a') =>
   });
 
 describe('probeAudio', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('FLATPAK_ID', '');
+  });
 
   it('returns the channels, the rate and the frames of a stream whose time base is one frame', async () => {
     answer(null, stream());
@@ -63,7 +66,10 @@ describe('probeAudio', () => {
 const probed = (found: object, container: string) => JSON.stringify({ streams: [found], format: { format_name: container } });
 
 describe('probeFormat', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('FLATPAK_ID', '');
+  });
 
   it.each([
     ['alac', 'mov,mp4,m4a', 's32p', 0, '24', { codec: 'ALAC', bitDepth: 24, float: false }],

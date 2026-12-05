@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron';
 import type { OpenDialogOptions, WebContents } from 'electron';
-import { clearFfmpegRecords, chooseFfmpegPath, resetFfmpegPath } from '../services/ffmpeg/ffmpeg-state';
+import { z } from 'zod';
+import { clearFfmpegRecords, chooseFfmpegPath, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 import { getMainTranslator } from '../language';
 import { logError } from '../utils/log-error';
@@ -27,6 +28,12 @@ const registerFfmpegListeners = () => {
 
   ipcMain.on('FFMPEG_RESET', (event) => {
     resetFfmpegPath();
+    sendStatus(event.sender).catch(logError);
+  });
+
+  ipcMain.on('FFMPEG_SET_RUNTIME', (event, enabled: unknown) => {
+    const parsed = z.boolean().safeParse(enabled);
+    if (parsed.success) setUseRuntime(parsed.data);
     sendStatus(event.sender).catch(logError);
   });
 

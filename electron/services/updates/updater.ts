@@ -1,4 +1,5 @@
 import { isFlagSet } from '../../schemas/environment';
+import { isFlatpak } from '../ffmpeg/is-flatpak';
 import { EventEmitter } from 'events';
 import { accessSync, constants, existsSync } from 'fs';
 import { dirname, join } from 'path';
@@ -191,5 +192,5 @@ export const getUpdateUnavailableReason = (
   if (env.APPIMAGE && appImage?.managedByAm) return 'am';
   if (env.APPIMAGE) return appImage?.writable === false ? 'readonly' : undefined;
 
-  return env.FLATPAK_ID ? 'flatpak' : 'managed';
+  return isFlatpak(env) ? 'flatpak' : 'managed';
 };

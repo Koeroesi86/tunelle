@@ -31,5 +31,6 @@ export const useFfmpegStatus = () => {
     choose: () => getBackend().send('FFMPEG_CHOOSE'),
     reset: () => getBackend().send('FFMPEG_RESET'),
     clearRecords: () => getBackend().send('FFMPEG_CLEAR_RECORDS'),
+    setRuntime: (enabled: boolean) => getBackend().send('FFMPEG_SET_RUNTIME', enabled),
   };
 };

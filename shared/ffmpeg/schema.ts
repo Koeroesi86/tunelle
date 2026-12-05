@@ -12,6 +12,16 @@ export const ffmpegRecordSchema = z.object({
 /** Why a binary is not used; the page words each in its language */
 const ffmpegReasonSchema = z.enum(['missing', 'notExecutable', 'noProbe', 'tooOld', 'lacksFeature', 'wrongSamples', 'noFfprobe', 'timeout']);
 
+/** The ffmpeg of the Flatpak runtime: only in a Flatpak, and whether the user allows it */
+const ffmpegRuntimeSchema = z.object({
+  enabled: z.boolean(),
+  version: z.string().optional(),
+  usable: z.boolean(),
+  reason: ffmpegReasonSchema.optional(),
+  /** The decoders of the runtime's ffmpeg that the bundled one does not have */
+  added: z.array(z.string()),
+});
+
 /** What the settings show of the chosen binary, sent by the main process; the page never sends a path */
 export const ffmpegStatusSchema = z.object({
   path: z.string().optional(),
@@ -22,6 +32,8 @@ export const ffmpegStatusSchema = z.object({
   /** The decoders of the chosen binary that the bundled one does not have */
   added: z.array(z.string()),
   records: z.array(ffmpegRecordSchema),
+  /** The ffmpeg of the Flatpak runtime; absent outside a Flatpak */
+  runtime: ffmpegRuntimeSchema.optional(),
   /** The environment variable of the tests sets the path, not the user */
   fromEnvironment: z.boolean(),
 });

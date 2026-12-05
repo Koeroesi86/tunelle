@@ -46,6 +46,7 @@ describe('the probe with the real ffmpeg', () => {
   });
 
   it('tries the binary of the user before the bundled one, and skips one that fails the probe', async () => {
+    vi.stubEnv('FLATPAK_ID', '');
     vi.stubEnv('TUNELLE_FFMPEG', path.join(copy, exe('ffmpeg')));
     expect((await decoders()).map(({ kind }) => kind)).toEqual(['custom', 'bundled']);
 

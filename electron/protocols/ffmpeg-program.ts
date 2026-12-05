@@ -2,10 +2,11 @@ import { join } from 'path';
 import { app } from 'electron';
 import { probeFfmpeg, siblingFfprobe } from '../services/ffmpeg/ffmpeg-probe';
 import { readFfmpegState } from '../services/ffmpeg/ffmpeg-state';
+import { runtimeFfmpeg } from '../services/ffmpeg/flatpak-runtime';
 
 /** An `ffmpeg` and the `ffprobe` of its folder: a track uses the pair, so the frame counts and the decode agree */
 export interface Decoder {
-  kind: 'custom' | 'bundled';
+  kind: 'custom' | 'bundled' | 'runtime';
   ffmpeg: string;
   ffprobe: string;
 }
@@ -22,9 +23,11 @@ export const bundledDecoder = (): Decoder => ({ kind: 'bundled', ffmpeg: ffmpegP
 /** The path of the user; `TUNELLE_FFMPEG` is for tests and counts only when none is set */
 export const customFfmpegPath = () => readFfmpegState().path ?? (process.env.TUNELLE_FFMPEG || undefined);
 
-/** The decoders in the order they are tried: the binary of the user when it passes the probe, then the bundled one. See docs/app/custom-ffmpeg.md */
-export const decoders = async (): Promise<Decoder[]> => {
-  const path = customFfmpegPath();
-  const custom = path && (await probeFfmpeg(path)).usable ? [{ kind: 'custom' as const, ffmpeg: path, ffprobe: siblingFfprobe(path) }] : [];
-  return [...custom, bundledDecoder()];
-};
+const usableDecoder = async (kind: Decoder['kind'], ffmpeg: string | undefined): Promise<Decoder[]> =>
+  ffmpeg && (await probeFfmpeg(ffmpeg)).usable ? [{ kind, ffmpeg, ffprobe: siblingFfprobe(ffmpeg) }] : [];
+
+/** The ffmpeg of the Flatpak runtime, when the user did not turn it off and it passes the probe */
+const runtimeDecoder = () => usableDecoder('runtime', readFfmpegState().useRuntime ? runtimeFfmpeg() : undefined);
+
+/** The decoders in the order they are tried: the binary of the user when it passes the probe, the bundled one, then the Flatpak runtime's. See docs/app/custom-ffmpeg.md */
+export const decoders = async (): Promise<Decoder[]> => [...(await usableDecoder('custom', customFfmpegPath())), bundledDecoder(), ...(await runtimeDecoder())];

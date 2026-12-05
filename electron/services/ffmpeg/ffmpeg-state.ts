@@ -10,8 +10,9 @@ const stateSchema = z
   .object({
     path: z.string().min(1).optional().catch(undefined),
     records: z.array(ffmpegRecordSchema).catch([]),
+    useRuntime: z.boolean().catch(true),
   })
-  .catch({ path: undefined, records: [] });
+  .catch({ path: undefined, records: [], useRuntime: true });
 
 export type FfmpegState = z.infer<typeof stateSchema>;
 
@@ -42,6 +43,9 @@ export const chooseFfmpegPath = (path: string) => save({ ...readFfmpegState(), p
 export const resetFfmpegPath = () => save({ ...readFfmpegState(), path: undefined, records: [] });
 
 export const clearFfmpegRecords = () => save({ ...readFfmpegState(), records: [] });
+
+/** Whether the ffmpeg of the Flatpak runtime may be used after the bundled one; it does not touch the records */
+export const setUseRuntime = (useRuntime: boolean) => save({ ...readFfmpegState(), useRuntime });
 
 /** Counts one more event of the codec and keeps the track and the last error */
 export const recordFfmpegEvent = (kind: FfmpegRecord['kind'], codec: string, track: string, error?: string) => {
