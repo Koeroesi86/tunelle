@@ -21,6 +21,7 @@ describe('toCodecName', () => {
     ['pcm', 'WAV'],
     ['pcm_s24le', 'WAV'],
     ['ac3', 'AC-3'],
+    ['eac3', 'E-AC-3'],
     ['mp3', 'MP3'],
     ['aac', 'AAC'],
     ['adpcm_ima_qt', 'IMA4'],

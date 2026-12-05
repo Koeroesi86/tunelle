@@ -44,9 +44,10 @@ describe('readAudioFormat', () => {
     [{ codec: 'MPEG/L3', container: 'EBML/matroska' }, 'MP3'],
     [{ codec: 'MPEG/L2', container: 'EBML/webm' }, 'MP2'],
     [{ codec: 'AC3', container: 'EBML/matroska' }, 'AC-3'],
+    [{ codec: 'EAC3', container: 'EBML/matroska' }, 'E-AC-3'],
     [{ codec: 'PCM/INT/LIT', container: 'EBML/matroska' }, 'MATROSKA-PCM/INT/LIT'],
     [{ codec: 'DTS', container: 'EBML/matroska' }, 'MATROSKA-DTS'],
-  ])('names %o %s, only AAC, FLAC, Opus, Vorbis, MP3, MP2 and AC-3 being decoded from Matroska and WebM', (format, codec) => {
+  ])('names %o %s, only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3 and E-AC-3 being decoded from Matroska and WebM', (format, codec) => {
     expect(readAudioFormat(format)).toMatchObject({ codec });
   });
 
@@ -66,6 +67,7 @@ describe('readAudioFormat', () => {
 
   it.each([
     [{ codec: 'PCM', container: 'WAVE' }, 'WAV'],
+    [{ codec: 'DVM', container: 'WAVE' }, 'AC-3'],
     [{ codec: 'PCM', container: 'AIFF' }, 'AIFF'],
     [{ codec: 'PCM (byte swapped)', container: 'AIFF-C' }, 'AIFF-C'],
     [{ codec: 'AAC LC', container: 'M4A' }, 'AAC'],

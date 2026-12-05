@@ -9,6 +9,7 @@ const aliases: Record<string, string[]> = {
   'WMA-VOICE': ['wmavoice'],
   WAV: ['wav', 'wave', 'w64', 'pcm'],
   'AC-3': ['ac3'],
+  'E-AC-3': ['eac3'],
   ALAW: ['pcm_alaw'],
   MULAW: ['pcm_mulaw'],
   ADPCM: ['adpcm_ms'],

@@ -56,6 +56,7 @@ const decodedCodecs = [
   'OPUS',
   'MP2',
   'AC-3',
+  'E-AC-3',
   'SHORTEN',
   'AAC',
   'IMA4',
@@ -72,7 +73,7 @@ const dsdCodecs = ['DSD', 'DST'];
 export const isDsdCodec = (codec: string | null | undefined) => dsdCodecs.includes(codec ?? '');
 
 /** Lossy and float codecs, whose samples can go over full scale */
-const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'WMA', 'AAC', 'IEEE_FLOAT'];
+const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'AAC', 'IEEE_FLOAT'];
 
 export const isFloatCodec = (codec: string | null | undefined) => floatCodecs.includes(codec ?? '');
 

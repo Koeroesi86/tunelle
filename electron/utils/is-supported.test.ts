@@ -94,8 +94,9 @@ describe('isDecodedCodec', () => {
         'SHORTEN',
         'AAC',
         'IMA4',
+        'E-AC-3',
       ].map(isDecodedCodec)
-    ).toEqual(Array(24).fill(true));
+    ).toEqual(Array(25).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 
