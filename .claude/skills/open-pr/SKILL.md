@@ -26,6 +26,15 @@ Fill `.github/pull_request_template.md` section by section:
 
 Run missing checks first with `verify-change` unless told not to.
 
+## Before opening: the rules agents broke
+Check `git diff origin/master...HEAD` for each, and fix it or say why not in the body:
+- A test of the lowest tier that shows the behaviour; an integration or end to end test says what the lower tier cannot show on its `Needs the real …:` line.
+- No check weakened: `.fallowrc.jsonc`, `scripts/checks/` and the lint configuration are untouched unless the issue is about them.
+- No formatting-only changes in files the change does not need; no unrelated skill, workflow or config edit.
+- A failure is not called pre-existing without `npx tsx scripts/checks/ci-compare.ts` or the same command on `master` showing it.
+- Documented behaviour that changed has its doc updated; the body names only files in the diff.
+- **Not verified:** says what was not tried, not "nothing" by default.
+
 ## Opening
 1. Title = squash commit: imperative sentence, no prefix, no number.
 2. `git push -u origin HEAD`; never push to `master`.
