@@ -58,6 +58,7 @@ const decodedCodecs = [
   'AC-3',
   'SHORTEN',
   'AAC',
+  'IMA4',
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */
