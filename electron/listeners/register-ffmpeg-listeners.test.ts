@@ -3,6 +3,7 @@ import type { IpcMainEvent } from 'electron';
 import registerFfmpegListeners from './register-ffmpeg-listeners';
 import { chooseFfmpegPath, clearFfmpegRecords, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
+import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
 
 type Listener = (event: IpcMainEvent, payload?: unknown) => void;
 
@@ -22,6 +23,7 @@ vi.mock('../services/ffmpeg/ffmpeg-state', () => ({
   setUseRuntime: vi.fn(),
 }));
 vi.mock('../services/ffmpeg/ffmpeg-status', () => ({ ffmpegStatus: vi.fn() }));
+vi.mock('../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi.fn() }));
 vi.mock('../language', () => ({ getMainTranslator: () => ({ t: (key: string) => key }) }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
@@ -38,6 +40,7 @@ describe('registerFfmpegListeners', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(ffmpegStatus).mockResolvedValue(status);
+    vi.mocked(missingCodecDecoders).mockResolvedValue({ AAC: ['aac'] });
     fromWebContents.mockReturnValue(undefined);
     registerFfmpegListeners();
   });
@@ -46,6 +49,15 @@ describe('registerFfmpegListeners', () => {
     await run('FFMPEG_GET_STATUS');
 
     expect(send).toHaveBeenCalledWith('FFMPEG_STATUS', status);
+  });
+
+  it('sends the codecs that no decoder plays when the library asks, and again with the status', async () => {
+    await run('FFMPEG_GET_MISSING');
+    expect(send).toHaveBeenCalledWith('MISSING_DECODERS', { codecs: { AAC: ['aac'] } });
+
+    send.mockClear();
+    await run('FFMPEG_RESET');
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith('MISSING_DECODERS', { codecs: { AAC: ['aac'] } }));
   });
 
   it('keeps the file that the dialog of this process gives, and ignores a payload of the page', async () => {

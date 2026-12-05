@@ -126,6 +126,22 @@ describe('TrackView', () => {
     expect(getByText('Title 0').closest('[title]')?.getAttribute('title')).toMatch(/cannot be reached/);
   });
 
+  it('says which decoder a track needs when its codec has none, and nothing for another codec', () => {
+    const page = storePage(
+      createPageCache<Track>(),
+      0,
+      [
+        { ...track(0), codec: 'AAC' },
+        { ...track(1), codec: 'FLAC' },
+      ],
+      2
+    );
+    const { getByText } = render(<TrackView {...baseProps} tracks={page} missingDecoders={{ AAC: ['aac', 'aac_fixed'] }} />);
+
+    expect(getByText('Title 0').closest('[title]')?.getAttribute('title')).toMatch(/\(aac, aac_fixed\)/);
+    expect(getByText('Title 1').closest('[title]')).toBeNull();
+  });
+
   it('shows the title before the artist and the album, and the duration last', () => {
     render(<TrackView {...baseProps} tracks={firstPage} />);
 

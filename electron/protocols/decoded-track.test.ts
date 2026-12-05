@@ -487,8 +487,8 @@ describe('playableFile', () => {
     vi.mocked(spawn).mockReset();
   });
 
-  it('gives the file itself for a codec that Chromium plays', async () => {
-    expect(await playableFile({ path: '/music/a.m4a', codec: 'AAC', bitDepth: 16 }, new AbortController().signal)).toBe('/music/a.m4a');
+  it('gives the file itself for a codec that is not decoded', async () => {
+    expect(await playableFile({ path: '/music/a.m4a', codec: null, bitDepth: 16 }, new AbortController().signal)).toBe('/music/a.m4a');
     expect(spawn).not.toHaveBeenCalled();
   });
 

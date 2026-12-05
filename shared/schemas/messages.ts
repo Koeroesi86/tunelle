@@ -30,6 +30,8 @@ export const messageSchemas = {
   STORE_FOLDERS: z.object({ folders: z.array(folderSchema) }),
   FOLDERS_ADDED_TO_LIBRARY: z.object({ folders: z.array(folderSchema) }),
   OFFLINE_FOLDERS: z.object({ folders: z.array(z.string()) }),
+  /** The codecs of the library that no decoder plays, with the ffmpeg decoders that would */
+  MISSING_DECODERS: z.object({ codecs: z.record(z.string(), z.array(z.string())) }),
   LOUDNESS_STATUS: loudnessProgressSchema,
   POWER_SAVING: z.object({ saving: z.boolean() }),
   SOFTWARE_RENDERING: z.object({ software: z.boolean() }),

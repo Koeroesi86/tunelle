@@ -208,6 +208,7 @@ export type AppAction =
   | PayloadAction<'FOLDERS_ADDED_TO_LIBRARY', { folders: Folder[] }>
   | PayloadAction<'STORE_FOLDERS', { folders: Folder[] }>
   | PayloadAction<'OFFLINE_FOLDERS', { folders: string[] }>
+  | PayloadAction<'MISSING_DECODERS', { codecs: Record<string, string[]> }>
   | EmptyAction<'PICK_FOLDERS'>
   | EmptyAction<'INVALIDATE_LIBRARY'>
   | PayloadAction<'LOAD_LIBRARY_PAGE', { kind: PageKind; page: number }>

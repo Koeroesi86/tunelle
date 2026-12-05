@@ -24,6 +24,8 @@ interface TrackViewProps {
   currentSong: Track | null;
   /** The folders kept offline, a list that has no folders omits them */
   offlineFolders?: string[];
+  /** The codecs that no decoder plays, with the ffmpeg decoders that would; omitted when every codec plays */
+  missingDecoders?: Record<string, string[]>;
   /** The sort of the list, undefined is the default order */
   sort: TrackSort | undefined;
   /** The selected folders and the folders of the library, the selection can hold a folder the library no longer has */
@@ -57,6 +59,7 @@ const TrackView = ({
   playTracks,
   tracks,
   offlineFolders = noFolders,
+  missingDecoders,
   sort,
   selected = noFolders,
   folders = noKnownFolders,
@@ -138,6 +141,7 @@ const TrackView = ({
                 isSelected={Object.hasOwn(selectedTracks, track.path)}
                 isCurrent={currentSong?.path === track.path}
                 isOffline={isOffline(track.path, offlineFolders)}
+                missingDecoders={track.codec ? missingDecoders?.[track.codec] : undefined}
                 clickTrack={toggleTrack}
                 doubleClickTrack={doubleClickTrack}
                 isTabStop={track.path === tabStopPath}

@@ -159,13 +159,13 @@ describe('openRadioStream', () => {
     expect(decodeStream).not.toHaveBeenCalled();
   });
 
-  it('does not have ffmpeg decode AAC, which Chromium plays', async () => {
+  it('has ffmpeg decode AAC', async () => {
     const frame = (length: number) =>
       Buffer.concat([Buffer.from([0xff, 0xf1, (1 << 6) | (4 << 2), 0, length >> 3, ((length & 7) << 5) | 0x1f, 0xfc]), Buffer.alloc(length - 7)]);
 
     answerWith(http, respond(200, { 'content-type': 'audio/aac' }, Buffer.concat([frame(300), frame(300)])));
     await openRadioStream('abc', new AbortController().signal, deps());
 
-    expect(decodeStream).not.toHaveBeenCalled();
+    expect(decodeStream).toHaveBeenCalled();
   });
 });

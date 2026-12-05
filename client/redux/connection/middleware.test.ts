@@ -114,6 +114,16 @@ describe('connection middleware', () => {
 
   const listening = { status: 'confirming', target: { host: '192.168.1.5', port: 40000 }, code: 'AB12-CD34' };
 
+  it('asks which codecs no decoder plays when it starts, and stores the answer', async () => {
+    const { store, send, listen } = await setup();
+
+    listen('MISSING_DECODERS', { codecs: { AAC: ['aac'] } });
+    listen('MISSING_DECODERS', { codecs: 'all' });
+
+    expect(send).toHaveBeenCalledWith('FFMPEG_GET_MISSING');
+    expect(store.getState().missingDecoders).toEqual({ AAC: ['aac'] });
+  });
+
   it('asks for the state of the listener when it starts, and stores what it reports', async () => {
     const { store, send, listen } = await setup();
 

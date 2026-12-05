@@ -46,6 +46,12 @@
     opacity: 0.45;
   }
 
+  // a track whose decoder is missing stays in the library, struck through so that it is not taken for a failure of the file
+  &.unplayable:not(.header) .field.title {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+
   // an edge and a tint in the accent, the title in the accent
   &.current {
     background: var(--accent-tint);

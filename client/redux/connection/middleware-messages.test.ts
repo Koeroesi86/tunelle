@@ -22,6 +22,7 @@ const messages: { [C in Channel]: z.input<(typeof messageSchemas)[C]> } = {
   STORE_FOLDERS: { folders },
   FOLDERS_ADDED_TO_LIBRARY: { folders },
   OFFLINE_FOLDERS: { folders: ['/music'] },
+  MISSING_DECODERS: { codecs: { AAC: ['aac'] } },
   LOUDNESS_STATUS: { total: 3, measured: 1, failed: 0 },
   POWER_SAVING: { saving: true },
   SOFTWARE_RENDERING: { software: true },

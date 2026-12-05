@@ -98,9 +98,14 @@ describe('isDecodedCodec', () => {
         'AC-3',
         'CAF',
         'SHORTEN',
+        'AAC',
       ].map(isDecodedCodec)
-    ).toEqual(Array(22).fill(true));
-    expect(['AAC', 'SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false, false]);
+    ).toEqual(Array(23).fill(true));
+    expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
+  });
+
+  it('decodes AAC to floats, as it is lossy', () => {
+    expect([isFloatCodec('AAC'), isProgressiveCodec('AAC')]).toEqual([true, false]);
   });
 });
 
