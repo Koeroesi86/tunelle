@@ -64,6 +64,8 @@ interface TrackViewItemProps {
   isCurrent?: boolean;
   /** The track is in a library folder that cannot be reached right now */
   isOffline?: boolean;
+  /** The ffmpeg decoders that would play the track, any one of them; none when the track plays. The row says which one is missing */
+  missingDecoders?: string[];
   clickTrack?: (track: Track) => void;
   doubleClickTrack?: (track: Track) => void;
   /** The one row of the list that Tab reaches, the arrow keys move from it to the others */
@@ -80,6 +82,7 @@ const TrackViewItem = ({
   isSelected = false,
   isCurrent = false,
   isOffline = false,
+  missingDecoders,
   isHeader = false,
   sort,
   onSort,
@@ -117,9 +120,10 @@ const TrackViewItem = ({
       role="row"
       tabIndex={isTabStop ? 0 : -1}
       aria-selected={isHeader ? undefined : isSelected}
-      title={isOffline ? t('folders.offlineHint') : undefined}
+      title={isOffline ? t('folders.offlineHint') : missingDecoders && t('tracks.missingDecoder', { decoders: missingDecoders.join(', ') })}
       className={classNames(style.trackViewItem, {
         [style.offline]: isOffline,
+        [style.unplayable]: missingDecoders !== undefined,
         [style.header]: isHeader,
         [style.selected]: isSelected,
         [style.current]: isCurrent,

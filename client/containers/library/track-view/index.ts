@@ -13,6 +13,7 @@ const mapState = (state: RootState) => ({
   tracks: state.library.tracks,
   currentSong: state.uiState.currentSong,
   offlineFolders: state.offlineFolders,
+  missingDecoders: state.missingDecoders,
   sort: state.uiState.trackSort,
   selected: state.uiState.libraryFolders,
   folders: state.folders,

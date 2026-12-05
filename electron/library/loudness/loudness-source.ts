@@ -13,6 +13,7 @@ import {
   saveTrackLoudness,
 } from '../../repositories/loudness-repository';
 import type { TrackToMeasure } from '../../repositories/loudness-repository';
+import { missingCodecDecoders } from '../../services/ffmpeg/missing-decoders';
 import { getFolders } from '../../repositories/library-repository';
 import { getSettings } from '../../repositories/settings-repository';
 import { isInsideFolder } from '../watch/folder-availability';
@@ -108,7 +109,9 @@ const toRow = (track: TrackToMeasure, measurement: Measurement): TrackLoudness |
 /** Puts the measurement of the loudness of the library on the background queue as a source of tasks, one track a task. See docs/app/loudness-background.md */
 export const registerLoudness = (database: Database, pageUrl: string, onStatus: (status: LoudnessProgress) => void) => {
   const window = createLoudnessWindow(pageUrl);
-  const versions = { analysisVersion, appVersion: app.getVersion() };
+  const appVersion = app.getVersion();
+  /** The codecs without a decoder change when the user picks another ffmpeg, so they are read each time they are used */
+  const readVersions = async () => ({ analysisVersion, appVersion, skippedCodecs: Object.keys(await missingCodecDecoders()) });
   // the library folders, which are the mounts a track can be on: looked at with each batch of tracks
   let folders: string[] = [];
   let cursor = '';
@@ -148,7 +151,7 @@ export const registerLoudness = (database: Database, pageUrl: string, onStatus: 
   // the tracks that timed out, by path, and how many times in a row; it is kept while the app runs
   const timeouts = new Map<string, number>();
 
-  const status = () => getLoudnessProgress(database, versions);
+  const status = async () => getLoudnessProgress(database, await readVersions());
 
   const reportStatus = () => {
     statusAt = Date.now();
@@ -220,7 +223,7 @@ export const registerLoudness = (database: Database, pageUrl: string, onStatus: 
     // while power is saved only the track that plays is measured: the others come with the pass, when the charger is back
     if ((savingPower() && !nowPlaying) || (await readOff())) return;
 
-    const tracks = await findTracksToMeasureAmong(database, paths, versions);
+    const tracks = await findTracksToMeasureAmong(database, paths, await readVersions());
     folders = await readFolders();
     paths
       .flatMap((path) => tracks.filter((track) => track.path === path))
@@ -247,7 +250,7 @@ export const registerLoudness = (database: Database, pageUrl: string, onStatus: 
       return { key: track.path, run: measure(track) };
     }
 
-    const batch = await findTracksToMeasure(database, cursor, batchSize, versions);
+    const batch = await findTracksToMeasure(database, cursor, batchSize, await readVersions());
     if (batch.length === 0) {
       cursor = '';
       restUntil = Date.now() + restPause;
@@ -283,7 +286,7 @@ export const registerLoudness = (database: Database, pageUrl: string, onStatus: 
 
   return {
     status,
-    failed: () => getFailedLoudnessTracks(database, versions),
+    failed: async () => getFailedLoudnessTracks(database, await readVersions()),
     /** The settings were saved: the count that waits follows the switch at once, not when the source is next asked to run */
     checkSetting: async () => {
       // the page saves its settings on the way out, and the database is closed by the time this is asked

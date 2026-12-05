@@ -22,7 +22,7 @@ These and the sections below are of `soak.spec.ts`. `SOAK_ROUNDS` (10 by default
 
 A round of changes of track:
 
-- In four albums (generated FLAC, which a window decodes; WMA and MP3, which are decoded whole to a file; AAC, which Chromium plays) 8 tracks each are left to end by a seek to their last 1.2 s, then Next three times and Previous once leave decodes before they are done.
+- In three albums (generated FLAC, which a window decodes; WMA and MP3, which are decoded whole to a file) 8 tracks each are left to end by a seek to their last 1.2 s, then Next three times and Previous once leave decodes before they are done.
 - The three changes of the generated album are recorded to their ends ([measuring gapless playback](gapless-measurement.md)).
 
 A round of changes of output: the output goes to a second device at 96 kHz, which is unplugged, plugged in and left for the default, so four audio contexts come one after the other.

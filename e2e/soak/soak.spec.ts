@@ -19,11 +19,10 @@ const skipsPerAlbum = 8;
 const generated = { title: 'Three in a Row', artist: 'The Sine Waves', genre: 'Electronic', year: 2020 };
 const frequencies = [440, 880, 1320];
 const tracks = frequencies.map((frequency) => ({ title: `Tone ${frequency}`, frequency }));
-// a window decodes FLAC, the whole of WMA and MP3 is decoded to a file, and Chromium plays AAC itself
+// a window decodes FLAC, the whole of WMA and MP3 is decoded to a file
 const fixtures = [
   { format: 'wma', title: 'Windows Media' },
   { format: 'mp3', title: 'Encoder Delay' },
-  { format: 'aac', title: 'Priming' },
 ];
 const albums = [generated.title, ...fixtures.map(({ title }) => title)];
 

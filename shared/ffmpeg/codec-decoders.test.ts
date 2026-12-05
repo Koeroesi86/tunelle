@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { codecDecoders, missingDecoders } from './codec-decoders';
+
+describe('missingDecoders', () => {
+  it('lists every codec when no decoder is there', () => {
+    expect(Object.keys(missingDecoders([]))).toEqual(Object.keys(codecDecoders));
+  });
+
+  it('leaves out a codec that one of its decoders plays', () => {
+    const missing = missingDecoders(['mp3float', 'wmav2', 'flac']);
+
+    expect(missing).not.toHaveProperty('MP3');
+    expect(missing).not.toHaveProperty('WMA');
+    expect(missing).not.toHaveProperty('FLAC');
+    expect(missing.AAC).toEqual(['aac', 'aac_fixed']);
+  });
+
+  it('is empty when every decoder is there', () => {
+    expect(missingDecoders(Object.values(codecDecoders).flat())).toEqual({});
+  });
+});

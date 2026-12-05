@@ -84,7 +84,7 @@ describe('serveSource', () => {
     await vi.waitFor(() => expect(isHeld('/temp/held.src')).toBe(false));
   });
 
-  it.each(['ALAC', 'APE', 'wv', 'aif', 'aifc', 'dsf', 'dff', 'm4a', 'mov,mp4,m4a', 'mka', 'wavpack', 'pcm'])(
+  it.each(['ALAC', 'AAC', 'APE', 'wv', 'aif', 'aifc', 'dsf', 'dff', 'm4a', 'mov,mp4,m4a', 'mka', 'wavpack', 'pcm'])(
     'downloads a track that a server names %s',
     async (codec) => {
       await serveSource('audio', path, ask({}, `?codec=${codec}`), sources);
@@ -111,7 +111,7 @@ describe('serveSource', () => {
   });
 
   it('leaves a codec that ffmpeg does not decode to Chromium', async () => {
-    await serveSource('audio', path, ask({}, '?codec=AAC'), sources);
+    await serveSource('audio', path, ask({}, '?codec=SPEEX'), sources);
 
     expect(downloadSource).not.toHaveBeenCalled();
     expect(client.stream).toHaveBeenCalled();

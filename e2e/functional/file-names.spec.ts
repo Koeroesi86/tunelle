@@ -8,16 +8,16 @@ import { player } from '../support/player';
 // one name with the signs that an address can misread, each of them valid on every system; the other names are rows of the lower tiers
 const name = "#1 100% %23 Caf\u00e9 e\u0301 \ud83c\udfb5 [a] (b) & = ';!";
 
-// AAC is played by Chromium as it is, so the file itself is what the app loads
+// MP3, as AAC needs a decoder that the bundled ffmpeg does not have (docs/app/custom-ffmpeg.md)
 test('plays a file with the signs of an address in its name and in the name of its folder', async ({ start }, testInfo) => {
   const folder = testInfo.outputPath(name);
   mkdirSync(folder, { recursive: true });
-  copyFileSync(join(__dirname, '..', 'fixtures', 'aac', '1-concert-a.m4a'), join(folder, `${name}.m4a`));
+  copyFileSync(join(__dirname, '..', 'fixtures', 'mp3', '1-concert-a.mp3'), join(folder, `${name}.mp3`));
   const { page } = await start();
   await addFolder(page, folder, 1);
   const controls = player(page);
 
-  await controls.playAlbum('Priming');
+  await controls.playAlbum('Encoder Delay');
 
   await expectTone(page, 440);
   await expect(controls.title()).toHaveText('Concert A');

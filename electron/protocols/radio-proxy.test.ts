@@ -5,11 +5,13 @@ import { PassThrough } from 'stream';
 import type { Readable } from 'stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openRadioStream } from './radio-proxy';
+import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
 import { decodeStream } from './stream-decode';
 
 vi.mock('http', () => ({ default: { get: vi.fn() } }));
 vi.mock('./stream-decode', async (importOriginal) => ({ ...(await importOriginal<typeof import('./stream-decode')>()), decodeStream: vi.fn() }));
 vi.mock('https', () => ({ default: { get: vi.fn() } }));
+vi.mock('../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi.fn() }));
 
 /** A response that holds its body and ends, as the start of a stream is read before the audio goes on */
 const respond = (status: number, headers: Record<string, string>, body: string | Buffer = '') => {
@@ -37,6 +39,7 @@ const mp3 = Buffer.concat([0, 1].map(() => Buffer.concat([Buffer.from([0xff, 0xf
 describe('openRadioStream', () => {
   beforeEach(() => {
     vi.mocked(decodeStream).mockReset().mockResolvedValue(undefined);
+    vi.mocked(missingCodecDecoders).mockResolvedValue({});
     vi.mocked(http.get).mockReset();
     vi.mocked(https.get).mockReset();
   });
@@ -159,11 +162,21 @@ describe('openRadioStream', () => {
     expect(decodeStream).not.toHaveBeenCalled();
   });
 
-  it('does not have ffmpeg decode AAC, which Chromium plays', async () => {
+  it('has ffmpeg decode AAC', async () => {
     const frame = (length: number) =>
       Buffer.concat([Buffer.from([0xff, 0xf1, (1 << 6) | (4 << 2), 0, length >> 3, ((length & 7) << 5) | 0x1f, 0xfc]), Buffer.alloc(length - 7)]);
 
     answerWith(http, respond(200, { 'content-type': 'audio/aac' }, Buffer.concat([frame(300), frame(300)])));
+    await openRadioStream('abc', new AbortController().signal, deps());
+
+    expect(decodeStream).toHaveBeenCalled();
+  });
+
+  it('plays AAC as it comes while no decoder plays it', async () => {
+    vi.mocked(missingCodecDecoders).mockResolvedValue({ AAC: ['aac', 'aac_fixed'] });
+    const frame = Buffer.concat([Buffer.from([0xff, 0xf1, (1 << 6) | (4 << 2), 0, 300 >> 3, ((300 & 7) << 5) | 0x1f, 0xfc]), Buffer.alloc(293)]);
+
+    answerWith(http, respond(200, { 'content-type': 'audio/aac' }, Buffer.concat([frame, frame])));
     await openRadioStream('abc', new AbortController().signal, deps());
 
     expect(decodeStream).not.toHaveBeenCalled();

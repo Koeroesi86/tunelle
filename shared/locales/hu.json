@@ -85,6 +85,7 @@
   "folders.pick": "Zenei mappák kiválasztása",
   "folders.offline": "Nem elérhető",
   "folders.offlineHintMac": "A mappa most nem érhető el. A számai a könyvtárban maradnak, és újra lejátszhatók, amint a mappa visszatér. Ha ezen a Macen van, ellenőrizd a Rendszerbeállítások > Adatvédelem és biztonság > Fájlok és mappák alatt, hogy a Tunelle olvashatja-e, mert a macOS frissítés után újra rákérdezhet.",
+  "tracks.missingDecoder": "A szám a könyvtárban marad, de a használt ffmpeg-ek közül egyiknek sincs meg a hozzá szükséges dekódere ({decoders}). Válassz olyan ffmpeg-et, amelyiknek megvan, a Névjegy oldalon.",
   "folders.offlineHint": "A mappa most nem érhető el. A számai a könyvtárban maradnak, és újra lejátszhatók, amint a mappa visszatér.",
   "folders.removeConfirm": "Eltávolítod ezt a mappát a könyvtárból? A fájlok a lemezen maradnak. {path}",
   "folders.removeLabel": "Eltávolítás a könyvtárból",

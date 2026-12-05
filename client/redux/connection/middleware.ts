@@ -42,6 +42,7 @@ function addListeners(store: Store) {
   onMessage('LOUDNESS_STATUS', messageSchemas.LOUDNESS_STATUS, (payload) => store.dispatch({ type: 'LOUDNESS_STATUS', payload }));
   onMessage('LOUDNESS_FAILED', messageSchemas.LOUDNESS_FAILED, (payload) => store.dispatch({ type: 'LOUDNESS_FAILED', payload }));
   onMessage('OFFLINE_FOLDERS', messageSchemas.OFFLINE_FOLDERS, (payload) => store.dispatch({ type: 'OFFLINE_FOLDERS', payload }));
+  onMessage('MISSING_DECODERS', messageSchemas.MISSING_DECODERS, (payload) => store.dispatch({ type: 'MISSING_DECODERS', payload }));
   onMessage('RESCAN_COMPLETE', emptyMessage, (payload) => store.dispatch({ type: 'RESCAN_COMPLETE', payload }));
   onMessage('FOLDERS_ADDED_TO_LIBRARY', messageSchemas.FOLDERS_ADDED_TO_LIBRARY, (payload) => store.dispatch({ type: 'FOLDERS_ADDED_TO_LIBRARY', payload }));
   onMessage('FOLDER_REMOVED_FROM_LIBRARY', emptyMessage, (payload) => store.dispatch({ type: 'FOLDER_REMOVED_FROM_LIBRARY', payload }));
@@ -270,6 +271,7 @@ const start = (store: Store) => {
   send('BACKGROUND_TASKS_LOAD');
   send('GET_REMOTE_HOST');
   send('GET_REMOTE_LISTENER');
+  send('FFMPEG_GET_MISSING');
 
   repeat(store, rescanInterval, () => store.getState().uiState.totalCount === 0 && rescanLibrary(false));
 

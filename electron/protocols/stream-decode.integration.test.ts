@@ -238,12 +238,6 @@ describe('the streaming decode of radio stations and server tracks', () => {
     expect(toneShare(wav.samples, track.includes('2-octave-up') ? 880 : 440, wav.sampleRate)).toBeGreaterThan(0.9);
   });
 
-  it('serves an AAC track of a server as the file that was downloaded', async () => {
-    const aac = fixture('aac/1-concert-a.m4a');
-
-    expect(fs.readFileSync(await serverTrack('aac', 'm4a', aac)).equals(aac)).toBe(true);
-  });
-
   it('keeps the peaks over full scale of a float track', async () => {
     const layout = { channels: 1, sampleRate: 44100, bytesPerSample: 4, frames: 44100, float: true };
     const samples = Float32Array.from({ length: layout.frames }, (_, frame) => 1.5 * Math.sin((2 * Math.PI * 440 * frame) / layout.sampleRate));
