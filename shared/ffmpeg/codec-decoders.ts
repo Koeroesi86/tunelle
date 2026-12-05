@@ -11,6 +11,7 @@ export const codecDecoders: Record<string, string[]> = {
   MP3: ['mp3float', 'mp3'],
   MP2: ['mp2float', 'mp2'],
   'AC-3': ['ac3', 'ac3_fixed'],
+  'E-AC-3': ['eac3'],
   OPUS: ['opus', 'libopus'],
   SHORTEN: ['shorten'],
   AAC: ['aac', 'aac_fixed'],

@@ -13,6 +13,7 @@ describe('missingDecoders', () => {
     expect(missing).not.toHaveProperty('WMA');
     expect(missing).not.toHaveProperty('FLAC');
     expect(missing.AAC).toEqual(['aac', 'aac_fixed']);
+    expect(missing['E-AC-3']).toEqual(['eac3']);
     expect(missing.IMA4).toEqual(['adpcm_ima_qt']);
   });
 

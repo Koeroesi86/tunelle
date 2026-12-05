@@ -9,7 +9,7 @@ const containerCodecs: Record<string, string> = { WAVE: 'WAV' };
 const matroskaCodecs = ['AAC', 'FLAC', 'OPUS', 'VORBIS'];
 
 /** The codec IDs of Matroska (`A_MPEG/L3`, without the `A_`) that the library names as it does the same codec in its own file */
-const matroskaAliases: Record<string, string | undefined> = { 'MPEG/L3': 'MP3', 'MPEG/L2': 'MP2', AC3: 'AC-3' };
+const matroskaAliases: Record<string, string | undefined> = { 'MPEG/L3': 'MP3', 'MPEG/L2': 'MP2', AC3: 'AC-3', EAC3: 'E-AC-3' };
 
 /** DSF, DSDIFF and WavPack hold DSD, which the decoder proxy decodes; DST, the compressed DSDIFF, is named by its codec. See docs/app/decoded-formats.md */
 const toDsdName = ({ codec, container }: ReadFormat) => {
@@ -17,7 +17,7 @@ const toDsdName = ({ codec, container }: ReadFormat) => {
   return /^(dsf|dsdiff)/i.test(container ?? '') && (!codec || /^dsd/i.test(codec)) ? 'DSD' : undefined;
 };
 
-/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2 and AC-3 are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
+/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3 and E-AC-3 are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
 const toMatroskaName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/matroska|webm/i.test(container ?? '')) return undefined;
   const name = (codec ?? '').replace(/\s.*/, '').toUpperCase();
@@ -48,6 +48,9 @@ const toWmaName = (codec: string | undefined) => {
   return /voice|speech/i.test(codec ?? '') ? 'WMA-VOICE' : 'WMA';
 };
 
+/** WAVE format tag 0x2000, which `music-metadata` calls `DVM`, is AC-3 in a WAV file; the `wav` demuxer of ffmpeg reads it. See docs/app/decoded-formats.md */
+const toWavAc3Name = ({ codec, container }: ReadFormat) => (/^wave$/i.test(container ?? '') && /^dvm$/i.test(codec ?? '') ? 'AC-3' : undefined);
+
 /** The name the badge shows: MPEG layers are named by their common name, PCM by its container, the rest by the first word of the codec */
 const toCodecName = ({ codec, container }: ReadFormat) => {
   if (!codec && !container) return null;
@@ -59,6 +62,8 @@ const toCodecName = ({ codec, container }: ReadFormat) => {
   if (matroska) return matroska;
   const caf = toCafName({ codec, container });
   if (caf) return caf;
+  const wavAc3 = toWavAc3Name({ codec, container });
+  if (wavAc3) return wavAc3;
   if (/layer 3/i.test(codec ?? '')) return 'MP3';
   if (/layer 2/i.test(codec ?? '')) return 'MP2';
   const name = !codec || /^pcm/i.test(codec) ? (container ?? '') : codec;
