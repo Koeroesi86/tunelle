@@ -50,7 +50,7 @@ describe('decoders', () => {
 
     expect(await decoders()).toEqual([
       expect.objectContaining({ kind: 'bundled' }),
-      { kind: 'runtime', ffmpeg: '/usr/bin/ffmpeg', ffprobe: '/usr/bin/ffprobe' },
+      { kind: 'runtime', ffmpeg: '/usr/bin/ffmpeg', ffprobe: path.join('/usr/bin', 'ffprobe') },
     ]);
   });
 
