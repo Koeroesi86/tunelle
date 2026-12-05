@@ -9,9 +9,9 @@ const hooks = __dirname;
 const hasTools = process.platform !== 'win32' && ['bash', 'jq'].every((tool) => spawnSync(tool, ['--version']).status === 0);
 let project: string;
 
-const run = (hook: string, toolInput: object, env: Record<string, string> = {}) => {
+const run = (hook: string, toolInput: object, env: Record<string, string> = {}, payload: object = {}) => {
   const { status, stderr, stdout } = spawnSync('bash', [join(hooks, hook)], {
-    input: JSON.stringify({ tool_input: toolInput }),
+    input: JSON.stringify({ tool_input: toolInput, ...payload }),
     encoding: 'utf8',
     cwd: project,
     env: { ...process.env, CLAUDE_PROJECT_DIR: project, ...env },
@@ -50,6 +50,53 @@ describe.skipIf(!hasTools)('hooks', () => {
 
     it.each(['npm run lint:fix', 'git push -u origin fix-thing', 'grep -rn continue-on-error .github', 'git log --grep=no-verify'])('allows %s', (command) => {
       expect(run('guard-bash.sh', { command }).status).toBe(0);
+    });
+  });
+
+  describe('a repository with a plan', () => {
+    let repo: string;
+    const git = (...args: string[]) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+    const context = (session: string) => run('plan-context.sh', {}, { TMPDIR: repo }, { cwd: repo, session_id: session }).stdout;
+
+    beforeAll(() => {
+      repo = mkdtempSync(join(tmpdir(), 'tunelle-plan-'));
+      git('init', '-q', '-b', 'feat/x');
+      mkdirSync(join(repo, 'src/deep'), { recursive: true });
+      writeFileSync(join(repo, 'src/deep/helper.ts'), 'x\n');
+      git('add', '.');
+    });
+
+    afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+    it('says where a file of that name is when the path does not exist', () => {
+      const { status, stderr } = run('guard-read.sh', { path: 'src/helper.ts' }, {}, { cwd: repo });
+
+      expect({ status, found: stderr.includes('src/deep/helper.ts') }).toEqual({ status: 2, found: true });
+    });
+
+    it('blocks an edit that changes nothing and allows one that does', () => {
+      const edit = (oldString: string, newString: string) =>
+        run('guard-edit.sh', { path: 'a.ts', old_string: oldString, new_string: newString }, {}, { cwd: repo }).status;
+
+      expect([edit('a', 'a'), edit('a', 'b')]).toEqual([2, 0]);
+    });
+
+    it('says the branch and that there is no plan once, then nothing', () => {
+      const first = JSON.parse(context('s1')).context;
+
+      expect(first).toContain('Branch feat/x');
+      expect(first).toContain('No plan file');
+      expect(context('s1')).toBe('');
+    });
+
+    it('puts the plan in front of the model on every turn', () => {
+      mkdirSync(join(repo, '.hermes/plans'), { recursive: true });
+      writeFileSync(join(repo, '.hermes/plans/feat-x.md'), '- [ ] write the hook\n');
+
+      expect([context('s1'), context('s1')].map((text) => JSON.parse(text).context)).toEqual([
+        expect.stringContaining('- [ ] write the hook'),
+        expect.stringContaining('- [ ] write the hook'),
+      ]);
     });
   });
 

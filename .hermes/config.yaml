@@ -24,3 +24,5 @@ hooks:
       matcher: "^(write_file|patch)$"
     - command: scripts/hooks/guard-test-tier.sh
       matcher: "^(write_file|patch)$"
+  pre_llm_call:
+    - command: scripts/hooks/plan-context.sh

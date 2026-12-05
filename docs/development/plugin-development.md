@@ -74,3 +74,20 @@ They live in `~/.hermes/config.yaml`, not in the repository; the repository only
   73,700 tokens: too late for two requests. Set `compression.threshold_tokens` (fires at the lower of the two) to
   half the pool, 48,000. Running the server with `--parallel 1`, or no background review, would allow about 65,000.
 - **Slots.** `parallel = 1` in the `[MiniCPM5-2B-Q8_0]` section of `runtimes/llamacpp/presets.ini` gives one request the whole 98,304-token pool (restart `llama-server` after the change; Hermes writes this file and may regenerate it, which drops the line). Output limits are not a Hermes setting (the config says they belong to the provider); 17 "truncated by the output length limit" lines of `agent.log` are unexplained, and sharing the pool with other requests is one suspect, not a finding.
+
+## The plan and the guards for what the logs showed
+
+The local model lost its place after each compaction ("keep implementing …" asked three times; a summary taken for a
+new task), read paths that do not exist (`docs/ffmpeg-build.md`, `electron-api.ts`) and sent a `patch` whose
+`old_string` equals `new_string`.
+
+- `plan-context.sh` (`pre_llm_call`, Hermes) answers `{"context": …}`: the first 4,000 characters of
+  `.hermes/plans/<branch with / as ->.md` on every turn, and once per session the branch, the commits ahead, the
+  uncommitted files and the pull request (what `session-state.sh` says in Claude Code). The `plan` skill writes the file
+  (git-ignored) before editing; its last step is `verify-change`.
+- `guard-read.sh` blocks a path that does not exist when a tracked file has that name, and lists the matches.
+- `guard-edit.sh` blocks an edit whose old and new text are the same.
+
+Check: in Hermes, `hermes project-hooks list`, approve, start a session on a branch without a plan: the model gets the
+branch line and "No plan file". The hooks are tested in `scripts/hooks/hooks.integration.test.ts`; whether a 2B model
+follows the plan better is not measured.
