@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { logError } from '../utils/log-error';
 import { idleStopMs, restAfterMs, type Reach } from './decode-policy';
-import { ffmpegProgram } from './ffmpeg-program';
+import { decoders, type Decoder } from './ffmpeg-program';
+import { noteFailure, noteFallback } from './decode-fallback';
+import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { wavDataSize, type WavLayout } from './wav-header';
 
 export const rawFormats: Record<string, { format: string; bytesPerSample: number; float?: boolean }> = {
@@ -13,6 +15,8 @@ export const rawFormats: Record<string, { format: string; bytesPerSample: number
 
 export interface Decoding {
   source: string;
+  /** The codec, for the records of the settings */
+  codec: string | null;
   encoder: string[];
   layout: WavLayout;
 }
@@ -32,7 +36,7 @@ interface Listeners {
 export type DecodeWindow = ReturnType<typeof openDecodeWindow>;
 
 /** The decoded bytes around the reads that use it, from the frame of `position`, and the ffmpeg that adds to them. See docs/app/decoder-windowed.md */
-export const openDecodeWindow = ({ source, encoder, layout }: Decoding, position: number, reach: Reach, { onFailure, onClose }: Listeners) => {
+export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, position: number, reach: Reach, { onFailure, onClose }: Listeners) => {
   const frameSize = layout.channels * layout.bytesPerSample;
   const total = wavDataSize(layout);
   const from = position - (position % frameSize);
@@ -48,6 +52,9 @@ export const openDecodeWindow = ({ source, encoder, layout }: Decoding, position
   /** The ffmpeg that fills the window; one that was stopped is not it any more, and what it still gives is not taken */
   let ffmpeg: ChildProcess | undefined;
   let runs = 0;
+  /** The decoders in the order they are tried, and the one that fills the window now: each is tried once */
+  let available: Decoder[] | undefined;
+  let attempt = 0;
   const cursors = new Set<Cursor>();
   const events = new EventEmitter();
   events.setMaxListeners(0);
@@ -128,14 +135,17 @@ export const openDecodeWindow = ({ source, encoder, layout }: Decoding, position
     const first = end - held;
     // the time of a frame: exact for every progressive codec, see docs/app/decoder-windowed.md
     const seek = first > 0 ? ['-ss', (first / frameSize / layout.sampleRate).toFixed(9)] : [];
+    available ??= await decoders();
+    const decoder = available[attempt];
     const child = spawn(
-      ffmpegProgram(),
+      decoder.ffmpeg,
       [
         '-nostdin',
         '-v',
         'error',
         '-fflags',
         '+bitexact',
+        ...inputSafety(),
         ...seek,
         '-i',
         source,
@@ -168,11 +178,18 @@ export const openDecodeWindow = ({ source, encoder, layout }: Decoding, position
     const code = await closed;
     if (ffmpeg !== child) return;
     const mismatch = excess || (code === 0 && end !== total);
-    if (mismatch) logError(new Error(`ffmpeg wrote another number of bytes of ${source} than the ${total} that the file said`));
-    if (!mismatch && code !== 0) logError(new Error(`ffmpeg failed on ${source}: ${Buffer.concat(errors).toString().trim()}`));
+    const error = mismatch ? `another number of bytes than the ${total} that the file said` : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`;
     // an exit with an error after the last byte took nothing away, and the whole decode would fail on it
-    if (mismatch || end !== total) onFailure(end < total);
-    finish(end === total ? 'done' : 'failed');
+    if (!mismatch && end === total) return finish('done');
+    // the next decoder goes on from the byte that is held; more bytes than the file said are no reason to ask another
+    if (!excess && attempt < available.length - 1) {
+      noteFallback({ codec, track: source }, decoder, error);
+      attempt += 1;
+      return decode();
+    }
+    noteFailure({ codec, track: source }, available, error);
+    onFailure(end < total);
+    finish('failed');
   };
 
   const startDecode = () => {

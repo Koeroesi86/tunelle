@@ -1,0 +1,38 @@
+# The custom ffmpeg
+
+The user can choose their own `ffmpeg` in the settings (About page). It is tried before the bundled one and decodes what that one can not. Issue [#656](https://github.com/Koeroesi86/tunelle/issues/656); this page is the first pull request of it (setting, probe, selection, fallback and records for the formats supported today). More: [the decoder proxy](decoder-proxy.md), [the ffmpeg build](../development/ffmpeg-build.md).
+
+## The setting
+
+- The main process owns `custom-ffmpeg.json` in the app data folder (`electron/services/ffmpeg/ffmpeg-state.ts`, a Zod schema, a file that is not valid reads as the defaults). It is not part of the settings that the page saves.
+- The page asks for the status (`FFMPEG_GET_STATUS`) and the actions (`FFMPEG_CHOOSE`, `FFMPEG_RESET`, `FFMPEG_CLEAR_RECORDS`) carry no path. `FFMPEG_CHOOSE` opens a file dialog in the main process, the same in every build.
+- `ffprobe` is the one in the folder of the chosen `ffmpeg`; a folder without it is not used.
+- `TUNELLE_FFMPEG` is for tests and counts only when no path is set.
+- The settings show the path, the version, the status and why a binary is not used, the decoders it adds to the bundled one, and the records. They say that the program is run on the user's files and radio streams.
+
+## The probe
+
+`probeFfmpeg` (`ffmpeg-probe.ts`) runs when a binary is first used and again when its path, size or modification time changed. It checks, in order: the file exists and can be run, `ffprobe` is next to it, `-version` reads as ffmpeg and libavcodec is 60.31 or newer (FFmpeg 6.1, read from the library so nightly builds count), `-decoders`, `-demuxers`, `-muxers`, `-encoders` and `-protocols` list the `wav` and raw PCM muxers, the PCM encoders, the `file` and `pipe` protocols and the `flac` decoder, and a FLAC sample of 64 samples (`ffmpeg-sample.ts`, made with the reference encoder `flac -0`) decodes to the expected samples and resamples with `-ar`. Each command has a limit of 20 s. A binary that fails one is **not used at all**; the bundled one takes the formats, and the settings name the reason.
+
+The bundled build is not probed before use, and `ffmpeg-probe.integration.test.ts` checks that it passes the probe.
+
+## Selection and fallback
+
+`decoders()` (`electron/protocols/ffmpeg-program.ts`) gives the order: the user's binary when it passes the probe, then the bundled one. Each `ffmpeg` is used with the `ffprobe` of its folder.
+
+- `probe-audio.ts` and the whole decode (`decoded-track.ts`) try each decoder once through `decode-fallback.ts`. A cancelled request starts no fallback.
+- The windowed decode (`decode-window.ts`) goes on with the next decoder from the byte it holds when the first fails or gives a wrong byte count.
+- Radio (`stream-decode.ts`) uses the first decoder only: a stream can not be replayed. A failure plays the stream as it is, as before.
+- Chromium stays the fallback for the codecs that it plays until the pull request that removes it.
+
+## Records
+
+A fallback or failure of the binary of the user is counted per codec, with the tracks (the last 20) and the last error, in the same file. They are cleared when another binary is chosen, on reset or by the user. There is no pop-up.
+
+## Safety
+
+The path comes from the dialog only. Every input has `-protocol_whitelist file,pipe` and `-format_whitelist` with the demuxers of the app (`ffmpeg-safety.ts`), so a crafted file can not make a binary with network or more demuxers open a URL or another file. `ffmpeg-probe.integration.test.ts` shows that a format that is not on the list is refused.
+
+## Not yet
+
+Detected installations, the Flatpak runtime, tracks marked unplayable, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.

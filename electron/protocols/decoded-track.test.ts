@@ -213,7 +213,7 @@ describe('decodeTrack', () => {
 
     expect(file).toBeUndefined();
     expect(memoryFs.sync.readdirSync(cache)).toEqual([]);
-    expect(logError).toHaveBeenCalledWith(expect.objectContaining({ message: `ffmpeg failed on ${source}: broken` }));
+    expect(logError).toHaveBeenCalledWith(expect.objectContaining({ message: `ffmpeg failed on ${source}: exit 1: broken` }));
   });
 
   it('logs and gives nothing when ffmpeg can not start', async () => {
@@ -221,7 +221,7 @@ describe('decodeTrack', () => {
     decoder({ code: 0, error });
 
     expect(await decodeTrack(source, format, signal())).toBeUndefined();
-    expect(logError).toHaveBeenCalledWith(error);
+    expect(logError).toHaveBeenCalledWith(expect.objectContaining({ message: `ffmpeg failed on ${source}: ${error.message}` }));
   });
 
   it('stops the decode when the only request that waits for it is gone, without logging a failure', async () => {

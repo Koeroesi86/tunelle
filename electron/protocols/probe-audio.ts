@@ -1,7 +1,9 @@
 import { execFile } from 'child_process';
 import { z } from 'zod';
 import { logError } from '../utils/log-error';
-import { ffmpegProgram } from './ffmpeg-program';
+import { decoders, type Decoder } from './ffmpeg-program';
+import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
+import { noteFailure, noteFallback } from './decode-fallback';
 import { toProbedFormat } from '../utils/codec-name';
 
 const probeSchema = z.object({
@@ -31,12 +33,12 @@ const formatSchema = z.object({
   format: z.object({ format_name: z.string() }),
 });
 
-/** What ffprobe says of the first audio stream, in the shape of the schema; undefined when it fails or says something else */
-const probe = <Schema extends z.ZodType>(source: string, entries: string, schema: Schema) =>
+/** What one ffprobe says of the first audio stream, in the shape of the schema; undefined when it fails or says something else */
+const probeWith = <Schema extends z.ZodType>(decoder: Decoder, source: string, entries: string, schema: Schema) =>
   new Promise<z.output<Schema> | undefined>((resolve) => {
     execFile(
-      ffmpegProgram('ffprobe'),
-      ['-v', 'error', '-select_streams', 'a:0', '-show_entries', entries, '-of', 'json', source],
+      decoder.ffprobe,
+      ['-v', 'error', ...inputSafety(), '-select_streams', 'a:0', '-show_entries', entries, '-of', 'json', source],
       { windowsHide: true, timeout: 20000 },
       (error, stdout) => {
         if (error) logError(error);
@@ -44,6 +46,28 @@ const probe = <Schema extends z.ZodType>(source: string, entries: string, schema
       }
     );
   });
+
+const probeEach = async <Schema extends z.ZodType>(
+  source: string,
+  all: Decoder[],
+  untried: Decoder[],
+  entries: string,
+  schema: Schema
+): Promise<z.output<Schema> | undefined> => {
+  const [decoder, ...rest] = untried;
+  const found = await probeWith(decoder, source, entries, schema);
+  if (found) return found;
+  if (rest.length === 0) noteFailure({ codec: null, track: source }, all, 'ffprobe gave no answer');
+  if (rest.length === 0) return undefined;
+  noteFallback({ codec: null, track: source }, decoder, 'ffprobe gave no answer');
+  return probeEach(source, all, rest, entries, schema);
+};
+
+/** The answer of the first ffprobe that gives one: the binary of the user, then the bundled one. See docs/app/custom-ffmpeg.md */
+const probe = async <Schema extends z.ZodType>(source: string, entries: string, schema: Schema) => {
+  const available = await decoders();
+  return probeEach(source, available, available, entries, schema);
+};
 
 /**
  * The channels, the rate and the exact number of frames of the first audio stream: false when they are not exact (a time base that is not one frame, or

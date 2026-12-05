@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+/** A codec that fell back to another decoder or failed to decode, kept across restarts. See docs/app/custom-ffmpeg.md */
+export const ffmpegRecordSchema = z.object({
+  codec: z.string(),
+  kind: z.enum(['fallback', 'failed']),
+  count: z.number().int().positive(),
+  tracks: z.array(z.string()),
+  lastError: z.string().optional(),
+});
+
+/** Why a binary is not used; the page words each in its language */
+const ffmpegReasonSchema = z.enum(['missing', 'notExecutable', 'noProbe', 'tooOld', 'lacksFeature', 'wrongSamples', 'noFfprobe', 'timeout']);
+
+/** What the settings show of the chosen binary, sent by the main process; the page never sends a path */
+export const ffmpegStatusSchema = z.object({
+  path: z.string().optional(),
+  version: z.string().optional(),
+  usable: z.boolean(),
+  reason: ffmpegReasonSchema.optional(),
+  detail: z.string().optional(),
+  /** The decoders of the chosen binary that the bundled one does not have */
+  added: z.array(z.string()),
+  records: z.array(ffmpegRecordSchema),
+  /** The environment variable of the tests sets the path, not the user */
+  fromEnvironment: z.boolean(),
+});
+
+export type FfmpegRecord = z.infer<typeof ffmpegRecordSchema>;
+export type FfmpegReason = z.infer<typeof ffmpegReasonSchema>;
+export type FfmpegStatus = z.infer<typeof ffmpegStatusSchema>;

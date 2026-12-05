@@ -118,6 +118,7 @@ describe('decodeStream', () => {
   it('gives undefined when ffmpeg cannot start, so the stream plays as it is', async () => {
     const child = fakeFfmpeg();
     const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn());
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     child.emit('error', new Error('spawn ENOENT'));
 
     expect(await decoding).toBeUndefined();
@@ -171,6 +172,7 @@ describe('decodeStream', () => {
   it('gives undefined when ffmpeg ends with no audio', async () => {
     const child = fakeFfmpeg();
     const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn());
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     child.stderr.write('Invalid data\n');
     child.emit('close', 1);
 
