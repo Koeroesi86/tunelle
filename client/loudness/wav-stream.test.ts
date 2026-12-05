@@ -78,6 +78,17 @@ describe('measureWav', () => {
     expect(stats).toMatchObject({ channels: 1 });
   });
 
+  it('reads the format of an extensible header, as ffmpeg writes it for 24 bit', async () => {
+    const plain = header(1, 88200, 24, 0xfffe);
+    const extra = new Uint8Array(24);
+    new DataView(extra.buffer).setUint16(0, 22, true);
+    extra[8] = 1;
+    const bytes = concat(plain.subarray(0, 36), extra, plain.subarray(36), new Uint8Array([0, 0, 0x40]));
+    new DataView(bytes.buffer).setUint32(16, 40, true);
+
+    expect(await measureWav(answer(bytes, 5), vi.fn())).toMatchObject({ channels: 1, peak: 0.5 });
+  });
+
   it('skips a chunk before the data', async () => {
     const plain = header(1, 48000, 16);
     const junk = concat(new Uint8Array([...'JUNK'].map((char) => char.charCodeAt(0))), new Uint8Array([3, 0, 0, 0, 1, 2, 3, 0]));

@@ -15,12 +15,16 @@ interface Header {
 
 const pcm = 1;
 const ieeeFloat = 3;
+/** `WAVE_FORMAT_EXTENSIBLE`, which ffmpeg writes for 24 bit and for more than 2 channels: the real tag is the first two bytes of the sub format at byte 24 */
+const extensible = 0xfffe;
+const extensibleSize = 40;
 const chunkHeaderSize = 8;
 
 const idAt = (bytes: Uint8Array, offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4));
 
-const formatOf = (view: DataView, offset: number): WavFormat | undefined => {
-  const tag = view.getUint16(offset, true);
+const formatOf = (view: DataView, offset: number, size: number): WavFormat | undefined => {
+  const declared = view.getUint16(offset, true);
+  const tag = declared === extensible && size >= extensibleSize ? view.getUint16(offset + 24, true) : declared;
   const bytesPerSample = view.getUint16(offset + 14, true) / 8;
   const supported = tag === ieeeFloat ? bytesPerSample === 4 : tag === pcm && [2, 3, 4].includes(bytesPerSample);
   const channels = view.getUint16(offset + 2, true);
@@ -40,9 +44,9 @@ const readHeader = (bytes: Uint8Array, offset = 12, format?: WavFormat): Header 
   // a chunk is padded to an even size
   const next = offset + chunkHeaderSize + size + (size % 2);
   if (id !== 'fmt ') return readHeader(bytes, next, format);
-  if (bytes.length < offset + chunkHeaderSize + 16) return 'more';
+  if (bytes.length < offset + chunkHeaderSize + Math.min(size, extensibleSize)) return 'more';
 
-  const found = formatOf(view, offset + chunkHeaderSize);
+  const found = formatOf(view, offset + chunkHeaderSize, size);
   return found && readHeader(bytes, next, found);
 };
 

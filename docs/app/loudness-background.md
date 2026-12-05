@@ -26,3 +26,7 @@ A failure says what one version of the app could not do, so its row keeps `app.g
 ## Long files
 
 There is no cut and no limit of length: the WAV is read as a stream and only the filters, the hop that is being filled and the energies of the blocks are kept (about 10 floats of a block per second). The pieces of the earlier design (`client/loudness/slicing/`, `measureWebCodecs`, the `too-large` result) were removed with the files that Chromium decoded: the route serves the decoded WAV only (see [the decoder proxy](decoder-proxy.md)). A `too-large` row that an older version stored is measured again by the next version of the analysis.
+
+## The format tag of the WAV
+
+ffmpeg writes a WAV of 24 bit (such as the decoded DSD) with `WAVE_FORMAT_EXTENSIBLE`: tag `0xFFFE`, a `fmt ` chunk of 40 bytes, and the real tag in the first two bytes of the sub format at byte 24 of the chunk. Symptom: the measurement of a DSD track never finished (`trackGain` stayed null, the `measures the loudness of a DSD track` spec timed out) because `client/loudness/wav-stream.ts` took the tag as 'not served' and the track was marked undecodable. `formatOf` reads the sub format tag for `0xFFFE`. Check with `npx playwright test e2e/functional/dsd.spec.ts`.
