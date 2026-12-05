@@ -6,7 +6,7 @@ export type ReadFormat = Partial<Pick<IFormat, 'codec' | 'container' | 'codecPro
 
 const containerCodecs: Record<string, string> = { WAVE: 'WAV' };
 
-const matroskaCodecs = ['FLAC', 'OPUS', 'VORBIS'];
+const matroskaCodecs = ['AAC', 'FLAC', 'OPUS', 'VORBIS'];
 
 /** DSF, DSDIFF and WavPack hold DSD, which the decoder proxy decodes; DST, the compressed DSDIFF, is named by its codec. See docs/app/decoded-formats.md */
 const toDsdName = ({ codec, container }: ReadFormat) => {
@@ -14,7 +14,7 @@ const toDsdName = ({ codec, container }: ReadFormat) => {
   return /^(dsf|dsdiff)/i.test(container ?? '') && (!codec || /^dsd/i.test(codec)) ? 'DSD' : undefined;
 };
 
-/** Only FLAC, Opus and Vorbis are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
+/** Only AAC, FLAC, Opus and Vorbis are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
 const toMatroskaName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/matroska|webm/i.test(container ?? '')) return undefined;
   const name = (codec ?? '').replace(/\s.*/, '').toUpperCase();
@@ -24,11 +24,12 @@ const toMatroskaName = ({ codec, container }: ReadFormat) => {
 const cafCodecs: Record<string, string | undefined> = {
   PCM: 'CAF',
   ALAC: 'ALAC',
+  AAC: 'AAC',
   'ITU-T G.711 A-law': 'ALAW',
   'ITU-T G.711 mu-law': 'MULAW',
 };
 
-/** Only PCM, ALAC, A-law and µ-law are decoded from CAF; another codec in it (AAC, IMA4, MP3) is named by its container and not stored. See docs/app/decoded-formats.md */
+/** Only PCM, AAC, ALAC, A-law and µ-law are decoded from CAF; another codec in it (IMA4, MP3) is named by its container and not stored. See docs/app/decoded-formats.md */
 const toCafName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/^caf$/i.test(container ?? '')) return undefined;
   return cafCodecs[codec] ?? `CAF-${codec.toUpperCase()}`;

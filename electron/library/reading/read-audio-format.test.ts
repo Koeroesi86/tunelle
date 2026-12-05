@@ -39,9 +39,10 @@ describe('readAudioFormat', () => {
     [{ codec: 'FLAC', container: 'EBML/matroska' }, 'FLAC'],
     [{ codec: 'OPUS', container: 'EBML/webm' }, 'OPUS'],
     [{ codec: 'VORBIS', container: 'EBML/matroska' }, 'VORBIS'],
-    [{ codec: 'AAC', container: 'EBML/matroska' }, 'MATROSKA-AAC'],
+    [{ codec: 'AAC', container: 'EBML/matroska' }, 'AAC'],
+    [{ codec: 'AAC', container: 'EBML/webm' }, 'AAC'],
     [{ codec: 'MPEG/L3', container: 'EBML/matroska' }, 'MATROSKA-MPEG/L3'],
-  ])('names %o %s, only FLAC, Opus and Vorbis being decoded from Matroska and WebM', (format, codec) => {
+  ])('names %o %s, only AAC, FLAC, Opus and Vorbis being decoded from Matroska and WebM', (format, codec) => {
     expect(readAudioFormat(format)).toMatchObject({ codec });
   });
 
@@ -50,10 +51,10 @@ describe('readAudioFormat', () => {
     [{ codec: 'ALAC', container: 'CAF' }, 'ALAC'],
     [{ codec: 'ITU-T G.711 A-law', container: 'CAF' }, 'ALAW'],
     [{ codec: 'ITU-T G.711 mu-law', container: 'CAF' }, 'MULAW'],
-    [{ codec: 'AAC', container: 'CAF' }, 'CAF-AAC'],
+    [{ codec: 'AAC', container: 'CAF' }, 'AAC'],
     [{ codec: 'IMA4 ADPCM', container: 'CAF' }, 'CAF-IMA4 ADPCM'],
     [{ codec: 'MPEG-1 Layer III', container: 'CAF' }, 'CAF-MPEG-1 LAYER III'],
-  ])('names %o %s, only PCM, ALAC, A-law and µ-law being decoded from CAF', (format, codec) => {
+  ])('names %o %s, only PCM, AAC, ALAC, A-law and µ-law being decoded from CAF', (format, codec) => {
     expect(readAudioFormat(format)).toMatchObject({ codec });
   });
 
