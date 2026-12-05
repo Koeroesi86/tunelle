@@ -91,3 +91,32 @@ new task), read paths that do not exist (`docs/ffmpeg-build.md`, `electron-api.t
 Check: in Hermes, `hermes project-hooks list`, approve, start a session on a branch without a plan: the model gets the
 branch line and "No plan file". The hooks are tested in `scripts/hooks/hooks.integration.test.ts`; whether a 2B model
 follows the plan better is not measured.
+
+## OpenCode
+
+`.opencode/plugins/project-hooks.ts` runs the same scripts in OpenCode, which loads a file of that folder with no entry
+in `opencode.json`. The logic is `scripts/hooks/opencode-hooks.ts`: for a tool call it runs the scripts of `rules` (the
+order and scope of `pre_tool_call` in `.hermes/config.yaml`) with the Claude-style payload on stdin. Exit code 2 blocks
+with the message of the script, any other failure blocks only a `failClosed` rule, and `{"action":"modify","args":{…}}`
+on stdout replaces the arguments (the commit footer). `plan-context.sh` runs before every model call and its text is
+added to the system prompt.
+
+| OpenCode tool | `tool_input` | Scripts |
+| --- | --- | --- |
+| `shell` | `command` | the same as `terminal` |
+| `read` | `path`, `limit`, `offset` | `guard-read` |
+| `edit`, `write` | `path`, `oldString` as `old_string`, `newString` as `new_string`, `content` | `guard-edit`, `guard-comments`, `guard-test-tier` |
+
+What took a while to find, on OpenCode 2.4.2:
+
+- The plugin is `export default Plugin.define({ id, setup(ctx) })` with `import { Plugin } from '@opencode/plugin'`,
+  which the program provides. The old form (a function that returns `"tool.execute.before"`) loads but is never called.
+  The types of `@opencode-ai/plugin` in `~/.opencode` are older, so `.opencode/` is not in `tsconfig`.
+- `ctx.tool.hook('execute.before', …)` blocks a call by throwing, and `event.input = …` replaces the arguments.
+  `ctx.session.hook('context', …)` has `event.model`, which is how `AGENT_MODEL` reaches `commit-footer.sh`.
+- `opencode run` and `opencode models` fail with "port already in use" while the background service runs: add
+  `--standalone`.
+
+Check: `opencode run --standalone -m <model>` with a prompt that runs a `shell` command the guards block (see the cases
+in `scripts/hooks/hooks.integration.test.ts`) shows `guard-bash: blocked`. The runner is tested there; the plugin file,
+which wires it to OpenCode, was tried by hand only.

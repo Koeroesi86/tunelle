@@ -27,7 +27,7 @@ Pull requests also run `fallow audit --base`, CodeQL, dependency review and OSV 
 
 ## Guards
 
-Claude Code hooks (`scripts/hooks/`, wired in `.claude/settings.json` and `.hermes/config.yaml` ([Hermes](docs/development/plugin-development.md)), tested in `scripts/hooks/hooks.integration.test.ts`) block what the rules below forbid: `--no-verify`, `prettier --write`, `continue-on-error`, renaming `release.yml`, pushing to `master`, editing `version` of `package.json` or a migration that has shipped, writing a comment block over 4 lines, and writing an e2e spec or integration test without its reason line. `git push` and `gh pr create` run lint and typecheck first. `.github/workflows/workflows.test.ts` checks the workflow rules, and `pr-description.yml` fails a pull request without **Not verified:**.
+Claude Code hooks (`scripts/hooks/`, wired in `.claude/settings.json`, `.hermes/config.yaml` and `.opencode/plugins/` ([Hermes and OpenCode](docs/development/plugin-development.md)), tested in `scripts/hooks/hooks.integration.test.ts`) block what the rules below forbid: `--no-verify`, `prettier --write`, `continue-on-error`, renaming `release.yml`, pushing to `master`, editing `version` of `package.json` or a migration that has shipped, writing a comment block over 4 lines, and writing an e2e spec or integration test without its reason line. `git push` and `gh pr create` run lint and typecheck first. `.github/workflows/workflows.test.ts` checks the workflow rules, and `pr-description.yml` fails a pull request without **Not verified:**.
 
 ## Context
 
