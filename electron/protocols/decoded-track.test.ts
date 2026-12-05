@@ -487,12 +487,12 @@ describe('playableFile', () => {
     vi.mocked(spawn).mockReset();
   });
 
-  it('gives the file itself for a codec that is not decoded', async () => {
-    expect(await playableFile({ path: '/music/a.m4a', codec: null, bitDepth: 16 }, new AbortController().signal)).toBe('/music/a.m4a');
+  it('gives nothing for a codec that is not decoded, never the file itself', async () => {
+    expect(await playableFile({ path: '/music/a.m4a', codec: null, bitDepth: 16 }, new AbortController().signal)).toBeUndefined();
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it('gives the file itself when the decode of a codec that Chromium plays fails, and nothing for one that it does not', async () => {
+  it('gives nothing when the decode fails, for MP3 as for any codec', async () => {
     memoryFs.sync.mkdirSync('/music');
     memoryFs.sync.writeFileSync('/music/a.mp3', 'mp3');
     memoryFs.sync.writeFileSync('/music/a.aiff', 'aiff');
@@ -501,7 +501,7 @@ describe('playableFile', () => {
 
     const signal = new AbortController().signal;
 
-    expect(await playableFile({ path: '/music/a.mp3', codec: 'MP3', bitDepth: 16 }, signal)).toBe('/music/a.mp3');
+    expect(await playableFile({ path: '/music/a.mp3', codec: 'MP3', bitDepth: 16 }, signal)).toBeUndefined();
     expect(await playableFile({ path: '/music/a.aiff', codec: 'AIFF', bitDepth: 16 }, signal)).toBeUndefined();
   });
 

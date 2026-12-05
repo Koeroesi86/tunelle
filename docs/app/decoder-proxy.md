@@ -9,7 +9,7 @@ More: [the windowed decode and its speed](decoder-windowed.md), [the caches of t
 `/track` looks the path up in the library (`findPlayableTrack`: path, codec, bit depth) and serves it in one of two ways, both with the size and the ranges of the whole WAV, so seeking works as for any other track:
 
 - a codec with an exact length is decoded in **windows in memory** where it is read (`windowedTrack`, `serveWindowed`), and nothing is written to disk;
-- any other file goes to `playableFile` (`electron/protocols/decoded-track.ts`), which gives the file itself or a copy that is decoded whole into the cache, and `serveFile` answers it.
+- any other file goes to `playableFile` (`electron/protocols/decoded-track.ts`), which gives a copy that is decoded whole into the cache, or nothing (404) when no decoder has the codec; the file itself is never served. `serveFile` answers the copy.
 
 A whole decode that fails, or whose request is gone, answers 404, and the player skips the track as for a file it cannot open, after it has tried once more (see [A stream that ends early](https://github.com/Koeroesi86/tunelle/issues/302#a-stream-that-ends-early)). Its first play waits for the whole decode, and the page gets the answer after that.
 

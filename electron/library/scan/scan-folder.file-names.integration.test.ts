@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import type { WebContents } from 'electron';
 import type { Database } from 'sqlite3';
 import { unusualNames } from '../../../shared/test-unusual-names';
@@ -17,7 +16,7 @@ import scanFolder from './scan-folder';
 const project = path.resolve(__dirname, '../../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-file-names-'));
 
-// only the electron module is replaced: where the app is and may write, the tag reader in this process, and a net.fetch that reads the file of the address
+// only the electron module is replaced: where the app is and may write, the tag reader in this process
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('events');
   const { answer } = await import('../reading/track-reader-worker');
@@ -29,23 +28,17 @@ vi.mock('electron', async () => {
     app: { isPackaged: false, getAppPath: () => path.join(project, 'out'), getPath: () => temp },
     utilityProcess: { fork: () => new InProcessReader() },
     protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
-    net: { fetch: async (url: string) => new Response(fs.readFileSync(fileURLToPath(url))) },
   };
 });
 
 const { handleTunelleRequest } = await import('../../protocols/tunelle-protocol');
 
-// Chromium plays AAC as it is, so its file goes out through net.fetch; FLAC goes through ffmpeg
-const fixtures = {
-  aac: path.join(project, 'e2e', 'fixtures', 'aac', '1-concert-a.m4a'),
-  flac: path.join(project, 'e2e', 'fixtures', 'flac', '1-concert-a.flac'),
-};
+const flacFixture = path.join(project, 'e2e', 'fixtures', 'flac', '1-concert-a.flac');
 
 // the scanned folder has signs of its own, and each name a folder of its own: macOS takes both forms of an accent as one name
 const root = path.join(temp, '#library 100% [a]_b');
 const files = unusualNames.map(({ kind, name }, index) => ({
   kind,
-  aac: path.join(root, String(index), name, `${name}.m4a`),
   flac: path.join(root, String(index), name, `${name}.flac`),
 }));
 
@@ -68,10 +61,9 @@ describe('files with unusual names', () => {
 
   beforeAll(async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    files.forEach(({ aac, flac }) => {
-      fs.mkdirSync(path.dirname(aac), { recursive: true });
-      fs.copyFileSync(fixtures.aac, aac);
-      fs.copyFileSync(fixtures.flac, flac);
+    files.forEach(({ flac }) => {
+      fs.mkdirSync(path.dirname(flac), { recursive: true });
+      fs.copyFileSync(flacFixture, flac);
     });
     database = await createTestDatabase();
     global._database = database;
@@ -87,14 +79,7 @@ describe('files with unusual names', () => {
   it('stores each path as it was written, also below a folder with signs of patterns', async () => {
     const stored = await getTracksInside(database, normalizePath(root));
 
-    expect(stored.map((track) => track.path).sort()).toEqual(files.flatMap(({ aac, flac }) => [normalizePath(aac), normalizePath(flac)]).sort());
-  });
-
-  it.each(files)('serves the bytes of a file with $kind', async ({ aac }) => {
-    const answer = await ask(aac);
-
-    expect(answer.status).toBe(200);
-    expect(Buffer.from(await answer.arrayBuffer()).equals(fs.readFileSync(fixtures.aac))).toBe(true);
+    expect(stored.map((track) => track.path).sort()).toEqual(files.map(({ flac }) => normalizePath(flac)).sort());
   });
 
   it.each(files)('decodes a file with $kind', async ({ flac }) => {

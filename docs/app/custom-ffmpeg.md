@@ -23,7 +23,7 @@ The bundled build is not probed before use, and `ffmpeg-probe.integration.test.t
 - `probe-audio.ts` and the whole decode (`decoded-track.ts`) try each decoder once through `decode-fallback.ts`. A cancelled request starts no fallback.
 - The windowed decode (`decode-window.ts`) goes on with the next decoder from the byte it holds when the first fails or gives a wrong byte count.
 - Radio (`stream-decode.ts`) uses the first decoder only: a stream can not be replayed. A failure plays the stream as it is, as before.
-- Chromium stays the fallback for the codecs that it plays until the pull request that removes it.
+- Chromium is no fallback: a track that no decoder plays is marked unplayable and not served, and `/track` gives 404 for it.
 
 ## Records
 
@@ -39,7 +39,7 @@ In a Flatpak (`FLATPAK_ID` is set, `is-flatpak.ts`) the runtime has an `ffmpeg` 
 
 - It is the last decoder: custom, bundled, runtime. It must pass the same probe, which runs again at each start (the cache is in memory), so a changed extension is seen. It gets the same input safety as every decoder.
 - The setting `useRuntime` is on by default, in `custom-ffmpeg.json` (an older file reads as on) and is set by `FFMPEG_SET_RUNTIME` with a boolean; anything else is ignored. The settings show the switch only in a Flatpak, with the decoders the runtime adds and why it is not used.
-- `hasDecoder` also asks the runtime, so a format only it can decode is not served as it is. A runtime that is off or fails the probe adds nothing.
+- `hasDecoder` also asks the runtime, so a format only it can decode is still decoded and served. A runtime that is off or fails the probe adds nothing.
 - Failures of the runtime are not in the records: they describe the binary of the user.
 - Not checked in a real Flatpak build: the probe on the runtime's ffmpeg 7.1, the `codecs-extra` extension and the switch in the running app. Options B (a static ffmpeg in a folder the app reads) and C (`flatpak-spawn --host`) need a real sandbox and are a later pull request.
 

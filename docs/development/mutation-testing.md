@@ -15,7 +15,6 @@ npx stryker run --mutate 'client/domain/**/*.ts,!client/**/*.test.ts'
 | `ts.parseConfigFileTextToJson is not a function` | Stryker rewrites the tsconfig with the JavaScript API, which TypeScript 7 does not have | `tsconfigFile` in `stryker.config.json` names a file that does not exist, which skips the step; Vitest does not read it |
 | `Test timed out in 5000ms` in the first run of the tests | the instrumented code is many times slower, most in the reference signals of the loudness tests | `testTimeout` of 60 s in `vitest.mutation.config.ts` |
 | the run would take every project of Vitest | the Vitest runner of Stryker has no choice of a project | `vitest.mutation.config.ts` has only the one of `vitest.frontend.ts` |
-| errors for mutants of the builders of test files | `*-fixture.ts` of `client/loudness/slicing` is test code | left out of `mutate` |
 
 Stryker 10.1.1 works with Vitest 5.0.5; its runner only declares `vitest >=2.0.0`, so check a new major version of Vitest by running it.
 
@@ -39,8 +38,6 @@ The clearest gaps got tests in the same change, which took `client/domain` to 93
 - no test said which saved views are read again (`navigation.ts`, 0%)
 - the report of a playlist import was not checked when nothing was missing, or exactly as many entries as are named
 - the key of a remote track did not have to change with its artist, album or live state
-
-The lowest files left are `measure-webcodecs.ts`, `slice-mp3.ts`, `mp4-audio.ts` and `find-cut.ts`, all under 70%.
 
 ## Reading a result
 

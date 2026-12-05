@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import { createHash, randomUUID } from 'crypto';
 import { readdir, rename, rm, stat, utimes } from 'fs/promises';
 import { join } from 'path';
-import { isChromiumCodec, isDecodedCodec, isMixedCodec } from '../utils/is-supported';
+import { isDecodedCodec, isMixedCodec } from '../utils/is-supported';
 import { logError } from '../utils/log-error';
 import { cacheFolder, makeCacheFolder } from './cache-folder';
 import { cacheLimit } from './decode-policy';
@@ -256,9 +256,6 @@ export const decodeTrack = async (source: string, format: Format, signal: AbortS
   return job.done.finally(() => signal.removeEventListener('abort', onAbort));
 };
 
-/** The file the page gets for a track of the library: the file itself, or its decoded copy for a codec that Chromium does not play; a codec that Chromium plays too falls back to the file when the decode fails */
-export const playableFile = async ({ path, ...format }: PlayableTrack, signal: AbortSignal, measured = false) => {
-  if (!isDecodedCodec(format.codec)) return path;
-  const decoded = await decodeTrack(path, format, signal, measured);
-  return decoded ?? (isChromiumCodec(format.codec) && !signal.aborted ? path : undefined);
-};
+/** The decoded copy of a track of the library: never the file itself, as Chromium decodes nothing of ours; undefined when the codec is not one that ffmpeg decodes or no decoder plays it. See docs/app/decoder-proxy.md */
+export const playableFile = async ({ path, ...format }: PlayableTrack, signal: AbortSignal, measured = false) =>
+  isDecodedCodec(format.codec) ? decodeTrack(path, format, signal, measured) : undefined;
