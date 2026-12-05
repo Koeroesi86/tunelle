@@ -6,8 +6,10 @@ import FfmpegSettings from './FfmpegSettings';
 const choose = vi.fn();
 const reset = vi.fn();
 const clearRecords = vi.fn();
+const setRuntime = vi.fn();
 
-const show = (status: FfmpegStatus | undefined) => render(<FfmpegSettings status={status} choose={choose} reset={reset} clearRecords={clearRecords} />);
+const show = (status: FfmpegStatus | undefined) =>
+  render(<FfmpegSettings status={status} choose={choose} reset={reset} clearRecords={clearRecords} setRuntime={setRuntime} />);
 
 const base: FfmpegStatus = { usable: true, added: [], records: [], fromEnvironment: false };
 
@@ -49,6 +51,26 @@ describe('FfmpegSettings', () => {
     show({ ...base, path: '/env/ffmpeg', fromEnvironment: true });
 
     expect(screen.queryByText('Use the bundled ffmpeg')).toBeNull();
+  });
+
+  it('shows no runtime switch outside a Flatpak', () => {
+    show(base);
+
+    expect(screen.queryByText('Use the ffmpeg of the Flatpak runtime after the bundled one')).toBeNull();
+  });
+
+  it('shows the runtime switch with what it adds, and turns it off', () => {
+    show({ ...base, runtime: { enabled: true, version: '7.1', usable: true, added: ['aac'] } });
+
+    expect(screen.getByText('Decoders it adds to the bundled ffmpeg: aac')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Use the ffmpeg of the Flatpak runtime after the bundled one'));
+    expect(setRuntime).toHaveBeenCalledWith(false);
+  });
+
+  it('says why the runtime is not used', () => {
+    show({ ...base, runtime: { enabled: true, usable: false, reason: 'timeout', added: [] } });
+
+    expect(screen.getByText('Not used: it took too long to answer.')).toBeTruthy();
   });
 
   it('lists the fallbacks and failures and clears them', () => {

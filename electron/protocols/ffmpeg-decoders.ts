@@ -1,6 +1,8 @@
 import { execFile } from 'child_process';
 import { logError } from '../utils/log-error';
 import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
+import { readFfmpegState } from '../services/ffmpeg/ffmpeg-state';
+import { runtimeFfmpeg } from '../services/ffmpeg/flatpak-runtime';
 import { customFfmpegPath, ffmpegProgram } from './ffmpeg-program';
 
 const listDecoders = () =>
@@ -22,9 +24,11 @@ const bundledHas = async (name: string) => {
   return (await listed).split('\n').some((line) => line.trim().split(/\s+/)[1] === name);
 };
 
-/** Whether the binary of the user, when it passes the probe, or else the bundled ffmpeg lists the decoder; the bundled one is asked once, and again while it can not run. See docs/app/custom-ffmpeg.md */
+/** Whether a binary that passes the probe lists the decoder (the probe of a binary that fails has none) */
+const probedHas = async (path: string | undefined, name: string) => (path ? (await probeFfmpeg(path)).decoders.includes(name) : false);
+
+/** Whether the binary of the user or the Flatpak runtime's ffmpeg, when they pass the probe, or else the bundled ffmpeg lists the decoder; the bundled one is asked once, and again while it can not run. See docs/app/custom-ffmpeg.md */
 export const hasDecoder = async (name: string) => {
-  const path = customFfmpegPath();
-  const custom = path ? (await probeFfmpeg(path)).decoders.includes(name) : false;
-  return custom || bundledHas(name);
+  const runtime = readFfmpegState().useRuntime ? runtimeFfmpeg() : undefined;
+  return (await probedHas(customFfmpegPath(), name)) || (await bundledHas(name)) || probedHas(runtime, name);
 };

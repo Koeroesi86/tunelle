@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcMainEvent } from 'electron';
 import registerFfmpegListeners from './register-ffmpeg-listeners';
-import { chooseFfmpegPath, clearFfmpegRecords, resetFfmpegPath } from '../services/ffmpeg/ffmpeg-state';
+import { chooseFfmpegPath, clearFfmpegRecords, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 
-type Listener = (event: IpcMainEvent) => void;
+type Listener = (event: IpcMainEvent, payload?: unknown) => void;
 
 const listeners = new Map<string, Listener>();
 const showOpenDialog = vi.hoisted(() => vi.fn());
@@ -15,7 +15,12 @@ vi.mock('electron', () => ({
   dialog: { showOpenDialog },
   BrowserWindow: { fromWebContents },
 }));
-vi.mock('../services/ffmpeg/ffmpeg-state', () => ({ chooseFfmpegPath: vi.fn(), resetFfmpegPath: vi.fn(), clearFfmpegRecords: vi.fn() }));
+vi.mock('../services/ffmpeg/ffmpeg-state', () => ({
+  chooseFfmpegPath: vi.fn(),
+  resetFfmpegPath: vi.fn(),
+  clearFfmpegRecords: vi.fn(),
+  setUseRuntime: vi.fn(),
+}));
 vi.mock('../services/ffmpeg/ffmpeg-status', () => ({ ffmpegStatus: vi.fn() }));
 vi.mock('../language', () => ({ getMainTranslator: () => ({ t: (key: string) => key }) }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
@@ -25,8 +30,8 @@ const status = { usable: true, added: [], records: [], fromEnvironment: false };
 describe('registerFfmpegListeners', () => {
   const send = vi.fn();
   const event = { sender: { send, isDestroyed: () => false } } as unknown as IpcMainEvent;
-  const run = async (channel: string) => {
-    listeners.get(channel)?.(event);
+  const run = async (channel: string, payload?: unknown) => {
+    listeners.get(channel)?.(event, payload);
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
   };
 
@@ -62,6 +67,15 @@ describe('registerFfmpegListeners', () => {
     await run('FFMPEG_RESET');
 
     expect(resetFfmpegPath).toHaveBeenCalled();
+  });
+
+  it('sets the runtime switch from a boolean and ignores anything else', async () => {
+    await run('FFMPEG_SET_RUNTIME', false);
+    expect(setUseRuntime).toHaveBeenCalledWith(false);
+
+    send.mockClear();
+    await run('FFMPEG_SET_RUNTIME', '/etc/passwd');
+    expect(setUseRuntime).toHaveBeenCalledTimes(1);
   });
 
   it('clears the records', async () => {

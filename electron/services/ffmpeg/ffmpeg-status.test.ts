@@ -3,16 +3,19 @@ import { customFfmpegPath } from '../../protocols/ffmpeg-program';
 import { probeFfmpeg } from './ffmpeg-probe';
 import { readFfmpegState } from './ffmpeg-state';
 import { ffmpegStatus } from './ffmpeg-status';
+import { runtimeFfmpeg } from './flatpak-runtime';
 
 vi.mock('../../protocols/ffmpeg-program', () => ({ customFfmpegPath: vi.fn(), bundledDecoder: () => ({ ffmpeg: '/bundled/ffmpeg' }) }));
 vi.mock('./ffmpeg-probe', () => ({ probeFfmpeg: vi.fn() }));
 vi.mock('./ffmpeg-state', () => ({ readFfmpegState: vi.fn() }));
+vi.mock('./flatpak-runtime', () => ({ runtimeFfmpeg: vi.fn() }));
 
 const record = { codec: 'AAC', kind: 'failed' as const, count: 1, tracks: ['/a.m4a'] };
 
 describe('ffmpegStatus', () => {
   beforeEach(() => {
-    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [record] });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [record], useRuntime: true });
+    vi.mocked(runtimeFfmpeg).mockReturnValue(undefined);
   });
 
   it('has no path while the bundled ffmpeg is used', async () => {
@@ -21,8 +24,27 @@ describe('ffmpegStatus', () => {
     expect(await ffmpegStatus()).toEqual({ usable: true, added: [], records: [record], fromEnvironment: false });
   });
 
+  it('shows what the Flatpak runtime adds, and does not probe it while the switch is off', async () => {
+    vi.mocked(customFfmpegPath).mockReturnValue(undefined);
+    vi.mocked(runtimeFfmpeg).mockReturnValue('/usr/bin/ffmpeg');
+    vi.mocked(probeFfmpeg).mockImplementation(async (file) => ({
+      usable: true,
+      version: '7.1',
+      decoders: file === '/usr/bin/ffmpeg' ? ['flac', 'aac'] : ['flac'],
+      demuxers: [],
+    }));
+
+    expect((await ffmpegStatus()).runtime).toEqual({ enabled: true, version: '7.1', usable: true, reason: undefined, added: ['aac'] });
+
+    vi.mocked(probeFfmpeg).mockClear();
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [], useRuntime: false });
+
+    expect((await ffmpegStatus()).runtime).toEqual({ enabled: false, usable: false, added: [] });
+    expect(probeFfmpeg).not.toHaveBeenCalled();
+  });
+
   it('shows the decoders that the chosen binary adds to the bundled one', async () => {
-    vi.mocked(readFfmpegState).mockReturnValue({ path: '/u/ffmpeg', records: [] });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: '/u/ffmpeg', records: [], useRuntime: true });
     vi.mocked(customFfmpegPath).mockReturnValue('/u/ffmpeg');
     vi.mocked(probeFfmpeg).mockImplementation(async (file) => ({
       usable: true,

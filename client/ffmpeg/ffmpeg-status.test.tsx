@@ -41,7 +41,8 @@ describe('useFfmpegStatus', () => {
     result.current.choose();
     result.current.reset();
     result.current.clearRecords();
+    result.current.setRuntime(false);
 
-    expect(send.mock.calls.slice(1)).toEqual([['FFMPEG_CHOOSE'], ['FFMPEG_RESET'], ['FFMPEG_CLEAR_RECORDS']]);
+    expect(send.mock.calls.slice(1)).toEqual([['FFMPEG_CHOOSE'], ['FFMPEG_RESET'], ['FFMPEG_CLEAR_RECORDS'], ['FFMPEG_SET_RUNTIME', false]]);
   });
 });

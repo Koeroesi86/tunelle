@@ -33,6 +33,16 @@ A fallback or failure of the binary of the user is counted per codec, with the t
 
 The path comes from the dialog only. Every input has `-protocol_whitelist file,pipe` and `-format_whitelist` with the demuxers of the app (`ffmpeg-safety.ts`), so a crafted file can not make a binary with network or more demuxers open a URL or another file. `ffmpeg-probe.integration.test.ts` shows that a format that is not on the list is refused.
 
+## The Flatpak runtime (option A)
+
+In a Flatpak (`FLATPAK_ID` is set, `is-flatpak.ts`) the runtime has an `ffmpeg` at `/usr/bin/ffmpeg` (`flatpak-runtime.ts`, a fixed path that never comes from the user or from data; the `codecs-extra` extension adds decoders to it).
+
+- It is the last decoder: custom, bundled, runtime. It must pass the same probe, which runs again at each start (the cache is in memory), so a changed extension is seen. It gets the same input safety as every decoder.
+- The setting `useRuntime` is on by default, in `custom-ffmpeg.json` (an older file reads as on) and is set by `FFMPEG_SET_RUNTIME` with a boolean; anything else is ignored. The settings show the switch only in a Flatpak, with the decoders the runtime adds and why it is not used.
+- `hasDecoder` also asks the runtime, so a format only it can decode is not served as it is. A runtime that is off or fails the probe adds nothing.
+- Failures of the runtime are not in the records: they describe the binary of the user.
+- Not checked in a real Flatpak build: the probe on the runtime's ffmpeg 7.1, the `codecs-extra` extension and the switch in the running app. Options B (a static ffmpeg in a folder the app reads) and C (`flatpak-spawn --host`) need a real sandbox and are a later pull request.
+
 ## Not yet
 
-Detected installations, the Flatpak runtime, tracks marked unplayable, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.
+Detected installations, options B and C of the Flatpak, tracks marked unplayable, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.
