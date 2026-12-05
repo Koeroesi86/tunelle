@@ -38,3 +38,19 @@ Load the model of the step first: `npx tsx scripts/local-agents/lm-preset.ts imp
 - Never edit `version` of `package.json` or a migration that has shipped.
 - A comment block is at most 4 lines; longer reasoning goes into `docs/`.
 - Before saying a change is done: `npx tsx scripts/checks/verify.ts`, and say which checks you did not run (the **Not verified:** section of the pull request).
+
+## Where things are
+
+Do not guess these paths: a doc is in `docs/app/`, `docs/development/` or `docs/release/`, never in `docs/` itself.
+
+| Looking for | Path |
+|---|---|
+| the API the renderer gets (`electronAPI`) | `electron/preload.ts` (there is no `electron-api.ts`) |
+| the handlers of the main process | `electron/listeners/register-*-listeners.ts` |
+| the renderer side of those calls | `client/backend/` |
+| user-facing text | `shared/locales/en.json` |
+| supported audio formats | `docs/app/supported-formats.md` |
+| the FFmpeg build | `docs/development/ffmpeg-build.md` |
+| the custom FFmpeg setting | removed; `docs/app/custom-ffmpeg.md` and `client/hooks/use-ffmpeg.ts` no longer exist |
+
+A path that is not found: `git ls-files | grep <name>` before reading again.

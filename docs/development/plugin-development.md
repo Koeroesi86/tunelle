@@ -48,3 +48,28 @@ Run `hermes project-hooks list` in the repository, approve, and let the agent ru
 skips the hooks: the terminal tool is blocked with the message of `guard-bash.sh`. Ask it to write to a shipped
 migration: `write_file` is blocked by `guard-edit.sh`. The earlier `.hermes/plugins/claude-hooks` plugin is removed;
 take `claude-hooks` out of `plugins.enabled` of `~/.hermes/config.yaml`.
+
+## The commit footer
+
+`commit-footer.sh` (only in Hermes) answers `{"action": "modify"}` for a `git commit` that has `-m` and adds
+`-m 'Model used: <model>'`, so the message ends with the footer: no name, no e-mail address. The model is
+`HERMES_MODEL`, else `model.default` of `$HERMES_HOME/config.yaml`. It does nothing for a commit with `-F`, a
+commit that follows or precedes another command (`git add . && git commit …`: the argument would land on the
+wrong command) and a message that has the footer. Git trailers do not fit: the key `Model used` has a space, which
+`git commit --trailer` turns into `Model used: X:`.
+
+## Settings of the profile
+
+They live in `~/.hermes/config.yaml`, not in the repository; the repository only says which.
+
+- **Project skills.** Hermes reads `<root>/.agents/skills` (a symlink to `.claude/skills/`) and
+  `<root>/.hermes/skills` by itself, but only for a repository that is in `skills.trusted_project_dirs`, so add the
+  path of the clone there. `/verify-change` and `/check-ci` gave `unsupported_command` in the first session, before
+  the symlink and the trust entry existed; later sessions loaded them. Hermes imports the skills of `~/.claude` only
+  (`import-sync.json`), not those of a project. A project skill wins over a profile skill of the same name.
+- **Context.** `llama-server` runs 4 slots on one shared pool (`n_slots = 4`, `kv_unified`; `ctx-size = 98304` in
+  `runtimes/llamacpp/presets.ini`). On Dec 4 the main session and a `bg-review` request failed with "Context size has
+  been exceeded" within 20 ms of each other at 37,000 to 54,000 tokens each, which fits requests sharing the pool
+  (not confirmed in the slot logs). Hermes raises the `compression.threshold` of a window under 512K to 0.75, about
+  73,700 tokens: too late for two requests. Set `compression.threshold_tokens` (fires at the lower of the two) to
+  half the pool, 48,000. Running the server with `--parallel 1`, or no background review, would allow about 65,000.

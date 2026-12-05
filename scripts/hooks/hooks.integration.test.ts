@@ -10,13 +10,13 @@ const hasTools = process.platform !== 'win32' && ['bash', 'jq'].every((tool) => 
 let project: string;
 
 const run = (hook: string, toolInput: object, env: Record<string, string> = {}) => {
-  const { status, stderr } = spawnSync('bash', [join(hooks, hook)], {
+  const { status, stderr, stdout } = spawnSync('bash', [join(hooks, hook)], {
     input: JSON.stringify({ tool_input: toolInput }),
     encoding: 'utf8',
     cwd: project,
     env: { ...process.env, CLAUDE_PROJECT_DIR: project, ...env },
   });
-  return { status, stderr };
+  return { status, stderr, stdout };
 };
 
 describe.skipIf(!hasTools)('hooks', () => {
@@ -50,6 +50,42 @@ describe.skipIf(!hasTools)('hooks', () => {
 
     it.each(['npm run lint:fix', 'git push -u origin fix-thing', 'grep -rn continue-on-error .github', 'git log --grep=no-verify'])('allows %s', (command) => {
       expect(run('guard-bash.sh', { command }).status).toBe(0);
+    });
+  });
+
+  describe('commit-footer', () => {
+    let home: string;
+
+    beforeAll(() => {
+      home = mkdtempSync(join(tmpdir(), 'tunelle-hermes-'));
+      writeFileSync(join(home, 'config.yaml'), 'model:\n  # the model\n  default: "Test-Model-Q8"\nother:\n  default: no\n');
+    });
+
+    afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+    it('adds the model of Hermes as the last paragraph of the message', () => {
+      const { stdout } = run('commit-footer.sh', { command: 'git commit -m "feat: x"' }, { HERMES_HOME: home });
+
+      expect(JSON.parse(stdout)).toEqual({
+        action: 'modify',
+        args: { command: `git commit -m "feat: x" -m 'Model used: Test-Model-Q8'` },
+      });
+    });
+
+    it.each([
+      'git status',
+      'git commit --amend --no-edit',
+      'git commit -F message.txt',
+      'git add . && git commit -m "x" && git push',
+      'git commit -m "x" -m "Model used: Other"',
+    ])('leaves %s as it is', (command) => {
+      expect(run('commit-footer.sh', { command }, { HERMES_HOME: home }).stdout).toBe('');
+    });
+
+    it('leaves the commit as it is when the model is not known', () => {
+      const { status, stdout } = run('commit-footer.sh', { command: 'git commit -m "x"' }, { HERMES_HOME: join(home, 'none') });
+
+      expect({ status, stdout }).toEqual({ status: 0, stdout: '' });
     });
   });
 

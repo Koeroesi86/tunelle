@@ -13,6 +13,8 @@ hooks:
       fail_closed: true
     - command: scripts/hooks/fallow-gate.sh
       matcher: "^terminal$"
+    - command: scripts/hooks/commit-footer.sh
+      matcher: "^terminal$"
     - command: scripts/hooks/guard-read.sh
       matcher: "^read_file$"
     - command: scripts/hooks/guard-edit.sh
