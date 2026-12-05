@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { mimeTypeEntry } from '../../electron/constants/audio-mime-types';
-import { supportedFormats } from '../../electron/utils/is-supported';
+import { supportedFormats, unassociatedFormats } from '../../electron/utils/is-supported';
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const { build, license, homepage } = JSON.parse(read('package.json'));
@@ -94,7 +94,7 @@ describe('the metainfo of the Flatpak', () => {
 });
 
 describe('the file types of the installers', () => {
-  it('are the formats the player plays', () => {
-    expect(build.fileAssociations.flatMap(({ ext }: { ext: string[] }) => ext)).toEqual(supportedFormats);
+  it('are the formats the player plays, but the ones that need a decoder of the user', () => {
+    expect(build.fileAssociations.flatMap(({ ext }: { ext: string[] }) => ext)).toEqual(supportedFormats.filter((ext) => !unassociatedFormats.includes(ext)));
   });
 });

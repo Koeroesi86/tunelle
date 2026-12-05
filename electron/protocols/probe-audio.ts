@@ -4,7 +4,7 @@ import { logError } from '../utils/log-error';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { noteFailure, noteFallback } from './decode-fallback';
-import { toProbedFormat } from '../utils/codec-name';
+import { toCodecName, toProbedFormat } from '../utils/codec-name';
 
 const probeSchema = z.object({
   streams: z
@@ -31,6 +31,11 @@ const formatSchema = z.object({
     )
     .min(1),
   format: z.object({ format_name: z.string() }),
+});
+
+const trackSchema = z.object({
+  streams: z.array(z.object({ codec_name: z.string(), sample_rate: z.coerce.number(), bit_rate: z.coerce.number().optional().catch(undefined) })).min(1),
+  format: z.object({ duration: z.coerce.number().optional().catch(undefined) }),
 });
 
 /** What one ffprobe says of the first audio stream, in the shape of the schema; undefined when it fails or says something else */
@@ -89,6 +94,14 @@ export const probeFormat = async (source: string) => {
   const [{ codec_name: codec, sample_fmt: sampleFormat = '', bits_per_sample: stored, bits_per_raw_sample: raw }] = found.streams;
   const format = toProbedFormat({ codec, container: found.format.format_name, sampleFormat, bits: raw || stored || null });
   return { ...format, float: /^(flt|dbl)/.test(sampleFormat) };
+};
+
+/** The codec, the rate, the bit rate and the length of a file that `music-metadata` can not read, as the library names the codec; undefined when ffprobe gave no answer. See docs/app/decoded-formats.md */
+export const probeTrack = async (source: string) => {
+  const found = await probe(source, 'stream=codec_name,sample_rate,bit_rate:format=duration', trackSchema);
+  if (!found) return undefined;
+  const [{ codec_name: codec, sample_rate: sampleRate, bit_rate: bitrate }] = found.streams;
+  return { codec: toCodecName(codec), sampleRate, bitrate, duration: found.format.duration };
 };
 
 const safeJson = (text: string): unknown => {

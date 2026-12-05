@@ -24,6 +24,8 @@ describe('isSupported', () => {
     'a.weba',
     'a.w64',
     'a.caf',
+    'a.ac3',
+    'a.eac3',
     'C:/Music/b.flac',
   ])('accepts %s', (name) => {
     expect(isSupported(name)).toBe(true);

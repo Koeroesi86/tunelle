@@ -21,6 +21,9 @@ const fork = vi.fn((..._args: unknown[]) => {
 
 vi.mock('electron', () => ({ utilityProcess: { fork: (...args: unknown[]) => fork(...args) } }));
 
+const readProbedFile = vi.fn();
+vi.mock('./read-probed-file', async (importOriginal) => ({ ...(await importOriginal<typeof import('./read-probed-file')>()), readProbedFile }));
+
 const { createTrackReader } = await import('./track-reader');
 
 const track = { path: '/a.flac', artist: '', album: '', title: 'A', year: '', track: '', disk: '', genre: '', picture: null, duration: 1 };
@@ -47,6 +50,19 @@ describe('trackReader in a utility process', () => {
     expect((await second).title).toBe('B');
     expect(fork).toHaveBeenCalledTimes(1);
     expect(forked[0].messages[0]).toMatchObject({ fileName: '/a.flac', appDataPath: '/data' });
+  });
+
+  it('sends what ffprobe read of a raw AC-3 file along, as the process has no ffprobe', async () => {
+    const probed = { codec: 'AC-3', sampleRate: 48000, bitrate: 192000, duration: 2, lossless: false };
+    readProbedFile.mockResolvedValue(probed);
+    const reader = createTrackReader();
+
+    const read = reader.read('/a.AC3', '/data', 1000);
+    await vi.waitFor(() => expect(forked[0]?.messages).toHaveLength(1));
+    forked[0].emit('message', { id: forked[0].messages[0].id, track });
+
+    await read;
+    expect(forked[0].messages[0]).toMatchObject({ fileName: '/a.AC3', probed });
   });
 
   it('fails with the reason the process gives', async () => {

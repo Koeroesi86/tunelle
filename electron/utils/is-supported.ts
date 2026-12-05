@@ -26,7 +26,12 @@ export const supportedFormats = [
   'weba',
   'w64',
   'caf',
+  'ac3',
+  'eac3',
 ];
+
+/** Formats that the player reads when a decoder is there, and that the installers do not claim: the user associates them in the system. See docs/app/decoded-formats.md */
+export const unassociatedFormats = ['ac3', 'eac3'];
 
 const isSupported = (filePath: string) => supportedFormats.includes(path.extname(filePath).replace('.', '').toLowerCase());
 

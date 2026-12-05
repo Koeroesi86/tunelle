@@ -3,6 +3,8 @@ import { utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
 import type { Track } from '@shared/types/library';
 import type { ReadReply } from './track-reader-worker';
+import { probedExtensions, readProbedFile } from './read-probed-file';
+import type { ProbedFormat } from './read-probed-file';
 
 type TrackReader = {
   /** The tags of a file, read one file at a time; rejects when the file takes longer than the timeout, and the process that was stuck on it is replaced */
@@ -50,23 +52,28 @@ export const createTrackReader = (): TrackReader => {
     stopped?.process.kill();
   };
 
+  const send = (fileName: string, appDataPath: string, timeout: number, probed?: ProbedFormat) =>
+    new Promise<Track>((resolve, reject) => {
+      const current = (worker ??= start());
+      const id = ++counter;
+      const timer = setTimeout(() => {
+        current.pending.delete(id);
+        // the process may be stuck on a drive that does not answer, so it is replaced
+        if (worker === current) stop();
+        reject(new ReadTimeoutError(fileName));
+      }, timeout);
+      current.pending.set(id, {
+        resolve: (track) => (clearTimeout(timer), resolve(track)),
+        reject: (error) => (clearTimeout(timer), reject(error)),
+      });
+      current.process.postMessage({ id, fileName, appDataPath, probed });
+    });
+
   return {
     read: (fileName, appDataPath, timeout) =>
-      new Promise<Track>((resolve, reject) => {
-        const current = (worker ??= start());
-        const id = ++counter;
-        const timer = setTimeout(() => {
-          current.pending.delete(id);
-          // the process may be stuck on a drive that does not answer, so it is replaced
-          if (worker === current) stop();
-          reject(new ReadTimeoutError(fileName));
-        }, timeout);
-        current.pending.set(id, {
-          resolve: (track) => (clearTimeout(timer), resolve(track)),
-          reject: (error) => (clearTimeout(timer), reject(error)),
-        });
-        current.process.postMessage({ id, fileName, appDataPath });
-      }),
+      probedExtensions.includes(path.extname(fileName).toLowerCase())
+        ? readProbedFile(fileName).then((probed) => send(fileName, appDataPath, timeout, probed))
+        : send(fileName, appDataPath, timeout),
     close: stop,
   };
 };

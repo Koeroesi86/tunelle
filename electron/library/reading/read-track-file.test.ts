@@ -190,3 +190,23 @@ describe('readTrackFile of ALAC', () => {
     expect(await readTrackFile('/music/a.m4a', '/user-data')).toMatchObject({ bitDepth: 16, sampleRate: 48000 });
   });
 });
+
+describe('readTrackFile raw AC-3', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('takes the format that ffprobe read, and does not read the file with music-metadata', async () => {
+    const probed = { codec: 'E-AC-3', sampleRate: 48000, bitrate: 192000, duration: 1.5, lossless: false };
+
+    await expect(readTrackFile('/music/a.ac3', '/user-data', probed)).resolves.toMatchObject({
+      codec: 'E-AC-3',
+      sampleRate: 48000,
+      bitrate: 192000,
+      duration: 1.5,
+      lossless: 0,
+      title: '',
+    });
+    expect(parseFile).not.toHaveBeenCalled();
+  });
+});
