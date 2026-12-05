@@ -14,6 +14,7 @@ export const codecDecoders: Record<string, string[]> = {
   OPUS: ['opus', 'libopus'],
   SHORTEN: ['shorten'],
   AAC: ['aac', 'aac_fixed'],
+  IMA4: ['adpcm_ima_qt'],
 };
 
 /** The codecs that no decoder of the list plays, with the decoders that would; a codec that needs none is never in it */

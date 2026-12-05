@@ -23,6 +23,7 @@ describe('toCodecName', () => {
     ['ac3', 'AC-3'],
     ['mp3', 'MP3'],
     ['aac', 'AAC'],
+    ['adpcm_ima_qt', 'IMA4'],
     ['ogg', 'OGG'],
     ['mp4', 'M4A'],
     ['mov,mp4,m4a,3gp,3g2,mj2', 'M4A'],

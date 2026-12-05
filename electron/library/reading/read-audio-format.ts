@@ -8,28 +8,35 @@ const containerCodecs: Record<string, string> = { WAVE: 'WAV' };
 
 const matroskaCodecs = ['AAC', 'FLAC', 'OPUS', 'VORBIS'];
 
+/** The codec IDs of Matroska (`A_MPEG/L3`, without the `A_`) that the library names as it does the same codec in its own file */
+const matroskaAliases: Record<string, string | undefined> = { 'MPEG/L3': 'MP3', 'MPEG/L2': 'MP2', AC3: 'AC-3' };
+
 /** DSF, DSDIFF and WavPack hold DSD, which the decoder proxy decodes; DST, the compressed DSDIFF, is named by its codec. See docs/app/decoded-formats.md */
 const toDsdName = ({ codec, container }: ReadFormat) => {
   if (/^wavpack/i.test(container ?? '')) return /^dsd/i.test(codec ?? '') ? 'DSD' : undefined;
   return /^(dsf|dsdiff)/i.test(container ?? '') && (!codec || /^dsd/i.test(codec)) ? 'DSD' : undefined;
 };
 
-/** Only AAC, FLAC, Opus and Vorbis are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
+/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2 and AC-3 are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
 const toMatroskaName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/matroska|webm/i.test(container ?? '')) return undefined;
   const name = (codec ?? '').replace(/\s.*/, '').toUpperCase();
-  return matroskaCodecs.includes(name) ? undefined : `MATROSKA-${name}`;
+  if (matroskaCodecs.includes(name)) return undefined;
+  return matroskaAliases[name] ?? `MATROSKA-${name}`;
 };
 
 const cafCodecs: Record<string, string | undefined> = {
   PCM: 'CAF',
   ALAC: 'ALAC',
   AAC: 'AAC',
+  'IMA4 ADPCM': 'IMA4',
+  'MPEG-1 Layer II': 'MP2',
+  'MPEG-1 Layer III': 'MP3',
   'ITU-T G.711 A-law': 'ALAW',
   'ITU-T G.711 mu-law': 'MULAW',
 };
 
-/** Only PCM, AAC, ALAC, A-law and µ-law are decoded from CAF; another codec in it (IMA4, MP3) is named by its container and not stored. See docs/app/decoded-formats.md */
+/** Only PCM, AAC, IMA4, MP2, MP3, ALAC, A-law and µ-law are decoded from CAF; another codec in it (MPEG layer I, which has no decoder in the library) is named by its container and not stored. See docs/app/decoded-formats.md */
 const toCafName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/^caf$/i.test(container ?? '')) return undefined;
   return cafCodecs[codec] ?? `CAF-${codec.toUpperCase()}`;

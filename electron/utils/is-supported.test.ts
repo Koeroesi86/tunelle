@@ -61,7 +61,7 @@ describe('isSupportedCodec', () => {
     expect(isSupportedCodec(codec)).toBe(true);
   });
 
-  it.each(['MATROSKA-MPEG/L3', 'CAF-IMA4 ADPCM', 'SPEEX', 'THEORA', 'WMA-VOICE'])('rejects %s, which ffmpeg does not decode here', (codec) => {
+  it.each(['MATROSKA-DTS', 'CAF-MPEG-1 LAYER I', 'SPEEX', 'THEORA', 'WMA-VOICE'])('rejects %s, which ffmpeg does not decode here', (codec) => {
     expect(isSupportedCodec(codec)).toBe(false);
   });
 });
@@ -93,8 +93,9 @@ describe('isDecodedCodec', () => {
         'CAF',
         'SHORTEN',
         'AAC',
+        'IMA4',
       ].map(isDecodedCodec)
-    ).toEqual(Array(23).fill(true));
+    ).toEqual(Array(24).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 
