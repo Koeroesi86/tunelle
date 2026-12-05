@@ -73,3 +73,4 @@ They live in `~/.hermes/config.yaml`, not in the repository; the repository only
   (not confirmed in the slot logs). Hermes raises the `compression.threshold` of a window under 512K to 0.75, about
   73,700 tokens: too late for two requests. Set `compression.threshold_tokens` (fires at the lower of the two) to
   half the pool, 48,000. Running the server with `--parallel 1`, or no background review, would allow about 65,000.
+- **Slots.** `parallel = 1` in the `[MiniCPM5-2B-Q8_0]` section of `runtimes/llamacpp/presets.ini` gives one request the whole 98,304-token pool (restart `llama-server` after the change; Hermes writes this file and may regenerate it, which drops the line). Output limits are not a Hermes setting (the config says they belong to the provider); 17 "truncated by the output length limit" lines of `agent.log` are unexplained, and sharing the pool with other requests is one suspect, not a finding.

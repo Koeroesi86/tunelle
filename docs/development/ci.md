@@ -43,3 +43,7 @@ On the `ubuntu-26.04` runner image apt failed with `Temporary failure resolving`
 - Cause: the `tar` override of `package.json` was `^8.0.5` for all packages (#688, OSV advisories), and node-gyp 12.4.0 (also 13.1.0, `tar ^7.5.7`) calls `tar.extract` in a way tar 8 rejects.
 - Fix: `overrides` keeps `tar` 8 and pins `node-gyp` to `tar` `^7.5.22`; `osv-scanner.toml` ignores that tar 7 copy (build time only) until node-gyp supports tar 8. Check with `npm_config_build_from_source=true npm ci` on a clean `node_modules`.
 - Dependency review fails on the tar 7 copy (19 advisories, fixed only in tar 8), so `security.yml` lists them in `allow-ghsas`. Remove that list, the `osv-scanner.toml` entry and the pin together once node-gyp supports tar 8.
+
+## Failures that master has too
+
+`npx tsx scripts/checks/ci-compare.ts [pr number]` reads the jobs of the latest runs of the pull request's head commit and of `master` (`gh`, no local run) and says for each failed job: NEW (master passed), also on master, or not run on master (a pull request runs fewer systems than `master`). It exits 1 on a new failure or one that master did not run. An older script of this name ran the checks twice in the same checkout and compared nothing. Symptom that led here: a session called failures "pre-existing" without evidence and answered "passed" for the run of another branch; `check-ci` now names the branch and commit first.
