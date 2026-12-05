@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFile } from 'child_process';
-import { probeAudio, probeFormat } from './probe-audio';
+import { probeAudio, probeFormat, probeTrack } from './probe-audio';
 import { logError } from '../utils/log-error';
 
 vi.mock('child_process', () => ({ execFile: vi.fn() }));
@@ -94,5 +94,33 @@ describe('probeFormat', () => {
     answer(new Error('unknown'), '');
 
     await expect(probeFormat('/temp/a.src')).resolves.toBeUndefined();
+  });
+});
+
+describe('probeTrack', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('FLATPAK_ID', '');
+  });
+
+  it.each([
+    ['ac3', 'AC-3'],
+    ['eac3', 'E-AC-3'],
+  ])('gives the codec, the rate, the bit rate and the length of a raw %s file', async (codec, name) => {
+    answer(null, JSON.stringify({ streams: [{ codec_name: codec, sample_rate: '48000', bit_rate: '192000' }], format: { duration: '1.024000' } }));
+
+    await expect(probeTrack('/music/a.ac3')).resolves.toEqual({ codec: name, sampleRate: 48000, bitrate: 192000, duration: 1.024 });
+  });
+
+  it('leaves out a bit rate and a length that ffprobe does not give', async () => {
+    answer(null, JSON.stringify({ streams: [{ codec_name: 'ac3', sample_rate: '48000', bit_rate: 'N/A' }], format: { duration: 'N/A' } }));
+
+    await expect(probeTrack('/music/a.ac3')).resolves.toMatchObject({ bitrate: undefined, duration: undefined });
+  });
+
+  it('returns undefined for a file that ffprobe can not read', async () => {
+    answer(new Error('Invalid data'), '');
+
+    await expect(probeTrack('/music/a.ac3')).resolves.toBeUndefined();
   });
 });
