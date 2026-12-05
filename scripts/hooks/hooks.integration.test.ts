@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkToolCall, planContext, toToolInput } from './opencode-hooks';
 
 const hooks = __dirname;
 const hasTools = process.platform !== 'win32' && ['bash', 'jq'].every((tool) => spawnSync(tool, ['--version']).status === 0);
@@ -464,6 +465,53 @@ describe.skipIf(!hasTools)('hooks', () => {
 
       expect(run('guard-read.sh', { path: 'long.txt' }).status).toBe(2);
       expect(run('guard-read.sh', { path: 'long.txt', limit: 50 }).status).toBe(0);
+    });
+  });
+  describe('OpenCode', () => {
+    let repo: string;
+
+    beforeAll(() => {
+      repo = mkdtempSync(join(tmpdir(), 'tunelle-opencode-'));
+      symlinkSync(resolve(hooks, '..'), join(repo, 'scripts'));
+      writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'x', version: '26.10.1' }));
+      spawnSync('git', ['init', '-q', '-b', 'feat-x'], { cwd: repo });
+      mkdirSync(join(repo, '.hermes/plans'), { recursive: true });
+      writeFileSync(join(repo, '.hermes/plans/feat-x.md'), '- [ ] the step of the plan\n');
+    });
+
+    afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+    it('gives the file tools the names of the hooks', () => {
+      expect(toToolInput({ filePath: 'a.ts', oldString: 'x', newString: 'y', content: 'z' })).toEqual({
+        file_path: 'a.ts',
+        old_string: 'x',
+        new_string: 'y',
+        content: 'z',
+      });
+    });
+
+    it.each([
+      ['shell', { command: 'npx prettier --write a.ts' }, 'npm run lint:fix'],
+      ['edit', { path: 'package.json', oldString: 'a', newString: 'a' }, 'nothing changes'],
+      ['edit', { filePath: 'package.json', oldString: '"version": "26.10.1"', newString: '"version": "26.10.2"' }, 'never edit version'],
+    ])('blocks %j of %s with the message of the hook', async (tool, input, message) => {
+      const { blocked } = await checkToolCall(repo, tool, input);
+
+      expect(blocked).toContain(message);
+    });
+
+    it('lets a harmless call through unchanged', async () => {
+      expect(await checkToolCall(repo, 'shell', { command: 'ls' })).toEqual({ input: { command: 'ls' } });
+    });
+
+    it('adds the model it is given to a commit', async () => {
+      const { blocked, input } = await checkToolCall(repo, 'shell', { command: 'git commit -m "x"' }, { AGENT_MODEL: 'opencode/test-model' });
+
+      expect({ blocked, input }).toEqual({ input: { command: `git commit -m "x" -m 'Model used: opencode/test-model'` } });
+    });
+
+    it('gives the plan of the branch', async () => {
+      expect(await planContext(repo, 'session-1')).toContain('- [ ] the step of the plan');
     });
   });
 });
