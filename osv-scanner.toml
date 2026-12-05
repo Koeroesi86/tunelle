@@ -162,6 +162,11 @@ id = "GHSA-fc5q-39xc-vjpf"
 ignoreUntil = 2027-01-18
 reason = "picomatch 2.3.2 and 4.0.7 of dev-only tooling (vitest, vite, sass, webpack-dev-server), not in the packaged app; no fixed version yet"
 
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-01-18
+reason = "glob 7.2.3 of dev-only tooling (electronegativity, rimraf 3, read-package-json), not in the packaged app; the fix is glob 14, which is no longer a function for those callers"
+
 # node-gyp (sqlite3 build) 12.4.0 and 13.1.0 call tar 7 only: tar 8 fails `npm ci` with "extract needs input or file". See docs/development/ci.md.
 [[PackageOverrides]]
 name = "tar"
