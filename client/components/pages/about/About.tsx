@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import classNames from 'classnames';
 import type { UpdateState } from '@shared/types/update';
 import Confirm from '../../ui/confirm';
@@ -20,6 +20,8 @@ interface AboutProps {
   openReleases: () => void;
   openFfmpegNotice: () => void;
   openSponsorPage: () => void;
+  /** The settings of the custom ffmpeg, which a container connects to the host */
+  ffmpegSettings?: ReactNode;
 }
 
 /** The installed version, and where the app updates itself the check for a new one; elsewhere the reason it does not */
@@ -35,6 +37,7 @@ const About = ({
   openReleases,
   openFfmpegNotice,
   openSponsorPage,
+  ffmpegSettings,
 }: AboutProps) => {
   const { t, language } = useTranslation();
   const [confirming, setConfirming] = useState(false);
@@ -91,6 +94,7 @@ const About = ({
       {!unavailable && status.kind === 'metered' && (
         <Confirm message={t('about.metered')} confirmLabel={t('about.metered.continue')} confirm={confirmMetered} cancel={cancelMetered} />
       )}
+      {ffmpegSettings}
       {unavailable !== 'development' && (
         <div className={style.automatic}>
           <div className={style.status}>{t('about.ffmpeg')}</div>

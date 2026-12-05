@@ -6,7 +6,9 @@ import { isChromiumCodec, isDecodedCodec, isMixedCodec } from '../utils/is-suppo
 import { logError } from '../utils/log-error';
 import { cacheFolder, makeCacheFolder } from './cache-folder';
 import { cacheLimit } from './decode-policy';
-import { ffmpegProgram } from './ffmpeg-program';
+import { type Decoder } from './ffmpeg-program';
+import { decodeWithFallback } from './decode-fallback';
+import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { isHeld } from './held-files';
 import { toEncoder, type Format } from './pcm-encoder';
 import { probeFormat } from './probe-audio';
@@ -55,10 +57,11 @@ const freeSlot = () => {
   next.start();
 };
 
-const runDecoder = (job: Job, source: string, encoder: string[], output: string) =>
-  new Promise<boolean>((resolve) => {
+/** One attempt with one decoder: undefined when it worked, else what went wrong */
+const runDecoder = (job: Job, decoder: Decoder, source: string, encoder: string[], output: string) =>
+  new Promise<string | undefined>((resolve) => {
     const child = spawn(
-      ffmpegProgram(),
+      decoder.ffmpeg,
       // `-rf64 auto`: a WAV over 4 GiB gets 64 bit sizes
       [
         '-nostdin',
@@ -66,6 +69,7 @@ const runDecoder = (job: Job, source: string, encoder: string[], output: string)
         'error',
         '-fflags',
         '+bitexact',
+        ...inputSafety(),
         '-i',
         source,
         '-map',
@@ -85,14 +89,8 @@ const runDecoder = (job: Job, source: string, encoder: string[], output: string)
     const errors: Buffer[] = [];
     job.child = child;
     child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.on('error', (error) => {
-      logError(error);
-      resolve(false);
-    });
-    child.on('close', (code) => {
-      if (code !== 0 && !job.cancelled) logError(new Error(`ffmpeg failed on ${source}: ${Buffer.concat(errors).toString().trim()}`));
-      resolve(code === 0);
-    });
+    child.on('error', (error) => resolve(error.message));
+    child.on('close', (code) => resolve(code === 0 ? undefined : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`));
   });
 
 /** Removes the oldest files of the cache until it fits, but not the files being written, being read, or served to the player last */
@@ -120,14 +118,18 @@ export const evict = async () => {
   );
 };
 
-const writeDecoded = async (job: Job, source: string, encoder: string[], target: string) => {
+const writeDecoded = async (job: Job, source: string, format: Format, encoder: string[], target: string) => {
   await makeCacheFolder('whole-decodes');
   // before the decode too: the files of an earlier run take room until then
   await evict().catch(logError);
   if (job.cancelled) return undefined;
   // each job writes under its own name and renames at the end: a file of the cache is whole, and a cancelled job can not touch its retry
   const output = `${target}.${randomUUID()}.part`;
-  const decoded = await runDecoder(job, source, encoder, output);
+  const decoded = await decodeWithFallback(
+    { codec: format.codec, track: source },
+    (decoder) => runDecoder(job, decoder, source, encoder, output),
+    () => job.cancelled
+  );
   if (!decoded || job.cancelled) {
     await rm(output, { force: true });
     return undefined;
@@ -137,14 +139,14 @@ const writeDecoded = async (job: Job, source: string, encoder: string[], target:
   return target;
 };
 
-const produce = async (job: Job, source: string, encoder: string[], target: string) => {
+const produce = async (job: Job, source: string, format: Format, encoder: string[], target: string) => {
   await takeSlot(job);
-  return writeDecoded(job, source, encoder, target).finally(freeSlot);
+  return writeDecoded(job, source, format, encoder, target).finally(freeSlot);
 };
 
-const startJob = (key: string, source: string, encoder: string[], target: string) => {
+const startJob = (key: string, source: string, format: Format, encoder: string[], target: string) => {
   const job: Job = { done: Promise.resolve(undefined), waiters: 0, players: 0, asked: 0, cancelled: false };
-  job.done = produce(job, source, encoder, target)
+  job.done = produce(job, source, format, encoder, target)
     .catch((error) => {
       logError(error);
       return undefined;
@@ -243,7 +245,7 @@ export const decodeTrack = async (source: string, format: Format, signal: AbortS
   if (cached || signal.aborted) return cached;
 
   const existing = jobs.get(key);
-  const job = existing && !existing.cancelled ? existing : startJob(key, source, encoder, target);
+  const job = existing && !existing.cancelled ? existing : startJob(key, source, format, encoder, target);
   const onAbort = () => leave(key, job, measured);
   job.waiters += 1;
   if (!measured) {

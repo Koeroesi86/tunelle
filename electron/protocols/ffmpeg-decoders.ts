@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { logError } from '../utils/log-error';
-import { ffmpegProgram } from './ffmpeg-program';
+import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
+import { customFfmpegPath, ffmpegProgram } from './ffmpeg-program';
 
 const listDecoders = () =>
   new Promise<string>((resolve, reject) => {
@@ -11,8 +12,7 @@ const listDecoders = () =>
 
 let listed: Promise<string> | undefined;
 
-/** Whether the bundled ffmpeg lists the decoder, asked once; false while it can not run, and then asked again. See docs/development/ffmpeg-build.md */
-export const hasDecoder = async (name: string) => {
+const bundledHas = async (name: string) => {
   listed ??= listDecoders().catch((error: unknown) => {
     logError(error);
     listed = undefined;
@@ -20,4 +20,11 @@ export const hasDecoder = async (name: string) => {
   });
   // a line is the flags, the name and the description
   return (await listed).split('\n').some((line) => line.trim().split(/\s+/)[1] === name);
+};
+
+/** Whether the binary of the user, when it passes the probe, or else the bundled ffmpeg lists the decoder; the bundled one is asked once, and again while it can not run. See docs/app/custom-ffmpeg.md */
+export const hasDecoder = async (name: string) => {
+  const path = customFfmpegPath();
+  const custom = path ? (await probeFfmpeg(path)).decoders.includes(name) : false;
+  return custom || bundledHas(name);
 };

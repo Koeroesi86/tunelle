@@ -25,7 +25,7 @@ const setup = (overrides: Partial<UpdateState> = {}, isPlaying = false) => {
     openFfmpegNotice: vi.fn(),
     openSponsorPage: vi.fn(),
   };
-  render(<About update={{ ...base, ...overrides }} isPlaying={isPlaying} {...handlers} />);
+  render(<About update={{ ...base, ...overrides }} isPlaying={isPlaying} ffmpegSettings={<div>ffmpeg settings</div>} {...handlers} />);
 
   return handlers;
 };

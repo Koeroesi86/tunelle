@@ -25,6 +25,7 @@ import registerRemoteListeners from './register-remote-listeners';
 import registerSourceListeners from './register-source-listeners';
 import registerPlexListeners from './register-plex-listeners';
 import registerMediaPermission from '../windows/media-permission';
+import registerFfmpegListeners from './register-ffmpeg-listeners';
 
 const registrars: ((context: ListenerContext) => void)[] = [
   registerWindowListeners,
@@ -47,6 +48,7 @@ const registrars: ((context: ListenerContext) => void)[] = [
   registerSourceListeners,
   registerPlexListeners,
   registerMediaPermission,
+  registerFfmpegListeners,
 ];
 
 function setupListeners(

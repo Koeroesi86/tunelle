@@ -133,6 +133,6 @@ export const windowedTrack = async ({ path, ...format }: PlayableTrack, signal: 
 
   const speed = await sourceSpeed(path, volume);
   const reach = windowReach(speed, layout.sampleRate * layout.channels * layout.bytesPerSample);
-  const source = { key, source: path, encoder, layout, reach };
+  const source = { key, source: path, codec: format.codec, encoder, layout, reach };
   return { size: wavSize(layout), read: (start, end, signal) => readTrack(source, start, end, signal) };
 };

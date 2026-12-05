@@ -1,9 +1,10 @@
 import { spawn } from 'child_process';
 import { PassThrough, Readable, Transform, finished, pipeline } from 'stream';
 import type { TransformCallback } from 'stream';
-import { ffmpegProgram } from './ffmpeg-program';
+import { decoders } from './ffmpeg-program';
+import { noteFailure } from './decode-fallback';
+import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { OverscaleGuard } from './overscale-guard';
-import { logError } from '../utils/log-error';
 
 /** The start of a stream that is read to find its format; a stream that shows none by then is not decoded */
 const searchedBytes = 64 * 1024;
@@ -59,11 +60,12 @@ class WavStart extends Transform {
   }
 }
 
-/** Decodes an encoded stream with the bundled ffmpeg, from `pipe:0` to a WAV of no set length on `pipe:1`; undefined when it gives nothing and the stream plays as it is. See docs/app/decoder-sources.md */
-export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) =>
-  new Promise<Readable | undefined>((resolve) => {
+/** Decodes an encoded stream with the first usable ffmpeg (a stream can not be replayed, so there is no second attempt), from `pipe:0` to a WAV of no set length on `pipe:1`; undefined when it gives nothing and the stream plays as it is. See docs/app/decoder-sources.md */
+export const decodeStream = async (head: Buffer, rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) => {
+  const available = await decoders();
+  return new Promise<Readable | undefined>((resolve) => {
     const child = spawn(
-      ffmpegProgram(),
+      available[0].ffmpeg,
       // `buffer` drops an MP3 frame that refers to data it does not have, as after a splice, in place of playing it as noise
       [
         '-v',
@@ -72,6 +74,7 @@ export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], on
         '+bitexact',
         '-err_detect',
         'buffer',
+        ...inputSafety(),
         '-i',
         'pipe:0',
         '-map',
@@ -92,7 +95,7 @@ export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], on
     const fallBack = (error: Error) => {
       if (started) return;
       started = true;
-      logError(error);
+      noteFailure({ codec: null, track: 'radio stream' }, available.slice(0, 1), error.message);
       rest.unpipe(child.stdin);
       resolve(undefined);
     };
@@ -122,3 +125,4 @@ export const decodeStream = (head: Buffer, rest: Readable, encoder: string[], on
     child.stdin.write(head);
     rest.pipe(child.stdin);
   });
+};

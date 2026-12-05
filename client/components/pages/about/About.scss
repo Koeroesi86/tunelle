@@ -49,6 +49,21 @@
     }
   }
 
+  .ffmpeg {
+    margin-top: 12px;
+
+    .automaticTitle {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+
   .action {
     @include tile-button;
     align-self: flex-start;

@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { customFfmpegPath } from '../../protocols/ffmpeg-program';
+import { probeFfmpeg } from './ffmpeg-probe';
+import { readFfmpegState } from './ffmpeg-state';
+import { ffmpegStatus } from './ffmpeg-status';
+
+vi.mock('../../protocols/ffmpeg-program', () => ({ customFfmpegPath: vi.fn(), bundledDecoder: () => ({ ffmpeg: '/bundled/ffmpeg' }) }));
+vi.mock('./ffmpeg-probe', () => ({ probeFfmpeg: vi.fn() }));
+vi.mock('./ffmpeg-state', () => ({ readFfmpegState: vi.fn() }));
+
+const record = { codec: 'AAC', kind: 'failed' as const, count: 1, tracks: ['/a.m4a'] };
+
+describe('ffmpegStatus', () => {
+  beforeEach(() => {
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [record] });
+  });
+
+  it('has no path while the bundled ffmpeg is used', async () => {
+    vi.mocked(customFfmpegPath).mockReturnValue(undefined);
+
+    expect(await ffmpegStatus()).toEqual({ usable: true, added: [], records: [record], fromEnvironment: false });
+  });
+
+  it('shows the decoders that the chosen binary adds to the bundled one', async () => {
+    vi.mocked(readFfmpegState).mockReturnValue({ path: '/u/ffmpeg', records: [] });
+    vi.mocked(customFfmpegPath).mockReturnValue('/u/ffmpeg');
+    vi.mocked(probeFfmpeg).mockImplementation(async (file) => ({
+      usable: true,
+      version: '7.0',
+      decoders: file === '/u/ffmpeg' ? ['flac', 'aac'] : ['flac'],
+      demuxers: [],
+    }));
+
+    expect(await ffmpegStatus()).toEqual(expect.objectContaining({ path: '/u/ffmpeg', version: '7.0', usable: true, added: ['aac'], fromEnvironment: false }));
+  });
+
+  it('says why a binary is not used, and that the path is from the environment', async () => {
+    vi.mocked(customFfmpegPath).mockReturnValue('/env/ffmpeg');
+    vi.mocked(probeFfmpeg).mockResolvedValue({ usable: false, reason: 'tooOld', detail: '5.1', decoders: [], demuxers: [] });
+
+    expect(await ffmpegStatus()).toEqual(expect.objectContaining({ usable: false, reason: 'tooOld', detail: '5.1', fromEnvironment: true, added: [] }));
+  });
+});
