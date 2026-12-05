@@ -82,29 +82,29 @@ describe('decodeOggStream', () => {
     const onSampleRate = vi.fn();
     const audio = await decode(Readable.from([chains[1]]), onSampleRate);
 
-    expect((await read(audio ?? Readable.from([]))).toString()).toBe(`${wav('audio-0')}audio-1`);
+    expect((await read(audio)).toString()).toBe(`${wav('audio-0')}audio-1`);
     expect(inputs).toEqual(chains);
     expect(vi.mocked(decodeStream).mock.calls[1][2]).toEqual(['-c:a', 'pcm_f32le', '-af', 'aresample=rematrix_maxval=1:ochl=1c', '-ar', '44100']);
     expect(onSampleRate).toHaveBeenCalledExactlyOnceWith(44100);
   });
 
-  it('gives nothing when the first chain does not decode, and leaves the rest to the caller', async () => {
-    vi.mocked(decodeStream).mockResolvedValue(undefined);
+  it('rejects when the first chain does not decode, and leaves the rest to the caller', async () => {
+    vi.mocked(decodeStream).mockRejectedValue(new Error('no audio'));
     const rest = new PassThrough();
     const unpipe = vi.spyOn(rest, 'unpipe');
 
-    expect(await decode(rest)).toBeUndefined();
+    await expect(decode(rest)).rejects.toThrow('no audio');
     expect(unpipe).toHaveBeenCalled();
     expect(rest.destroyed).toBe(false);
   });
 
   it('ends the answer when a later chain does not decode, and lets go of the station', async () => {
-    vi.mocked(decodeStream).mockImplementationOnce(decoder).mockResolvedValueOnce(undefined);
+    vi.mocked(decodeStream).mockImplementationOnce(decoder).mockRejectedValueOnce(new Error('no audio'));
     const rest = new PassThrough();
     rest.write(chains[1]);
     const audio = await decode(rest);
 
-    expect((await read(audio ?? Readable.from([]))).toString()).toBe(`${wav('audio-0')}`);
+    expect((await read(audio)).toString()).toBe(`${wav('audio-0')}`);
     await vi.waitFor(() => expect(rest.destroyed).toBe(true));
   });
 
@@ -116,7 +116,7 @@ describe('decodeOggStream', () => {
     const rest = new PassThrough();
     const audio = await decode(rest);
 
-    expect((await read(audio ?? Readable.from([]))).toString()).toBe(`${wav('short')}`);
+    expect((await read(audio)).toString()).toBe(`${wav('short')}`);
     await vi.waitFor(() => expect(rest.destroyed).toBe(true));
   });
 

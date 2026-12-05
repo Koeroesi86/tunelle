@@ -24,7 +24,7 @@ const ask = (headers: Record<string, string> = {}, query = '') => new Request(`t
 
 describe('serveSource', () => {
   beforeEach(() => {
-    vi.mocked(downloadSource).mockReset();
+    vi.mocked(downloadSource).mockReset().mockResolvedValue(undefined);
     vi.mocked(servePlayable).mockReset().mockResolvedValue(new Response('wav'));
     client.stream.mockReset().mockResolvedValue(new Response('audio', { status: 206 }));
     client.cover.mockReset().mockResolvedValue(new Response('cover'));
@@ -32,25 +32,9 @@ describe('serveSource', () => {
     vi.mocked(downloadedFormat).mockReset().mockResolvedValue({ codec: 'ALAC', bitDepth: 24 });
   });
 
-  it('plays the track of a server with the range of the request', async () => {
-    const request = ask({ range: 'bytes=10-' });
-
-    const response = await serveSource('audio', path, request, sources);
-
-    expect(playerOf).toHaveBeenCalledWith(serverId);
-    expect(client.stream).toHaveBeenCalledWith('song:1', 'bytes=10-', request.signal);
-    expect(response.status).toBe(206);
-  });
-
-  it('plays from the start when the request has no range', async () => {
-    await serveSource('audio', path, ask(), sources);
-
-    expect(client.stream).toHaveBeenCalledWith('song:1', undefined, expect.any(AbortSignal));
-  });
-
-  it('downloads a track in a codec that ffmpeg decodes and serves it like a file of the library', async () => {
+  it('downloads a track and serves it like a file of the library, with the range of the request', async () => {
     vi.mocked(downloadSource).mockResolvedValue('/temp/track.src');
-    const request = ask({}, '?codec=M4A');
+    const request = ask({ range: 'bytes=10-' });
 
     expect(await (await serveSource('audio', path, request, sources)).text()).toBe('wav');
     expect(downloadSource).toHaveBeenCalledWith(path, client, 'song:1', request.signal);
@@ -84,37 +68,24 @@ describe('serveSource', () => {
     await vi.waitFor(() => expect(isHeld('/temp/held.src')).toBe(false));
   });
 
-  it.each(['ALAC', 'AAC', 'APE', 'wv', 'aif', 'aifc', 'dsf', 'dff', 'm4a', 'mov,mp4,m4a', 'mka', 'wavpack', 'pcm'])(
-    'downloads a track that a server names %s',
-    async (codec) => {
-      await serveSource('audio', path, ask({}, `?codec=${codec}`), sources);
+  it.each(['', '?codec=MP3', '?codec=SPEEX', '?codec=ALAC'])('downloads a track of the query "%s", whatever its codec', async (query) => {
+    await serveSource('audio', path, ask({}, query), sources);
 
-      expect(downloadSource).toHaveBeenCalled();
-    }
-  );
-
-  it('plays the stream of the server when the download fails', async () => {
-    vi.mocked(downloadSource).mockResolvedValue(undefined);
-
-    await serveSource('audio', path, ask({}, '?codec=ALAC'), sources);
-
-    expect(client.stream).toHaveBeenCalledWith('song:1', undefined, expect.any(AbortSignal));
-  });
-
-  it('answers 502 for a server that went silent in the download, without asking for its stream', async () => {
-    vi.mocked(downloadSource).mockResolvedValue(stalled);
-
-    const response = await serveSource('audio', path, ask({}, '?codec=ALAC'), sources);
-
-    expect(response.status).toBe(502);
+    expect(downloadSource).toHaveBeenCalled();
     expect(client.stream).not.toHaveBeenCalled();
   });
 
-  it('leaves a codec that ffmpeg does not decode to Chromium', async () => {
-    await serveSource('audio', path, ask({}, '?codec=SPEEX'), sources);
+  it('answers 502 when the download fails or the server went silent, and never plays the stream of the server', async () => {
+    vi.mocked(downloadSource).mockResolvedValueOnce(undefined).mockResolvedValueOnce(stalled).mockRejectedValueOnce(new Error('disk full'));
 
-    expect(downloadSource).not.toHaveBeenCalled();
-    expect(client.stream).toHaveBeenCalled();
+    const answers = [
+      await serveSource('audio', path, ask(), sources),
+      await serveSource('audio', path, ask(), sources),
+      await serveSource('audio', path, ask(), sources),
+    ];
+
+    expect(answers.map(({ status }) => status)).toEqual([502, 502, 502]);
+    expect(client.stream).not.toHaveBeenCalled();
   });
 
   it('gives the cover of a track', async () => {
@@ -158,11 +129,9 @@ describe('serveSource', () => {
     expect(client.stream).not.toHaveBeenCalled();
   });
 
-  it('is a bad gateway when the server does not answer, and does not throw into the main process', async () => {
-    client.stream.mockRejectedValue(new Error('music.example.com did not answer'));
+  it('is a bad gateway when the server does not answer for a cover, and does not throw into the main process', async () => {
     client.cover.mockRejectedValue(new Error('self signed certificate'));
 
-    expect((await serveSource('audio', path, ask(), sources)).status).toBe(502);
     expect((await serveSource('cover', path, ask(), sources)).status).toBe(502);
   });
 
@@ -235,10 +204,14 @@ describe('serveSource for the Internet Archive', () => {
 
   it('refuses a host that the Archive did not name, also through a redirect', async () => {
     redirectTo('https://evil.example/a.mp3');
+    vi.mocked(downloadSource).mockImplementation(async (_key, client, id, signal) =>
+      (await client.stream(id, undefined, signal)).ok ? '/temp/a.src' : undefined
+    );
 
     const response = await serveSource('audio', 'archive:item:a.mp3', ask(), archive);
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(502);
+    expect(servePlayable).not.toHaveBeenCalled();
     expect(vi.mocked(httpsRequest).mock.calls.map(([url]) => String(url))).toEqual(['https://archive.org/download/item/a.mp3']);
   });
 

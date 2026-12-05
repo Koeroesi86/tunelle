@@ -1,5 +1,6 @@
-// Needs the real network and ffmpeg: a stream over sockets, cut from its metadata and decoded
+// Needs the real network and ffmpeg: a stream over sockets, cut from its metadata and decoded, and one that is never decoded refused
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import fs from 'fs';
 import path from 'path';
 import http from 'http';
 import type { AddressInfo } from 'net';
@@ -16,14 +17,28 @@ const metadata = (text: string) => {
   return Buffer.concat([Buffer.from([padded.length / 16]), padded]);
 };
 
-/** An AAC (ADTS) frame of 300 bytes at 44.1 kHz: the bundled ffmpeg has no AAC decoder, so it plays as it comes, and an MP3 would not (stream-decode.integration.test.ts) */
-const adtsFrame = Buffer.concat([Buffer.from([0xff, 0xf1, (1 << 6) | (4 << 2), 0, 300 >> 3, ((300 & 7) << 5) | 0x1f, 0xfc]), Buffer.alloc(293)]);
+const mp3 = fs.readFileSync(path.join(__dirname, '..', '..', 'e2e', 'fixtures', 'mp3', '1-concert-a.mp3'));
+const metaint = 4096;
+
+/** The audio with the metadata of an ICY stream after each `metaint` bytes */
+const withTitles = (audio: Buffer) =>
+  Buffer.concat(
+    Array.from({ length: Math.floor(audio.length / metaint) }, (_, index) => [
+      audio.subarray(index * metaint, (index + 1) * metaint),
+      metadata("StreamTitle='Artist - Song';"),
+    ]).flat()
+  );
+
+/** The WAV that ffmpeg gives is of no set length, its header says the rate and the channels */
+const rateOf = (wav: Buffer) => wav.readUInt32LE(24);
 
 describe('serveRadio', () => {
   const titles: [string, string][] = [];
   const rates: [string, number][] = [];
   const resolved: Record<string, string> = {};
   const connections = { open: 0 };
+  /** What each request of a station said about metadata */
+  const seen: string[] = [];
   let station: http.Server;
   let stationUrl: string;
   const serve = (uuid: string, signal = new AbortController().signal) =>
@@ -36,18 +51,19 @@ describe('serveRadio', () => {
   beforeAll(async () => {
     station = http.createServer((request, response) => {
       if (request.url === '/icy') {
-        response.writeHead(200, { 'content-type': 'audio/aac', 'icy-metaint': '4' });
-        response.end(Buffer.concat([Buffer.from('aaaa'), metadata("StreamTitle='Artist - Song';"), Buffer.from('bbbb')]));
+        response.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(metaint) });
+        response.end(withTitles(mp3));
         return;
       }
       if (request.url === '/plain') {
         response.writeHead(200, { 'content-type': 'audio/mpeg' });
-        response.end(`asked for metadata: ${request.headers['icy-metadata']}`);
+        response.end(mp3);
+        seen.push(String(request.headers['icy-metadata']));
         return;
       }
-      if (request.url === '/aac') {
-        response.writeHead(200, { 'content-type': 'audio/aac' });
-        response.end(Buffer.concat([adtsFrame, adtsFrame, adtsFrame]));
+      if (request.url === '/text') {
+        response.writeHead(200, { 'content-type': 'audio/mpeg' });
+        response.end('not audio, and long enough to give ffmpeg something to refuse '.repeat(40));
         return;
       }
       if (request.url === '/moved') {
@@ -60,8 +76,8 @@ describe('serveRadio', () => {
       }
       if (request.url === '/endless') {
         connections.open += 1;
-        response.writeHead(200, { 'content-type': 'audio/aac', 'icy-metaint': '4' });
-        const timer = setInterval(() => response.write(Buffer.concat([Buffer.from('aaaa'), metadata("StreamTitle='Artist - Song';")])), 5);
+        response.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(metaint) });
+        const timer = setInterval(() => response.write(withTitles(mp3)), 5);
         response.on('close', () => {
           clearInterval(timer);
           connections.open -= 1;
@@ -78,46 +94,50 @@ describe('serveRadio', () => {
     station.close();
   });
 
-  it('serves the audio of an ICY stream without its metadata and reports the title', async () => {
+  it('serves the audio of an ICY stream decoded and without its metadata, and reports the title', async () => {
     resolved.icy = `${stationUrl}/icy`;
 
     const response = await serve('icy');
+    const wav = Buffer.from(await response.arrayBuffer());
 
     expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe('audio/aac');
+    expect(response.headers.get('content-type')).toBe('audio/wav');
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.text()).toBe('aaaabbbb');
+    expect(wav.toString('latin1', 0, 4)).toBe('RIFF');
     expect(titles).toContainEqual(['icy', 'Artist - Song']);
   });
 
-  it('reports the sample rate found in the start of the stream, and serves the stream whole', async () => {
-    resolved.aac = `${stationUrl}/aac`;
-
-    const response = await serve('aac');
-
-    expect((await response.arrayBuffer()).byteLength).toBe(adtsFrame.length * 3);
-    expect(rates).toEqual([['aac', 44100]]);
-  });
-
-  it('reports no sample rate for a stream that has none that is known', async () => {
+  it('reports the sample rate of the decoded stream', async () => {
     resolved.plain = `${stationUrl}/plain`;
     rates.length = 0;
 
-    await (await serve('plain')).text();
+    const wav = Buffer.from(await (await serve('plain')).arrayBuffer());
 
-    expect(rates).toEqual([]);
+    expect(rates).toEqual([['plain', 44100]]);
+    expect(rateOf(wav)).toBe(44100);
+  });
+
+  it('answers 502 for a stream that ffmpeg does not decode', async () => {
+    resolved.text = `${stationUrl}/text`;
+
+    expect((await serve('text')).status).toBe(502);
   });
 
   it('asks the station for metadata', async () => {
     resolved.plain = `${stationUrl}/plain`;
+    seen.length = 0;
 
-    expect(await (await serve('plain')).text()).toBe('asked for metadata: 1');
+    await (await serve('plain')).arrayBuffer();
+
+    expect(seen).toEqual(['1']);
   });
 
   it('follows a redirect of the station', async () => {
     resolved.moved = `${stationUrl}/moved`;
+    seen.length = 0;
 
-    expect(await (await serve('moved')).text()).toBe('asked for metadata: 1');
+    expect((await serve('moved')).status).toBe(200);
+    expect(seen).toEqual(['1']);
   });
 
   it('answers 502 when the station redirects forever', async () => {
@@ -131,10 +151,10 @@ describe('serveRadio', () => {
 
     const reader = (await serve('endless')).body?.getReader();
     const received: Buffer[] = [];
-    while (Buffer.concat(received).length < 40) received.push(Buffer.from((await reader?.read())?.value ?? []));
+    while (Buffer.concat(received).length < 100_000) received.push(Buffer.from((await reader?.read())?.value ?? []));
     await reader?.cancel();
 
-    expect(Buffer.concat(received).toString()).toMatch(/^(aaaa)+$/);
+    expect(Buffer.concat(received).toString('latin1', 0, 4)).toBe('RIFF');
     await expect.poll(() => connections.open).toBe(0);
   });
 

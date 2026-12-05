@@ -18,6 +18,8 @@ import { radioPageSize } from '@shared/constants/radio';
 interface RadioStationsProps {
   radio: RadioState;
   currentStation?: string;
+  /** The codecs that no decoder plays, with the ffmpeg decoders that would; a station of one cannot be played */
+  missingDecoders?: Record<string, string[]>;
   search: (query: RadioQuery) => void;
   /** The heart of an item, which belongs to where the favourites are kept */
   renderFavourite: RenderFavourite;
@@ -66,8 +68,12 @@ const FilterSelect = ({ label, allLabel, value, options, onChange, formatNumber 
   </select>
 );
 
-const RadioStations = ({ radio, currentStation, search, loadTags, loadOptions, play, renderFavourite }: RadioStationsProps) => {
+const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTags, loadOptions, play, renderFavourite }: RadioStationsProps) => {
   const { t, formatNumber } = useTranslation();
+  const missingTitle = ({ codec }: RadioStation) => {
+    const decoders = missingDecoders?.[codec.toUpperCase()];
+    return decoders && t('tracks.missingDecoder', { decoders: decoders.join(', ') });
+  };
   const { query, offset, hasMore, stations, tags, countries, languages, codecs, loading, error } = radio;
   const filterCount = countRadioFilters(query);
   const change = (changes: RadioQuery) => search({ ...query, ...changes });
@@ -238,9 +244,9 @@ const RadioStations = ({ radio, currentStation, search, loadTags, loadOptions, p
             <button type="button" className={style.playButton} aria-label={t('player.playOf', { title: station.name })} onClick={() => play(station)}>
               <PlayIcon size={'14px'} />
             </button>
-            <span className={style.name}>
+            <span className={style.name} title={missingTitle(station)}>
               <StationLogo uuid={station.uuid} hasLogo={station.hasLogo} className={style.logo} />
-              <span className={style.nameText}>{station.name}</span>
+              <span className={classNames(style.nameText, { [style.unplayable]: missingTitle(station) !== undefined })}>{station.name}</span>
             </span>
             <span className={style.genres}>{genresOf(station)}</span>
             <span>

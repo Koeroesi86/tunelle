@@ -22,7 +22,7 @@ The bundled build is not probed before use, and `ffmpeg-probe.integration.test.t
 
 - `probe-audio.ts` and the whole decode (`decoded-track.ts`) try each decoder once through `decode-fallback.ts`. A cancelled request starts no fallback.
 - The windowed decode (`decode-window.ts`) goes on with the next decoder from the byte it holds when the first fails or gives a wrong byte count.
-- Radio (`stream-decode.ts`) uses the first decoder only: a stream can not be replayed. A failure plays the stream as it is, as before.
+- Radio (`stream-decode.ts`) tries the decoders in order while none has given audio, replaying the bytes the failed one took (`Recorder`); after the first audio there is no second attempt. When every decoder failed the route answers 502: the stream is never played as it comes.
 - Chromium is no fallback: a track that no decoder plays is marked unplayable and not served, and `/track` gives 404 for it.
 
 ## Records

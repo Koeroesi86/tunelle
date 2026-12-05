@@ -4,9 +4,11 @@ import { spawn } from 'child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeStream, peekStream, replay } from './stream-decode';
 import { logError } from '../utils/log-error';
+import { decoders } from './ffmpeg-program';
 
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
 vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app/dist', isPackaged: false } }));
+vi.mock('./ffmpeg-program', async (importOriginal) => ({ ...(await importOriginal<typeof import('./ffmpeg-program')>()), decoders: vi.fn() }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
 const wav = (sampleRate: number) => {
@@ -64,6 +66,9 @@ describe('replay', () => {
 
 describe('decodeStream', () => {
   beforeEach(() => {
+    vi.mocked(decoders)
+      .mockReset()
+      .mockResolvedValue([{ kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe' }]);
     vi.mocked(spawn).mockReset();
     vi.mocked(logError).mockReset();
   });
@@ -115,13 +120,13 @@ describe('decodeStream', () => {
     expect(rest.destroyed).toBe(true);
   });
 
-  it('gives undefined when ffmpeg cannot start, so the stream plays as it is', async () => {
+  it('rejects when ffmpeg cannot start, so the stream is not played as it is', async () => {
     const child = fakeFfmpeg();
     const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn());
     await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     child.emit('error', new Error('spawn ENOENT'));
 
-    expect(await decoding).toBeUndefined();
+    await expect(decoding).rejects.toThrow('spawn ENOENT');
     expect(logError).toHaveBeenCalledTimes(1);
   });
 
@@ -137,7 +142,7 @@ describe('decodeStream', () => {
     const rest = dropped().destroy(error);
     await new Promise((resolve) => setImmediate(resolve));
 
-    expect(await decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn())).toBeUndefined();
+    await expect(decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn())).rejects.toThrow('no audio');
     expect(child.kill).toHaveBeenCalledWith('SIGKILL');
   });
 
@@ -169,13 +174,39 @@ describe('decodeStream', () => {
     expect(child.stdin.writableEnded).toBe(true);
   });
 
-  it('gives undefined when ffmpeg ends with no audio', async () => {
+  it('rejects when ffmpeg ends with no audio', async () => {
     const child = fakeFfmpeg();
     const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn());
     await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     child.stderr.write('Invalid data\n');
     child.emit('close', 1);
 
-    expect(await decoding).toBeUndefined();
+    await expect(decoding).rejects.toThrow('Invalid data');
+  });
+
+  it('gives the next decoder the bytes the first one had when it fails before its audio', async () => {
+    vi.mocked(decoders).mockResolvedValue([
+      { kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe' },
+      { kind: 'custom', ffmpeg: 'ffmpeg-custom', ffprobe: 'ffprobe' },
+    ]);
+    const first = fakeFfmpeg();
+    const second = fakeFfmpeg();
+    const rest = new PassThrough();
+    const input: Buffer[] = [];
+    second.stdin.on('data', (chunk: Buffer) => input.push(chunk));
+
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn());
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1));
+    rest.write('more');
+    await new Promise((resolve) => setImmediate(resolve));
+    first.emit('close', 1);
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    second.stdout.write(wav(44100));
+    await decoding;
+    rest.write('last');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(vi.mocked(spawn).mock.calls.map(([program]) => program)).toEqual(['ffmpeg-bundled', 'ffmpeg-custom']);
+    expect(Buffer.concat(input).toString()).toBe('headmorelast');
   });
 });

@@ -74,19 +74,15 @@ const kinds = [
     kind: 'jellyfin',
     answer: jellyfin,
     clientOf: (url: string, secret: string) => createJellyfinClient(serverOf('jellyfin', url), secret, 'Tunelle/test'),
-    // the server says that it has no such file
-    missing: 404,
   },
   {
     kind: 'plex',
     answer: plex,
     clientOf: (url: string, secret: string) => createPlexClient(serverOf('plex', url), secret, 'Tunelle/test'),
-    // the song names no file, so there is nothing to ask the server for
-    missing: 502,
   },
 ] as const;
 
-describe.each(kinds)('the $kind client against a server', ({ kind, answer, clientOf, missing }) => {
+describe.each(kinds)('the $kind client against a server', ({ kind, answer, clientOf }) => {
   afterEach(() => {
     servers.splice(0).forEach((server) => server.close());
   });
@@ -98,25 +94,26 @@ describe.each(kinds)('the $kind client against a server', ({ kind, answer, clien
     await expect(clientOf(url, 'wrong').ping()).rejects.toMatchObject({ code: expect.any(Number) });
   });
 
-  it('plays a range of a track through the route, and has no audio for a file that the server does not have', async () => {
+  it('streams a range of a track, has no audio for a file that the server does not have, and the route gives 502 for it', async () => {
     const client = clientOf(await listen(createServer(answer)), 'sesame');
-    const ask = (id: string, headers: Record<string, string> = {}) =>
-      serveSource('audio', `${kind}:${serverId}:${id}`, new Request('tunelle://app/source/audio', { headers }), { playerOf: async () => client });
+    const signal = new AbortController().signal;
 
-    const part = await ask('song-1', { range: 'bytes=5-9' });
+    const part = await client.stream('song-1', 'bytes=5-9', signal);
     expect(part.status).toBe(206);
     expect(part.headers.get('content-range')).toBe('bytes 5-9/20');
     expect(await part.text()).toBe('56789');
 
-    expect(await (await ask('song-1')).text()).toBe(audio.toString());
-    expect((await ask('missing')).status).toBe(missing);
+    expect(await (await client.stream('song-1', undefined, signal)).text()).toBe(audio.toString());
+    // the bytes of the server are decoded, never played: a file it does not have gives nothing, and nothing is 502
+    const route = await serveSource('audio', `${kind}:${serverId}:missing`, new Request('tunelle://app/source/audio'), { playerOf: async () => client });
+    expect(route.status).toBe(502);
   });
 
   it('answers that a server that has stopped is not there, and does not hang', async () => {
     const server = createServer(answer);
     const client = clientOf(await listen(server), 'sesame');
     const ask = () => serveSource('audio', `${kind}:${serverId}:song-1`, new Request('tunelle://app/source/audio'), { playerOf: async () => client });
-    expect(await (await ask()).text()).toBe(audio.toString());
+    expect(await (await client.stream('song-1', undefined, new AbortController().signal)).text()).toBe(audio.toString());
 
     server.close();
     server.closeAllConnections();

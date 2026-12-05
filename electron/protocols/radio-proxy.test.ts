@@ -5,13 +5,11 @@ import { PassThrough } from 'stream';
 import type { Readable } from 'stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openRadioStream } from './radio-proxy';
-import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
-import { decodeStream } from './stream-decode';
+import { decodeStream, replay } from './stream-decode';
 
 vi.mock('http', () => ({ default: { get: vi.fn() } }));
 vi.mock('./stream-decode', async (importOriginal) => ({ ...(await importOriginal<typeof import('./stream-decode')>()), decodeStream: vi.fn() }));
 vi.mock('https', () => ({ default: { get: vi.fn() } }));
-vi.mock('../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi.fn() }));
 
 /** A response that holds its body and ends, as the start of a stream is read before the audio goes on */
 const respond = (status: number, headers: Record<string, string>, body: string | Buffer = '') => {
@@ -38,18 +36,19 @@ const mp3 = Buffer.concat([0, 1].map(() => Buffer.concat([Buffer.from([0xff, 0xf
 
 describe('openRadioStream', () => {
   beforeEach(() => {
-    vi.mocked(decodeStream).mockReset().mockResolvedValue(undefined);
-    vi.mocked(missingCodecDecoders).mockResolvedValue({});
+    vi.mocked(decodeStream)
+      .mockReset()
+      .mockImplementation(async (head, rest) => replay(head, rest));
     vi.mocked(http.get).mockReset();
     vi.mocked(https.get).mockReset();
   });
 
-  it('passes the audio of a station on with its content type, asking for the metadata', async () => {
+  it('decodes the audio of a station to a WAV, asking for the metadata', async () => {
     answerWith(http, respond(200, { 'content-type': 'audio/aac' }, 'sound'));
 
     const { contentType, audio } = await openRadioStream('abc', new AbortController().signal, deps());
 
-    expect(contentType).toBe('audio/aac');
+    expect(contentType).toBe('audio/wav');
     expect(await read(audio)).toBe('sound');
     expect(vi.mocked(http.get).mock.calls[0][1]).toMatchObject({ headers: { 'Icy-MetaData': '1', 'User-Agent': 'Tunelle' } });
   });
@@ -68,11 +67,11 @@ describe('openRadioStream', () => {
     expect(request.destroy).toHaveBeenCalledWith(expect.objectContaining({ message: 'The stream sent nothing' }));
   });
 
-  it('takes audio/mpeg for a station that does not say, and uses https for an https address', async () => {
+  it('uses https for an https address', async () => {
     answerWith(https, respond(200, {}));
     const dependencies = { ...deps(), resolveStream: vi.fn().mockResolvedValue('https://station.example/live') };
 
-    expect((await openRadioStream('abc', new AbortController().signal, dependencies)).contentType).toBe('audio/mpeg');
+    await openRadioStream('abc', new AbortController().signal, dependencies);
     expect(https.get).toHaveBeenCalled();
   });
 
@@ -99,7 +98,7 @@ describe('openRadioStream', () => {
 
   it('follows a redirect, and gives up after too many', async () => {
     answerWith(http, respond(302, { location: '/other' }), respond(200, { 'content-type': 'audio/ogg' }));
-    expect((await openRadioStream('abc', new AbortController().signal, deps())).contentType).toBe('audio/ogg');
+    await openRadioStream('abc', new AbortController().signal, deps());
     expect(vi.mocked(http.get).mock.calls[1][0]).toEqual(new URL('http://station.example/other'));
 
     vi.mocked(http.get).mockReset();
@@ -141,15 +140,19 @@ describe('openRadioStream', () => {
     expect(stationDeps.onSampleRate).toHaveBeenCalledWith('abc', 44100);
   });
 
-  it('plays the stream as it is when ffmpeg does not start', async () => {
+  it('fails when no ffmpeg decodes the stream, and never plays it as it comes', async () => {
     answerWith(http, respond(200, { 'content-type': 'audio/mpeg' }, mp3));
-    const stationDeps = deps();
+    vi.mocked(decodeStream).mockRejectedValue(new Error('ffmpeg gave no audio'));
 
-    const { contentType, audio } = await openRadioStream('abc', new AbortController().signal, stationDeps);
+    await expect(openRadioStream('abc', new AbortController().signal, deps())).rejects.toThrow('no audio');
+  });
 
-    expect(contentType).toBe('audio/mpeg');
-    expect((await read(audio)).length).toBe(mp3.length);
-    expect(stationDeps.onSampleRate).toHaveBeenCalledWith('abc', 44100);
+  it('gives a stream of no known format to ffmpeg with float audio', async () => {
+    answerWith(http, respond(200, {}, 'unknown bytes'));
+
+    await openRadioStream('abc', new AbortController().signal, deps());
+
+    expect(vi.mocked(decodeStream).mock.calls[0][2]).toEqual(['-c:a', 'pcm_f32le']);
   });
 
   it('does not start ffmpeg for a station that is aborted while its format is read', async () => {
@@ -170,15 +173,5 @@ describe('openRadioStream', () => {
     await openRadioStream('abc', new AbortController().signal, deps());
 
     expect(decodeStream).toHaveBeenCalled();
-  });
-
-  it('plays AAC as it comes while no decoder plays it', async () => {
-    vi.mocked(missingCodecDecoders).mockResolvedValue({ AAC: ['aac', 'aac_fixed'] });
-    const frame = Buffer.concat([Buffer.from([0xff, 0xf1, (1 << 6) | (4 << 2), 0, 300 >> 3, ((300 & 7) << 5) | 0x1f, 0xfc]), Buffer.alloc(293)]);
-
-    answerWith(http, respond(200, { 'content-type': 'audio/aac' }, Buffer.concat([frame, frame])));
-    await openRadioStream('abc', new AbortController().signal, deps());
-
-    expect(decodeStream).not.toHaveBeenCalled();
   });
 });

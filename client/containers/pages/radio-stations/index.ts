@@ -9,6 +9,7 @@ import RadioStations from '../../../components/pages/radio-stations/RadioStation
 
 const mapState = (state: RootState) => ({
   radio: state.radio,
+  missingDecoders: state.missingDecoders,
   currentStation: state.uiState.currentSong ? radioUuidOf(state.uiState.currentSong.path) : undefined,
 });
 

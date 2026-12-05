@@ -255,6 +255,11 @@
         font-weight: 500;
       }
 
+      .nameText.unplayable {
+        text-decoration: line-through;
+        color: var(--text-muted);
+      }
+
       .nameText {
         min-width: 0;
         overflow: hidden;

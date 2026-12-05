@@ -15,7 +15,7 @@ const fileAddress = (path: string) => {
   return localUrl(`/track?path=${encodeURIComponent(path)}${renewed ? `&renewed=${renewed}` : ''}`);
 };
 
-/** The address an audio element plays a track from: a station through the local protocol, a file by its path */
+/** The address an audio element plays a track from: a station through the local protocol, a file by its path, and never an address of the web */
 export const sourceOf = (track: Track) => {
   const station = radioUuidOf(track.path);
   if (station) return localUrl(`/radio/${encodeURIComponent(station)}`);
@@ -25,7 +25,8 @@ export const sourceOf = (track: Track) => {
   const remote = remoteKeyOf(track.path);
   if (remote !== undefined) return localUrl(`/remote/audio?t=${remote}`);
 
-  return /^http/.test(track.path) ? track.path : fileAddress(track.path);
+  // an address of the web is never loaded by the element itself: the path goes to the protocol, which decodes a file and gives nothing for it
+  return fileAddress(track.path);
 };
 
 let connections = 0;

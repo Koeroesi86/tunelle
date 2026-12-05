@@ -76,20 +76,21 @@ describe('the Subsonic client against a server', () => {
     await expect(createSubsonicClient(serverOf(url), 'wrong', 'Tunelle/test').ping()).rejects.toMatchObject({ constructor: SubsonicError, code: 40 });
   });
 
-  it('plays a range of a track through the route, and has no audio for a file that the server does not have', async () => {
+  it('streams a range of a track, has no audio for a file that the server does not have, and the route gives 502 for it', async () => {
     const port = await listen(createHttpServer(subsonic));
     const client = createSubsonicClient(serverOf(`http://127.0.0.1:${port}`), 'sesame', 'Tunelle/test');
-    const sources = { playerOf: async () => client };
-    const ask = (id: string, headers: Record<string, string> = {}) =>
-      serveSource('audio', `subsonic:${serverId}:${id}`, new Request('tunelle://app/source/audio', { headers }), sources);
+    const signal = new AbortController().signal;
 
-    const part = await ask('song-1', { range: 'bytes=5-9' });
+    const part = await client.stream('song-1', 'bytes=5-9', signal);
     expect(part.status).toBe(206);
     expect(part.headers.get('content-range')).toBe('bytes 5-9/20');
     expect(await part.text()).toBe('56789');
 
-    expect(await (await ask('song-1')).text()).toBe(audio.toString());
-    expect((await ask('missing')).status).toBe(404);
+    expect(await (await client.stream('song-1', undefined, signal)).text()).toBe(audio.toString());
+    expect((await client.stream('missing', undefined, signal)).status).toBe(404);
+    // the bytes of the server are decoded, never played: 20 bytes of text give nothing, and nothing is 502
+    const answer = await serveSource('audio', `subsonic:${serverId}:missing`, new Request('tunelle://app/source/audio'), { playerOf: async () => client });
+    expect(answer.status).toBe(502);
   });
 
   it('does not answer for a server that has stopped, and does not hang', async () => {

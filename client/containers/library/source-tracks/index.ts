@@ -20,6 +20,7 @@ interface OwnProps {
 const mapState = (state: RootState, { request }: OwnProps) => ({
   tracks: state.sources.lists.tracks[listKey(request)] ?? unanswered,
   currentSong: state.uiState.currentSong,
+  missingDecoders: state.missingDecoders,
   selectedTracks: state.uiState.selectedTracks,
   search: request.what === 'search' ? request.query : undefined,
 });

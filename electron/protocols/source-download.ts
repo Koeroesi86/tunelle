@@ -111,7 +111,7 @@ const startDownload = (client: PlayingClient, id: string, target: string): Downl
 
 /**
  * A track of a server in a file of the cache, once for all the requests that ask for it meanwhile: the decoder proxy and the ranges of the page work on a file.
- * Undefined when the download fails or its request is gone, and the track then plays as the server sends it; `stalled` when the server went silent. See docs/app/decoder-sources.md
+ * Undefined when the download fails or its request is gone, and the track then gives nothing (it is never played as the server sends it); `stalled` when the server went silent. See docs/app/decoder-sources.md
  */
 export const downloadSource = async (key: string, client: PlayingClient, id: string, signal: AbortSignal) => {
   if (!(await makeCacheFolder('source').catch(logError))) return undefined;

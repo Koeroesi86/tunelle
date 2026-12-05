@@ -8,10 +8,10 @@ const track = (path: string) => ({ path }) as Track;
 const remote = toRemoteTrack({ state: 'playing', title: 'A&B', position: 0, at: 0 });
 
 describe('track source', () => {
-  it('plays a file through its path, a station through the radio and a stream from its address', () => {
+  it('plays a file through its path and a station through the radio, and gives an address of the web to the protocol too', () => {
     expect(sourceOf(track('/music/a b.flac'))).toBe('tunelle://app/track?path=%2Fmusic%2Fa%20b.flac');
     expect(sourceOf(track('radio:abc'))).toBe('tunelle://app/radio/abc');
-    expect(sourceOf(track('http://example.com/s'))).toBe('http://example.com/s');
+    expect(sourceOf(track('http://example.com/s'))).toBe('tunelle://app/track?path=http%3A%2F%2Fexample.com%2Fs');
   });
 
   it.each(unusualNames)('keeps the whole path of a file with $kind in its address', ({ name }) => {

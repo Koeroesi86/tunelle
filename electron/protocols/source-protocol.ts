@@ -1,9 +1,6 @@
 import { sourcePathSchema } from '@shared/schemas/sources';
 import type { Sources } from '../services/sources/sources';
 import { createGate, Dropped } from '../services/sources/request-gate';
-import { z } from 'zod';
-import { isDecodedCodec } from '../utils/is-supported';
-import { isAmbiguousContainer, toCodecName } from '../utils/codec-name';
 import { downloadedFormat } from './source-format';
 import { arrivalOf } from './decoded-track';
 import { downloadSource, stalled } from './source-download';
@@ -11,12 +8,6 @@ import { answerHolding } from './held-files';
 import type { RouteRequest } from './request-aborts';
 import { servePlayable } from './serve-track';
 import { notFound } from './serve-file';
-
-/** The codec or container of the track, which the page has from the metadata of the server */
-const formatSchema = z.object({ codec: z.string().max(32).optional() });
-
-/** Whether the file may be one that ffmpeg decodes */
-const isDownloaded = (codec: string | null) => isDecodedCodec(codec) || isAmbiguousContainer(codec);
 
 /** A window of tiles asks for dozens of covers at once: few run at a time for a server, the others wait */
 const coverInTurn = createGate(6);
@@ -69,7 +60,6 @@ export const serveSourceCredit = async (path: string | null, sources: Pick<Sourc
 
 /** The audio or the cover of a track of a source. The page names the track and never an address: the host comes from the stored server or from the service, so this is no open proxy. See docs/app/sources.md */
 export const serveSource = async (kind: 'audio' | 'cover', path: string | null, request: RouteRequest, sources: Pick<Sources, 'playerOf'>) => {
-  const codec = toCodecName(formatSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams)).data?.codec);
   const ref = sourcePathSchema.safeParse(path).data;
   const client = ref && (await sources.playerOf(ref.serverId));
   if (!ref || !client) return notFound();
@@ -77,15 +67,16 @@ export const serveSource = async (kind: 'audio' | 'cover', path: string | null, 
   // the place in the queue of the decodes: the download of the next track may end first
   arrivalOf(request.signal);
 
-  // a codec that the bundled ffmpeg decodes is downloaded and decoded like a file of the library, so it plays and can be sought; the file, not the name of the server, tells its format
-  const file = kind === 'audio' && isDownloaded(codec) ? await downloadSource(path ?? '', client, ref.id, request.signal) : undefined;
-  // the stream of a server that went silent could hang the same way: the player loads the track once more and then skips it
-  if (file === stalled) return badGateway();
-  if (file) return answerHolding(file, async () => servePlayable({ path: file, ...(await downloadedFormat(file)) }, request));
+  if (kind === 'cover') {
+    return coverWaiting(ref.serverId, request.signal, () => client.cover(ref.id, request.signal))
+      .then(kept)
+      .catch(() => new Response(undefined, { status: 502, headers: { 'Cache-Control': 'no-store' } }));
+  }
 
-  return kind === 'audio'
-    ? client.stream(ref.id, request.headers.get('range') ?? undefined, request.signal).catch(badGateway)
-    : coverWaiting(ref.serverId, request.signal, () => client.cover(ref.id, request.signal))
-        .then(kept)
-        .catch(() => new Response(undefined, { status: 502, headers: { 'Cache-Control': 'no-store' } }));
+  // every track is downloaded and decoded like a file of the library, so it plays and can be sought; the server's own stream is never played, and the file, not the name of the server, tells its format
+  const file = await downloadSource(path ?? '', client, ref.id, request.signal).catch(() => undefined);
+  // a server that went silent, or a download that failed, gives nothing: the player loads the track once more and then skips it
+  if (!file || file === stalled) return badGateway();
+
+  return answerHolding(file, async () => servePlayable({ path: file, ...(await downloadedFormat(file)) }, request));
 };
