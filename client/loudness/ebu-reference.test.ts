@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { toLufs } from '@shared/utils/to-lufs';
 import { createBlockMeter } from './block-energies';
-import { measurementRate } from './k-weighting';
+const measurementRate = 48000;
 import { summarise } from './summarise';
 
 /** A stretch of the 1 kHz tone: how long it lasts and the peak level of each channel in dBFS */
@@ -21,7 +21,7 @@ const samplesOf = (level: number, start: number, length: number) => {
 
 /** The blocks of the tones one after the other, the phase going on from one to the next */
 const measure = (tones: Tone[]) => {
-  const meter = createBlockMeter(tones[0].levels.length);
+  const meter = createBlockMeter(tones[0].levels.length, measurementRate);
   tones.reduce((start, { seconds, levels }) => {
     const length = Math.round(seconds * measurementRate);
     // the channels of one level share their samples, as the meter does not write to them

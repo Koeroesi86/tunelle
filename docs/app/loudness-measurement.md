@@ -29,13 +29,13 @@ The JSON is not in these answers. `GET tunelle://app/library/loudness?path=` giv
 
 ## The measurement (`client/loudness/`)
 
-ITU-R BS.1770 / EBU R128 at 48 kHz, the rate `decodeAudioData` resamples to:
+ITU-R BS.1770 / EBU R128 at the rate of the file (`wav-stream.ts` reads the WAV that `/track` serves, with no resampling):
 
-- K-weighting (`k-weighting.ts`: a high shelf, then a high pass) and channel weights (`channel-weights.ts`: surround 1.41, the LFE channel left out, by the channel order of the decoder).
+- K-weighting (`k-weighting.ts`: a high shelf, then a high pass, their coefficients worked out from the sample rate by the formulas of BS.1770, which at 48 kHz are the constants of the standard) and channel weights (`channel-weights.ts`: surround 1.41, the LFE channel left out, by the channel order of the decoder).
 - Blocks of 400 ms every 100 ms (`block-energies.ts`), run one hop at a time so a long file needs no copy of its samples. `createBlockMeter` takes a file in pieces, one after the other: the filters and the hop that is being filled go on from one piece to the next, so the blocks are those of the whole file.
 - `summarise.ts` gates the blocks (-70 LUFS absolute, then 10 LU below the rest), gives the integrated loudness, the loudness range (3 s short term values, gates at -70 and -20 LU, the 10th to the 95th percentile), the curve, the histogram (bins of 0.1 LU keyed by the bin number) and the gain to -18 LUFS.
 - `summarise` takes the `BlockStats` of one or more parts and pools their blocks for the gating, the histogram and the peak.
-- The peak is the highest sample after the resampling, not a true peak.
+- The peak is the highest sample of the decoded WAV, not a true peak. `analysis.sampleRate` is the rate of the file; rows measured before at 48 kHz stay valid (the levels differ by hundredths of a LU, so `analysisVersion` is not raised).
 - [The EBU reference cases](loudness-reference-cases.md) lists the test signals the measurement is checked against, and where it differs from the documents.
 
 ## The gain of an album

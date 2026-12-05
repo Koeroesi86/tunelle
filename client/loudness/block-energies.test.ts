@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBlockMeter, measureBlocks } from './block-energies';
-import { measurementRate } from './k-weighting';
+const measurementRate = 48000;
 
 const noise = (seconds: number, seed: number) => {
   let state = seed;
@@ -20,10 +20,10 @@ const cutAt = (channels: Float32Array[], points: number[]) =>
 describe('createBlockMeter', () => {
   const left = noise(5, 1);
   const right = noise(5, 2);
-  const whole = measureBlocks([left, right]);
+  const whole = measureBlocks([left, right], measurementRate);
 
   it('gives the blocks of the whole file for a file that comes in pieces cut anywhere', () => {
-    const meter = createBlockMeter(2);
+    const meter = createBlockMeter(2, measurementRate);
     cutAt([left, right], [1234, 70_001, 150_000, 150_001]).forEach((piece) => meter.push(piece));
     const pieced = meter.finish();
 
@@ -33,11 +33,11 @@ describe('createBlockMeter', () => {
   });
 
   it('has no block for a file shorter than 400 ms', () => {
-    expect(measureBlocks([noise(0.3, 3)]).energies).toHaveLength(0);
+    expect(measureBlocks([noise(0.3, 3)], measurementRate).energies).toHaveLength(0);
   });
 
   it('leaves out a piece with another number of channels', () => {
-    const meter = createBlockMeter(2);
+    const meter = createBlockMeter(2, measurementRate);
 
     expect(meter.push([left])).toBe(false);
     expect(meter.finish().energies).toHaveLength(0);

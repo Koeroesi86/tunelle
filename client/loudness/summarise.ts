@@ -2,7 +2,6 @@ import type { LoudnessAnalysis } from '@shared/types/loudness';
 import { analysisVersion, targetLufs } from '@shared/constants/loudness';
 import { toLufs } from '@shared/utils/to-lufs';
 import type { BlockStats } from './block-energies';
-import { measurementRate } from './k-weighting';
 
 const absoluteGate = -70;
 const relativeGate = -10;
@@ -72,7 +71,7 @@ export const summarise = (parts: BlockStats[]) => {
   const integratedLufs = toLufs(mean(integrated));
   const analysis: LoudnessAnalysis = {
     v: analysisVersion,
-    sampleRate: measurementRate,
+    sampleRate: parts[0]?.sampleRate ?? 0,
     channels: parts[0]?.channels ?? 0,
     integratedLufs,
     loudnessRange: loudnessRange(energies),
