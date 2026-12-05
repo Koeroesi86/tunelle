@@ -11,6 +11,16 @@ RANGE="$(jq -r '(.tool_input.limit // .tool_input.offset // .tool_input.pages //
 MAX_LINES=300
 MAX_BYTES=12000
 
+if [ ! -e "$FILE" ]; then
+  # a path that does not exist but a file of that name does: say where, so the agent does not guess again
+  NEAR="$(dirname "$FILE")"
+  while [ ! -d "$NEAR" ] && [ "$NEAR" != / ]; do NEAR="$(dirname "$NEAR")"; done
+  MATCHES="$(git -C "$NEAR" ls-files --full-name 2>/dev/null | grep -F "/$(basename "$FILE")" | head -5 || true)"
+  [ -n "$MATCHES" ] || exit 0
+  echo "guard-read: blocked: $FILE does not exist. Files of that name: $(tr '\n' ' ' <<<"$MATCHES")" >&2
+  exit 2
+fi
+
 [ -z "$RANGE" ] && [ -f "$FILE" ] && grep -Iq . "$FILE" || exit 0
 [ "$(wc -l <"$FILE")" -gt "$MAX_LINES" ] || [ "$(wc -c <"$FILE")" -gt "$MAX_BYTES" ] || exit 0
 

@@ -17,6 +17,8 @@ deny() {
   exit 2
 }
 
+[ "$(jq -r '(.tool_input.old_string // "") as $o | if $o != "" and $o == (.tool_input.new_string // "") then "same" else "" end' <<<"$INPUT")" != "same" ] || deny "old_string and new_string are the same, so nothing changes: read the file again and say what should be different."
+
 case "$FILE" in
   "$PROJECT"/package.json)
     # edits that touch the "version" line; the release workflow stamps it

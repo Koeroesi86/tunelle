@@ -27,7 +27,7 @@ Load the model of the step first: `npx tsx scripts/local-agents/lm-preset.ts imp
 | `.github/**` | `.claude/rules/workflows.md` |
 | releases, packaging | `.claude/rules/releases.md` |
 | LM Studio, Bionic, models per skill, power limit | `docs/development/local-agents.md` |
-| a workflow with a skill (`check-ci`, `open-pr`, `task-gaps`, `verify-change`, `verify-task`) | `.claude/skills/<name>/SKILL.md` |
+| a workflow with a skill (`check-ci`, `open-pr`, `plan`, `task-gaps`, `verify-change`, `verify-task`) | `.claude/skills/<name>/SKILL.md` |
 
 ## Hard rules (the Claude Code hooks enforce them, a local client has to keep them itself)
 
