@@ -204,6 +204,8 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
       if (run !== runs || state !== 'running') return;
       logError(error);
       stop();
+      // like a failed decode: the track goes to the whole decode, and the next read does not open a window that fails the same way
+      onFailure(end < total);
       finish('failed');
     });
   };

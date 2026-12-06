@@ -9,7 +9,15 @@ import { toCodecName, toProbedFormat } from '../utils/codec-name';
 
 const probeSchema = z.object({
   streams: z
-    .array(z.object({ codec_name: z.string(), sample_rate: z.string(), channels: z.number(), time_base: z.string(), duration_ts: z.number().optional() }))
+    .array(
+      z.object({
+        codec_name: z.string(),
+        sample_rate: z.string().regex(/^[1-9]\d*$/),
+        channels: z.number().int().positive(),
+        time_base: z.string(),
+        duration_ts: z.number().optional(),
+      })
+    )
     .min(1),
   format: z.object({ format_name: z.string() }),
 });
