@@ -40,3 +40,8 @@ The secrets of the Microsoft Entra application (Manager role in Partner Center) 
 The Windows App Certification Kit (the tests that Partner Center runs on a package) runs on the x64 package, so a problem shows before the submission, and a run of the installed package shows that it does not look for updates on GitHub. The second is also done for the arm64 package on an arm64 runner (`windows-11-arm`), where the kit is not installed (its image has the SDK without it, and nothing says it runs on arm64), so the Store package of that processor is installed and started at least.
 
 `dist.yml` calls it with the package it built, so it runs for every pull request and before a release is published; by hand it checks the package of a published release (the latest, or the tag it is given). The package is unsigned, so a copy of it is signed with a certificate made for the run, which the kit needs to install it; the package that is uploaded to the Store is the one of the release.
+
+## The custom ffmpeg (#656)
+
+The settings (About, Custom ffmpeg) let the user choose an ffmpeg of their own, also in this build. Our reading of policy 7.20 is that nothing forbids it: the app does not offer to download or install ffmpeg (10.2.3), works without it (the bundled decoder plays everything but AAC), and says that the chosen program is run on the user's files. The Store listing and the certification notes must describe the option; **not done yet**, it is a step before the release. See [the custom ffmpeg](../app/custom-ffmpeg.md).
+

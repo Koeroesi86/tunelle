@@ -61,4 +61,6 @@ AAC (`.m4a`, `.m4b`, `.m4r`, `.aac`) goes through the same selection as the othe
 
 ## Not yet
 
-Option B of the Flatpak is in [custom-ffmpeg-flatpak.md](custom-ffmpeg-flatpak.md). Option C, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.
+- The Flatpak options B and C are in [custom-ffmpeg-flatpak.md](custom-ffmpeg-flatpak.md); no real Flatpak run has checked them.
+- The whitelist is tested with the bundled build, which has no network, not with a build that has one.
+- No integration test runs the ffmpeg of a distribution (Ubuntu 24.04, the minimum); the tests use the bundled build at another path. Formats with no encoder (Musepack, TAK, WMA voice) have no committed sample.
