@@ -67,4 +67,4 @@ AAC (`.m4a`, `.m4b`, `.m4r`, `.aac`) goes through the same selection as the othe
 
 - The Flatpak options B and C are in [custom-ffmpeg-flatpak.md](custom-ffmpeg-flatpak.md); no real Flatpak run has checked them.
 - `ffmpeg-whitelist.integration.test.ts` runs the whitelists with an ffmpeg that has the `http` protocol (`TUNELLE_NETWORK_FFMPEG`, else `ffmpeg` of the PATH) against a local server, and is skipped when none has it, so a runner without one shows nothing. The Ubuntu job of #656 is to run it.
-- No integration test runs the ffmpeg of a distribution (Ubuntu 24.04, the minimum); the tests use the bundled build at another path. Formats with no encoder (Musepack, TAK, WMA voice) have no committed sample.
+- The binaries and formats that were tried, and what was not: [custom-ffmpeg-tested.md](custom-ffmpeg-tested.md). No integration test runs the ffmpeg of Ubuntu 24.04, the minimum.
