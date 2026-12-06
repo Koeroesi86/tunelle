@@ -143,6 +143,16 @@ describe('registerFfmpegListeners', () => {
     await run('FFMPEG_RESET');
     await vi.waitFor(() => expect(missingCodecDecoders).toHaveBeenCalled());
     expect(rescanLibrary).not.toHaveBeenCalled();
+
+    // a codec that loses its decoder: the tracks stay in the library, marked, so there is nothing to scan
+    vi.mocked(missingCodecDecoders)
+      .mockResolvedValueOnce({ AAC: ['aac'] })
+      .mockResolvedValue({ AAC: ['aac'], TAK: ['tak'] });
+    await run('FFMPEG_RESET');
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith('MISSING_DECODERS', { codecs: { AAC: ['aac'], TAK: ['tak'] } }));
+    // the comparison after the status is a few promises later
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(rescanLibrary).not.toHaveBeenCalled();
   });
 
   it('sets the runtime switch from a boolean and ignores anything else', async () => {
