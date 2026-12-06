@@ -56,7 +56,7 @@ Symptom: on `windows-2025` the end to end tests that use the `music` fixture fai
 
 ## How much is decoded: the speed of the source
 
-Constants are in `electron/protocols/decode-policy.ts`, the measurement in `source-speed.ts`. `prepareDecode` opens the file and reads its first 256 KiB once per volume (`stat.dev`), and keeps the result until the app restarts; the open and the read together that take over 50 ms (about 5 MB/s) makes the volume **slow**, anything else **fast**, and a file that cannot be read counts as slow.
+Constants are in `electron/protocols/decode-policy.ts`, the measurement in `source-speed.ts`. `prepareDecode` opens the file and reads its first 256 KiB once per volume (`stat.dev`), and keeps the result for 10 minutes (`speedKeptMs`); the open and the read together that take over 50 ms (about 5 MB/s) makes the volume **slow**, anything else **fast**, and a file that cannot be read counts as slow.
 
 | | fast source | slow source |
 | --- | --- | --- |
