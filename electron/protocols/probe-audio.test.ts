@@ -109,7 +109,33 @@ describe('probeTrack', () => {
   ])('gives the codec, the rate, the bit rate and the length of a raw %s file', async (codec, name) => {
     answer(null, JSON.stringify({ streams: [{ codec_name: codec, sample_rate: '48000', bit_rate: '192000' }], format: { duration: '1.024000' } }));
 
-    await expect(probeTrack('/music/a.ac3')).resolves.toEqual({ codec: name, sampleRate: 48000, bitrate: 192000, duration: 1.024 });
+    await expect(probeTrack('/music/a.ac3')).resolves.toEqual({
+      codec: name,
+      sampleRate: 48000,
+      bitrate: 192000,
+      bitsPerSample: undefined,
+      duration: 1.024,
+      tags: {},
+    });
+  });
+
+  it('gives the depth and the tags, with their names in lower case', async () => {
+    answer(
+      null,
+      JSON.stringify({
+        streams: [{ codec_name: 'tta', sample_rate: '44100', bits_per_raw_sample: '16' }],
+        format: { duration: '1.0', tags: { TITLE: 'Tone', album_artist: 'Gen' } },
+      })
+    );
+
+    await expect(probeTrack('/music/a.tta')).resolves.toEqual({
+      codec: 'TTA',
+      sampleRate: 44100,
+      bitrate: undefined,
+      bitsPerSample: 16,
+      duration: 1,
+      tags: { title: 'Tone', album_artist: 'Gen' },
+    });
   });
 
   it('leaves out a bit rate and a length that ffprobe does not give', async () => {

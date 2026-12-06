@@ -21,6 +21,7 @@ export const codecDecoders: Record<string, string[]> = {
   TRUEHD: ['truehd'],
   'AMR-NB': ['amrnb'],
   'AMR-WB': ['amrwb'],
+  TTA: ['tta'],
 };
 
 /** The codecs that no decoder of the list plays, with the decoders that would; a codec that needs none is never in it */
