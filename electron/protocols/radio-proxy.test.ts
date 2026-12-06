@@ -147,6 +147,15 @@ describe('openRadioStream', () => {
     await expect(openRadioStream('abc', new AbortController().signal, deps())).rejects.toThrow('no audio');
   });
 
+  it('destroys the stream of a station that no ffmpeg decodes, which closes the connection', async () => {
+    const response = respond(200, { 'content-type': 'audio/mpeg' }, mp3);
+    answerWith(http, response);
+    vi.mocked(decodeStream).mockRejectedValue(new Error('ffmpeg gave no audio'));
+
+    await expect(openRadioStream('abc', new AbortController().signal, deps())).rejects.toThrow('no audio');
+    expect(response.destroyed).toBe(true);
+  });
+
   it('gives a stream of no known format to ffmpeg with float audio', async () => {
     answerWith(http, respond(200, {}, 'unknown bytes'));
 

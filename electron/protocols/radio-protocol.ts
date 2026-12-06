@@ -23,6 +23,8 @@ export const serveRadio = async (uuid: string, signal: AbortSignal, deps: RadioS
 
     return new Response(body, { headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store' } });
   } catch {
+    // a failed start has no body whose cancel would close the connection
+    abort.abort();
     return new Response(undefined, { status: 502 });
   }
 };
