@@ -1,3 +1,4 @@
+import { stat } from 'fs/promises';
 import { join } from 'path';
 import { app } from 'electron';
 import { probeFfmpeg, siblingFfprobe } from '../services/ffmpeg/ffmpeg-probe';
@@ -21,6 +22,12 @@ export const ffmpegProgram = (name: 'ffmpeg' | 'ffprobe' = 'ffmpeg') =>
   );
 
 export const bundledDecoder = (): Decoder => ({ kind: 'bundled', ffmpeg: ffmpegProgram(), ffprobe: ffmpegProgram('ffprobe'), host: false });
+
+/** What a decoded copy and a probe answer depend on besides the file: the binary, by path, size and modification time. The bundled one and one of the host (not seen by `stat`) have the path only */
+export const decoderIdentity = async ({ kind, ffmpeg, host }: Decoder) => {
+  const found = kind === 'bundled' || host ? undefined : await stat(ffmpeg).catch(() => undefined);
+  return [kind, ffmpeg, found?.size, found?.mtimeMs].join('\0');
+};
 
 /** The path of the user; `TUNELLE_FFMPEG` is for tests and counts only when none is set */
 export const customFfmpegPath = () => readFfmpegState().path ?? (process.env.TUNELLE_FFMPEG || undefined);

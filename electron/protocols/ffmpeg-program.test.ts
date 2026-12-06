@@ -2,8 +2,10 @@ import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
 import { readFfmpegState } from '../services/ffmpeg/ffmpeg-state';
-import { decoders } from './ffmpeg-program';
+import { memoryFs } from '../test-memory-fs';
+import { decoderIdentity, decoders, type Decoder } from './ffmpeg-program';
 
+vi.mock('fs/promises', async () => ({ ...memoryFs.promises }));
 vi.mock('electron', () => ({ app: { getAppPath: () => '/app', isPackaged: false } }));
 vi.mock('../services/ffmpeg/ffmpeg-probe', () => ({ probeFfmpeg: vi.fn(), siblingFfprobe: (file: string) => path.join(path.dirname(file), 'ffprobe') }));
 vi.mock('../services/ffmpeg/ffmpeg-state', () => ({ readFfmpegState: vi.fn() }));
@@ -94,5 +96,38 @@ describe('decoders of the host', () => {
 
     expect(custom).toEqual({ kind: 'custom', ffmpeg: '/home/u/bin/ffmpeg', ffprobe: path.join('/home/u/bin', 'ffprobe'), host: true });
     expect(probeFfmpeg).toHaveBeenCalledWith('/home/u/bin/ffmpeg', true);
+  });
+});
+
+describe('decoderIdentity', () => {
+  const custom: Decoder = { kind: 'custom', ffmpeg: path.join('/u', 'ffmpeg'), ffprobe: path.join('/u', 'ffprobe'), host: false };
+
+  beforeEach(() => {
+    memoryFs.reset();
+    memoryFs.sync.mkdirSync('/u');
+    memoryFs.sync.writeFileSync(custom.ffmpeg, 'one');
+  });
+
+  it('changes with the size of the binary', async () => {
+    const before = await decoderIdentity(custom);
+    memoryFs.sync.writeFileSync(custom.ffmpeg, 'another binary');
+
+    expect(await decoderIdentity(custom)).not.toBe(before);
+  });
+
+  it('changes with the path and the kind', async () => {
+    memoryFs.sync.writeFileSync(path.join('/u', 'other'), 'one');
+
+    expect(await decoderIdentity({ ...custom, ffmpeg: path.join('/u', 'other') })).not.toBe(await decoderIdentity(custom));
+    expect(await decoderIdentity({ ...custom, kind: 'runtime' })).not.toBe(await decoderIdentity(custom));
+  });
+
+  it('is the path alone for the bundled binary and one of the host, which are not stat', async () => {
+    expect(await decoderIdentity({ ...custom, kind: 'bundled' })).toBe(`bundled\0${custom.ffmpeg}\0\0`);
+    expect(await decoderIdentity({ ...custom, host: true })).toBe(`custom\0${custom.ffmpeg}\0\0`);
+  });
+
+  it('does not fail for a binary that is gone', async () => {
+    expect(await decoderIdentity({ ...custom, ffmpeg: path.join('/u', 'gone') })).toBe(`custom\0${path.join('/u', 'gone')}\0\0`);
   });
 });

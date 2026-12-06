@@ -32,6 +32,8 @@ The bundled build is not probed before use, and `ffmpeg-probe.integration.test.t
 - Radio (`stream-decode.ts`) tries the decoders in order while none has given audio, replaying the bytes the failed one took (`Recorder`); after the first audio there is no second attempt. When every decoder failed the route answers 502: the stream is never played as it comes.
 - Chromium is no fallback: a track that no decoder plays is marked unplayable and not served, and `/track` gives 404 for it.
 
+The key of a decoded copy and the `probedFiles` cache of `decoded-track.ts` hold the identity of the first decoder (`decoderIdentity`: kind, path, size and modification time; the bundled binary and one of the host by path only), so a changed binary decodes and probes again and never serves the copy of the old one.
+
 ## Records
 
 A fallback or failure of the binary of the user is counted per codec, with the tracks (the last 20) and the last error, in the same file. They are cleared when another binary is chosen, on reset or by the user. There is no pop-up.
