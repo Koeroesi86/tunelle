@@ -171,6 +171,8 @@ test('settings', async ({ window: page }) => {
   await shown(page, ui('Accent colour'));
   // the version and the update line of a development run are not what the picture is about
   await page.locator('[class*="About__about"]').evaluate((about) => about instanceof HTMLElement && (about.style.display = 'none'));
+  // what the custom ffmpeg tile shows depends on the programs of the machine, so it is left out of the picture
+  await page.locator('[class*="CustomFfmpeg__customFfmpeg"]').evaluate((tile) => tile instanceof HTMLElement && (tile.style.display = 'none'));
   await hidePaths(page);
   await capture(page, 'settings');
 });
