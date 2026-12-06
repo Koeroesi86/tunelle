@@ -10,7 +10,9 @@ export const serveWindowed = (track: WindowedTrack, request: RouteRequest) => {
 
   const start = bounds?.start ?? 0;
   const end = bounds?.end ?? track.size - 1;
-  const chunks = track.read(start, end, request.signal);
+  // a cancelled body aborts its own read, as `return()` waits behind a `next()` that is parked on a window
+  const cancelled = new AbortController();
+  const chunks = track.read(start, end, AbortSignal.any([request.signal, cancelled.signal]));
   let missing = end - start + 1;
   const body = new ReadableStream<Uint8Array>({
     pull: async (controller) => {
@@ -24,6 +26,7 @@ export const serveWindowed = (track: WindowedTrack, request: RouteRequest) => {
       controller.close();
     },
     cancel: async () => {
+      cancelled.abort();
       await chunks.return(undefined);
     },
   });
