@@ -63,7 +63,7 @@ describe('isSupportedCodec', () => {
     expect(isSupportedCodec(codec)).toBe(true);
   });
 
-  it.each(['MATROSKA-DTS', 'CAF-MPEG-1 LAYER I', 'SPEEX', 'THEORA'])('rejects %s, which ffmpeg does not decode here', (codec) => {
+  it.each(['MATROSKA-MLP', 'CAF-MPEG-1 LAYER I', 'SPEEX', 'THEORA'])('rejects %s, which ffmpeg does not decode here', (codec) => {
     expect(isSupportedCodec(codec)).toBe(false);
   });
 });
@@ -98,13 +98,28 @@ describe('isDecodedCodec', () => {
         'IMA4',
         'E-AC-3',
         'WMA-VOICE',
+        'DTS',
+        'TRUEHD',
+        'AMR-NB',
+        'AMR-WB',
       ].map(isDecodedCodec)
-    ).toEqual(Array(26).fill(true));
+    ).toEqual(Array(30).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 
   it('decodes AAC to floats, as it is lossy', () => {
     expect([isFloatCodec('AAC'), isProgressiveCodec('AAC')]).toEqual([true, false]);
+  });
+});
+
+describe('DTS, TrueHD and AMR', () => {
+  it('decodes DTS and AMR to floats and TrueHD to integers, none while it is decoded', () => {
+    expect(['DTS', 'AMR-NB', 'AMR-WB', 'TRUEHD'].map((codec) => [isFloatCodec(codec), isProgressiveCodec(codec)])).toEqual([
+      [true, false],
+      [true, false],
+      [true, false],
+      [false, false],
+    ]);
   });
 });
 

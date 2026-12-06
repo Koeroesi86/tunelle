@@ -46,7 +46,9 @@ describe('readAudioFormat', () => {
     [{ codec: 'AC3', container: 'EBML/matroska' }, 'AC-3'],
     [{ codec: 'EAC3', container: 'EBML/matroska' }, 'E-AC-3'],
     [{ codec: 'PCM/INT/LIT', container: 'EBML/matroska' }, 'MATROSKA-PCM/INT/LIT'],
-    [{ codec: 'DTS', container: 'EBML/matroska' }, 'MATROSKA-DTS'],
+    [{ codec: 'DTS', container: 'EBML/matroska' }, 'DTS'],
+    [{ codec: 'TRUEHD', container: 'EBML/matroska' }, 'TRUEHD'],
+    [{ codec: 'MLP', container: 'EBML/matroska' }, 'MATROSKA-MLP'],
   ])('names %o %s, only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3 and E-AC-3 being decoded from Matroska and WebM', (format, codec) => {
     expect(readAudioFormat(format)).toMatchObject({ codec });
   });

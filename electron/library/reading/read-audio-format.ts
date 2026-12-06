@@ -9,7 +9,7 @@ const containerCodecs: Record<string, string> = { WAVE: 'WAV' };
 const matroskaCodecs = ['AAC', 'FLAC', 'OPUS', 'VORBIS'];
 
 /** The codec IDs of Matroska (`A_MPEG/L3`, without the `A_`) that the library names as it does the same codec in its own file */
-const matroskaAliases: Record<string, string | undefined> = { 'MPEG/L3': 'MP3', 'MPEG/L2': 'MP2', AC3: 'AC-3', EAC3: 'E-AC-3' };
+const matroskaAliases: Record<string, string | undefined> = { 'MPEG/L3': 'MP3', 'MPEG/L2': 'MP2', AC3: 'AC-3', EAC3: 'E-AC-3', DTS: 'DTS', TRUEHD: 'TRUEHD' };
 
 /** DSF, DSDIFF and WavPack hold DSD, which the decoder proxy decodes; DST, the compressed DSDIFF, is named by its codec. See docs/app/decoded-formats.md */
 const toDsdName = ({ codec, container }: ReadFormat) => {
@@ -17,7 +17,7 @@ const toDsdName = ({ codec, container }: ReadFormat) => {
   return /^(dsf|dsdiff)/i.test(container ?? '') && (!codec || /^dsd/i.test(codec)) ? 'DSD' : undefined;
 };
 
-/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3 and E-AC-3 are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
+/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3, E-AC-3, DTS and TrueHD are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
 const toMatroskaName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/matroska|webm/i.test(container ?? '')) return undefined;
   const name = (codec ?? '').replace(/\s.*/, '').toUpperCase();

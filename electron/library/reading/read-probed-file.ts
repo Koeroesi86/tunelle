@@ -1,8 +1,8 @@
 import { probeTrack } from '../../protocols/probe-audio';
 import type { ReadFormat } from './read-audio-format';
 
-/** The formats that `music-metadata` can not read (raw AC-3 and E-AC-3), read with ffprobe. They have no tags. See docs/app/decoded-formats.md */
-export const probedExtensions = ['.ac3', '.eac3'];
+/** The formats that `music-metadata` can not read (raw AC-3, E-AC-3, DTS and AMR), read with ffprobe. They have no tags. See docs/app/decoded-formats.md */
+export const probedExtensions = ['.ac3', '.eac3', '.dts', '.amr'];
 
 /** The format and the length of a file from ffprobe: it is not read when no ffprobe gives an answer, so the file is not stored while no decoder reads it */
 export type ProbedFormat = ReadFormat & { duration?: number };

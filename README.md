@@ -60,6 +60,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Album covers](docs/app/album-covers.md)
 - [Supported formats](docs/app/supported-formats.md)
 - [Formats the bundled ffmpeg decodes](docs/app/decoded-formats.md)
+- [DTS, TrueHD and AMR](docs/app/dts-truehd-amr.md)
 - [Opening audio files with the app](docs/app/open-files.md)
 - [Importing playlist files](docs/app/playlist-import.md)
 - [Exporting playlists](docs/app/playlist-export.md)

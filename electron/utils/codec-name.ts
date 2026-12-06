@@ -15,6 +15,8 @@ const aliases: Record<string, string[]> = {
   ADPCM: ['adpcm_ms'],
   DVI_ADPCM: ['adpcm_ima_wav'],
   IMA4: ['adpcm_ima_qt'],
+  'AMR-NB': ['amr_nb'],
+  'AMR-WB': ['amr_wb'],
   // a container that can hold a decoded codec or another one: only the file tells which
   M4A: ['m4a', 'm4b', 'm4r', 'mp4', 'mov'],
   MATROSKA: ['mka', 'mkv', 'weba', 'webm', 'matroska'],

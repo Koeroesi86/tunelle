@@ -17,6 +17,10 @@ export const codecDecoders: Record<string, string[]> = {
   AAC: ['aac', 'aac_fixed'],
   IMA4: ['adpcm_ima_qt'],
   'WMA-VOICE': ['wmavoice'],
+  DTS: ['dca'],
+  TRUEHD: ['truehd'],
+  'AMR-NB': ['amrnb'],
+  'AMR-WB': ['amrwb'],
 };
 
 /** The codecs that no decoder of the list plays, with the decoders that would; a codec that needs none is never in it */
