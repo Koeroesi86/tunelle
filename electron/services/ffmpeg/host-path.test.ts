@@ -1,0 +1,69 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { chosenFfmpegPath, hostPathOf } from './host-path';
+
+const bus = vi.hoisted(() => ({ invoke: vi.fn() }));
+const stat = vi.hoisted(() => vi.fn());
+
+vi.mock('@homebridge/dbus-native', () => ({ sessionBus: () => bus }));
+vi.mock('fs/promises', () => ({ stat }));
+
+const portal = '/run/user/1000/doc/abc123/ffmpeg';
+const answer = (reply: unknown, error: { name: string; message: string } | null = null) =>
+  bus.invoke.mockImplementation((_message, callback) => callback(error, reply));
+
+describe('hostPathOf', () => {
+  beforeEach(() => {
+    bus.invoke.mockReset();
+    stat.mockReset();
+    vi.stubEnv('FLATPAK_ID', 'org.example.App');
+  });
+
+  it('asks the portal with the NUL terminated path and reads the host path', async () => {
+    answer([[Buffer.from(`${portal}\0`), Buffer.from('/home/user/bin/ffmpeg\0')]]);
+    await expect(hostPathOf(portal)).resolves.toBe('/home/user/bin/ffmpeg');
+    expect(bus.invoke.mock.calls[0]?.[0]).toMatchObject({ member: 'GetHostPaths', signature: 'aay', body: [[Buffer.from(`${portal}\0`)]] });
+  });
+
+  it('asks nothing outside a Flatpak or for a path that is not the portal`s', async () => {
+    await expect(hostPathOf('/home/user/bin/ffmpeg')).resolves.toBeUndefined();
+    vi.stubEnv('FLATPAK_ID', '');
+    await expect(hostPathOf(portal)).resolves.toBeUndefined();
+    expect(bus.invoke).not.toHaveBeenCalled();
+  });
+
+  it('has no host path when the portal is older, fails or sends something else', async () => {
+    answer(undefined, { name: 'org.freedesktop.DBus.Error.UnknownMethod', message: 'no' });
+    await expect(hostPathOf(portal)).resolves.toBeUndefined();
+    answer([[Buffer.from('/run/user/1000/doc/other/x\0'), Buffer.from('/x\0')]]);
+    await expect(hostPathOf(portal)).resolves.toBeUndefined();
+    answer('nothing');
+    await expect(hostPathOf(portal)).resolves.toBeUndefined();
+    bus.invoke.mockImplementation(() => {
+      throw new Error('no bus');
+    });
+    await expect(hostPathOf(portal)).resolves.toBeUndefined();
+  });
+});
+
+describe('chosenFfmpegPath', () => {
+  beforeEach(() => {
+    bus.invoke.mockReset();
+    stat.mockReset();
+    vi.stubEnv('FLATPAK_ID', 'org.example.App');
+    answer([[Buffer.from(`${portal}\0`), Buffer.from('/home/user/bin/ffmpeg\0')]]);
+  });
+
+  it('is the host path when the sandbox sees that file, so ffprobe beside it is found', async () => {
+    stat.mockResolvedValue({ isFile: () => true });
+    await expect(chosenFfmpegPath(portal)).resolves.toBe('/home/user/bin/ffmpeg');
+  });
+
+  it('stays the path of the dialog when the sandbox does not see the host path', async () => {
+    stat.mockRejectedValue(new Error('ENOENT'));
+    await expect(chosenFfmpegPath(portal)).resolves.toBe(portal);
+  });
+
+  it('is the path itself outside the portal', async () => {
+    await expect(chosenFfmpegPath('/opt/ffmpeg')).resolves.toBe('/opt/ffmpeg');
+  });
+});

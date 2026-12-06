@@ -19,6 +19,10 @@ declare module '@homebridge/dbus-native' {
     exportInterface: (implementation: object, path: string, description: InterfaceDescription) => void;
     requestName: (name: string, flags: number, callback: (error: { name: string; message: string } | null, reply?: number) => void) => void;
     sendSignal: (path: string, iface: string, name: string, signature: string, args: unknown[]) => void;
+    invoke: (
+      message: { path: string; destination: string; interface: string; member: string; signature?: string; body?: unknown[] },
+      callback: (error: { name: string; message: string } | null, reply?: unknown) => void
+    ) => void;
   }
 
   export function sessionBus(): MessageBus;
