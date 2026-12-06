@@ -52,6 +52,13 @@ Seen on Linux with the built app (2026-11-27):
 - **Cause:** `context.ts` reported "not playing" for the `error` event, so the second failure found a paused player and did not skip. By the code, the same report also cancelled the reconnect of a station after an `error`; that was not seen in the app.
 - **Check:** `e2e/functional/broken-files.spec.ts` after `npm run build`. To see the events, add capturing listeners for `error`, `pause` and `play` on `document` from the test and print `element.error.message`.
 
+## The gapless hand-off that does not complete
+
+- **Symptom:** the track ended and nothing followed, or the next track overlapped the end of one that had stalled.
+- **Cause:** the standby element's `play()` can stay pending (re-buffering, a throttled hidden window) without rejecting, and while the hand-off is marked as started the end of the playing track waits for the standby `playing` event. The start was also timed once from `currentTime`, so a stall of the playing element made it too early.
+- **What the code does:** `use-gapless-audio.ts` gives up a hand-off whose `play()` has not played after 2 s (the standby is paused and its source dropped, the usual end of the track follows), and a `waiting` event of the playing element cancels the timed start, which `playing` sets again.
+- **How to check:** the two tests of the hand-off in `AudioComponent.test.tsx` (a pending play, a stall before the start). Found by reading the code, not seen in the app.
+
 ## The tests of the real app
 
 | What | Test |
