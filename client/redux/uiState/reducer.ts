@@ -301,7 +301,13 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         : { ...state, nowPlaying: state.nowPlaying.toSpliced(from, 1).toSpliced(to, 0, track) };
     }
     case 'REMOVE_FROM_QUEUE':
-      return state.nowPlaying[action.payload.index] ? { ...state, nowPlaying: state.nowPlaying.filter((_, index) => index !== action.payload.index) } : state;
+      return state.nowPlaying[action.payload.index]
+        ? {
+            ...state,
+            nowPlaying: state.nowPlaying.filter((_, index) => index !== action.payload.index),
+            playNext: state.playNext.filter((path) => path !== state.nowPlaying[action.payload.index]?.path),
+          }
+        : state;
     case 'PLAY_TRACK':
       // the position of the previous song would seek the new one to its end
       return {
