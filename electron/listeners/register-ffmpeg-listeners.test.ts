@@ -33,7 +33,7 @@ vi.mock('../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi
 vi.mock('../language', () => ({ getMainTranslator: () => ({ t: (key: string) => key }) }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
-const status = { usable: true, added: [], records: [], fromEnvironment: false };
+const status = { usable: true, added: [], records: [], fromEnvironment: false, store: false };
 
 describe('registerFfmpegListeners', () => {
   const send = vi.fn();
@@ -97,6 +97,14 @@ describe('registerFfmpegListeners', () => {
     listeners.get('FFMPEG_OPEN_DOWNLOAD')?.(event, 'https://evil.example');
 
     expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://ffmpeg.org/download.html');
+  });
+
+  it('opens no page in the Store build, which does not offer to download an ffmpeg', () => {
+    vi.stubGlobal('process', Object.assign(Object.create(process), { windowsStore: true }));
+    listeners.get('FFMPEG_OPEN_DOWNLOAD')?.(event);
+    vi.unstubAllGlobals();
+
+    expect(openExternal).not.toHaveBeenCalled();
   });
 
   it('copies the command of the host permission, never a text of the page', () => {

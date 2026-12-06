@@ -19,8 +19,9 @@ const runtimeStatus = async (enabled: boolean): Promise<FfmpegStatus['runtime']>
 export const ffmpegStatus = async (): Promise<FfmpegStatus> => {
   const { path, records, useRuntime } = readFfmpegState();
   const chosen = customFfmpegPath();
+  const store = process.windowsStore === true;
   const runtime = await runtimeStatus(useRuntime);
-  if (!chosen) return { usable: true, added: [], records, runtime, fromEnvironment: false };
+  if (!chosen) return { usable: true, added: [], records, runtime, fromEnvironment: false, store };
 
   const [probe, bundled] = await Promise.all([probeFfmpeg(chosen, customOnHost()), bundledDecoders()]);
   return {
@@ -34,5 +35,6 @@ export const ffmpegStatus = async (): Promise<FfmpegStatus> => {
     records,
     runtime,
     fromEnvironment: path === undefined,
+    store,
   };
 };

@@ -38,6 +38,8 @@ export const ffmpegStatusSchema = z.object({
   runtime: ffmpegRuntimeSchema.optional(),
   /** The environment variable of the tests sets the path, not the user */
   fromEnvironment: z.boolean(),
+  /** The Microsoft Store build: the policy lets the app not offer to download or install ffmpeg, so the page shows no way to get one */
+  store: z.boolean(),
 });
 
 /** An ffmpeg that the search found on the system and probed; the user chooses one by its number */

@@ -56,7 +56,7 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry, index }) => entry.path !== status.path && index !== suggestedIndex);
 
-  const { path, version, usable, reason, detail, added, records, runtime, fromEnvironment } = status;
+  const { path, version, usable, reason, detail, added, records, runtime, fromEnvironment, store } = status;
   const addedText = (decoders: string[]) => (decoders.length > 0 ? t('ffmpeg.added', { decoders: decoders.join(', ') }) : t('ffmpeg.addedNone'));
   const addedBlock = (decoders: string[]) =>
     decoders.length <= inlineDecoders ? (
@@ -128,7 +128,7 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
       </div>
 
       {detected && detected.length === 0 && <div className={style.line}>{t('ffmpeg.detectedNone')}</div>}
-      {detected && detected.length === 0 && !path && (
+      {detected && detected.length === 0 && !path && !store && (
         <div className={style.suggestion}>
           <div className={style.rowTitle}>{t('ffmpeg.install.title')}</div>
           <div className={style.itemText}>{t(installKey(runtime !== undefined))}</div>

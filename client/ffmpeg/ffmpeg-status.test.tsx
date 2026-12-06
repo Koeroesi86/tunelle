@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setBackend } from '../backend/backend';
 import { useFfmpegStatus } from './ffmpeg-status';
 
-const status = { usable: true, added: ['aac'], records: [], fromEnvironment: false };
+const status = { usable: true, added: ['aac'], records: [], fromEnvironment: false, store: false };
 
 describe('useFfmpegStatus', () => {
   const send = vi.fn();

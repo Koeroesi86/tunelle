@@ -22,10 +22,18 @@ describe('ffmpegStatus', () => {
     vi.mocked(runtimeFfmpeg).mockReturnValue(undefined);
   });
 
+  it.each([true, false])('says whether this is the Store build (%s), where the page offers no download', async (store) => {
+    vi.mocked(customFfmpegPath).mockReturnValue(undefined);
+    vi.stubGlobal('process', Object.assign(Object.create(process), { windowsStore: store }));
+
+    expect(await ffmpegStatus()).toEqual(expect.objectContaining({ store }));
+    vi.unstubAllGlobals();
+  });
+
   it('has no path while the bundled ffmpeg is used', async () => {
     vi.mocked(customFfmpegPath).mockReturnValue(undefined);
 
-    expect(await ffmpegStatus()).toEqual({ usable: true, added: [], records: [record], fromEnvironment: false });
+    expect(await ffmpegStatus()).toEqual({ usable: true, added: [], records: [record], fromEnvironment: false, store: false });
   });
 
   it('shows what the Flatpak runtime adds, and does not probe it while the switch is off', async () => {

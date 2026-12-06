@@ -43,5 +43,5 @@ The Windows App Certification Kit (the tests that Partner Center runs on a packa
 
 ## The custom ffmpeg (#656)
 
-The settings (Custom ffmpeg) let the user choose an ffmpeg of their own, also in this build. Our reading of policy 7.20 is that nothing forbids it: the app does not offer to download or install ffmpeg (10.2.3), works without it (the bundled decoder plays everything but AAC), and says that the chosen program is run on the user's files. The Store listing and the certification notes must describe the option; **not done yet**, it is a step before the release. See [the custom ffmpeg](../app/custom-ffmpeg.md).
+The settings (Custom ffmpeg) let the user choose an ffmpeg of their own, also in this build. Our reading of policy 7.20 is that nothing forbids it: the app does not offer to download or install ffmpeg (10.2.3: the status of the settings has `store` from `process.windowsStore`, and then the page shows no install steps and no download button, and the main process opens no page for `FFMPEG_OPEN_DOWNLOAD`; the search for installed programs stays), works without it (the bundled decoder plays everything but AAC), and says that the chosen program is run on the user's files. The Store listing and the certification notes must describe the option; **not done yet**, it is a step before the release. See [the custom ffmpeg](../app/custom-ffmpeg.md).
 
