@@ -29,7 +29,7 @@ export const customFfmpegPath = () => readFfmpegState().path ?? (process.env.TUN
 export const customOnHost = () => readFfmpegState().path !== undefined && readFfmpegState().host;
 
 const usableDecoder = async (kind: Decoder['kind'], ffmpeg: string | undefined, host = false): Promise<Decoder[]> =>
-  ffmpeg && (await probeFfmpeg(ffmpeg, host)).usable ? [{ kind, ffmpeg, ffprobe: siblingFfprobe(ffmpeg), host }] : [];
+  ffmpeg && (await probeFfmpeg(ffmpeg, host)).usable ? [{ kind, ffmpeg, ffprobe: siblingFfprobe(ffmpeg, host), host }] : [];
 
 /** The ffmpeg of the Flatpak runtime, when the user did not turn it off and it passes the probe */
 const runtimeDecoder = () => usableDecoder('runtime', readFfmpegState().useRuntime ? runtimeFfmpeg() : undefined);

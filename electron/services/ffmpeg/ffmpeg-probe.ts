@@ -1,6 +1,6 @@
 import { execFile } from 'child_process';
 import { stat } from 'fs/promises';
-import { dirname, join } from 'path';
+import { dirname, join, posix } from 'path';
 import type { FfmpegReason } from '@shared/ffmpeg/schema';
 import { sampleFlac, sampleSamples } from './ffmpeg-sample';
 import { isNewEnough, parseInputProtocols, parseNames, parseVersion } from './ffmpeg-parse';
@@ -38,8 +38,9 @@ const unusable = (reason: FfmpegReason, detail?: string, version?: string): Ffmp
 
 const exeName = (name: string) => (process.platform === 'win32' ? `${name}.exe` : name);
 
-/** `ffprobe` of the folder of the chosen `ffmpeg` */
-export const siblingFfprobe = (ffmpeg: string) => join(dirname(ffmpeg), exeName('ffprobe'));
+/** `ffprobe` of the folder of the chosen `ffmpeg`; a program of the host is a path of the Linux host, whatever system the app runs on */
+export const siblingFfprobe = (ffmpeg: string, host: boolean) =>
+  host ? posix.join(posix.dirname(ffmpeg), 'ffprobe') : join(dirname(ffmpeg), exeName('ffprobe'));
 
 const run = (program: string, args: string[], host: boolean, input?: Buffer) =>
   new Promise<Buffer>((resolve, reject) => {
@@ -74,7 +75,7 @@ const checkFile = async (ffmpeg: string) => {
   const found = await stat(ffmpeg).catch(() => undefined);
   if (!found?.isFile()) return unusable('missing');
   if (!isExecutable(found.mode)) return unusable('notExecutable');
-  const hasFfprobe = (await stat(siblingFfprobe(ffmpeg)).catch(() => undefined))?.isFile();
+  const hasFfprobe = (await stat(siblingFfprobe(ffmpeg, false)).catch(() => undefined))?.isFile();
   return hasFfprobe ? undefined : unusable('noFfprobe');
 };
 
@@ -95,7 +96,7 @@ const inspect = async (ffmpeg: string, host: boolean): Promise<FfmpegProbe> => {
   ];
   if (missing.length > 0) return unusable('lacksFeature', missing.join(', '), parsed.version);
   if (!(await decodesSample(ffmpeg, host))) return unusable('wrongSamples', undefined, parsed.version);
-  await text(siblingFfprobe(ffmpeg), ['-version'], host);
+  await text(siblingFfprobe(ffmpeg, host), ['-version'], host);
 
   return { usable: true, version: parsed.version, decoders: names.decoders, demuxers: parseNames(demuxers) };
 };
