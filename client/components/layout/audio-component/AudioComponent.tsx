@@ -323,7 +323,10 @@ const AudioComponent = ({
           onPause={(event) => gapless.handlePause(index, event)}
           onError={() => handleError(index)}
           onPlaying={() => handlePlaying(index)}
-          onWaiting={() => handleStall(index)}
+          onWaiting={() => {
+            gapless.handleWaiting(index);
+            handleStall(index);
+          }}
           onTimeUpdate={(event) => {
             gapless.handleTimeUpdate(index);
             if (!gapless.isActive(index)) return;

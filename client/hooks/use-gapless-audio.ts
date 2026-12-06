@@ -9,6 +9,9 @@ import { useLatest } from './use-latest';
 /** HAVE_FUTURE_DATA: the element can play on without waiting */
 const canPlayOn = 3;
 
+/** How long the standby element may take from its call to play to playing, before the handoff is given up (docs/app/playback-failures.md) */
+const pendingHandoffLimit = 2000;
+
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
 interface GaplessAudioOptions {
@@ -33,6 +36,7 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
   // the source the standby element took over with, as the current song of the state follows a moment later
   const swappedTo = useRef<string | undefined>(undefined);
   const handoffTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // set from the call to play of the standby element until it plays
   const handoffStartedAt = useRef<number | undefined>(undefined);
   const leadMeter = useRef(createLeadMeter());
@@ -45,6 +49,8 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
   const cancelHandoff = () => {
     clearTimeout(handoffTimer.current);
     handoffTimer.current = undefined;
+    clearTimeout(pendingTimer.current);
+    pendingTimer.current = undefined;
     if (handoffStartedAt.current === undefined) return;
 
     handoffStartedAt.current = undefined;
@@ -85,6 +91,8 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
   };
 
   const failHandoff = () => {
+    clearTimeout(pendingTimer.current);
+    pendingTimer.current = undefined;
     handoffStartedAt.current = undefined;
     // the playing track ended while the standby element started: nothing else steps on, so the usual end follows
     if (activeElement()?.ended) handleEnded(active.current);
@@ -98,6 +106,13 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
     if (!node || !loaded.current[index] || node.readyState < canPlayOn) return;
 
     handoffStartedAt.current = performance.now();
+    // a play that stays pending (re-buffering, a throttled window) would leave the end of the playing track waiting for it for good
+    pendingTimer.current = setTimeout(() => {
+      pendingTimer.current = undefined;
+      node.pause();
+      loaded.current[index] = undefined;
+      failHandoff();
+    }, pendingHandoffLimit);
     node.play().catch((err) => {
       if (isAbort(err)) return;
 
@@ -124,6 +139,8 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
     const node = elements.current[index];
     if (startedAt === undefined || !node) return;
 
+    clearTimeout(pendingTimer.current);
+    pendingTimer.current = undefined;
     handoffStartedAt.current = undefined;
     leadMeter.current.record((performance.now() - startedAt) / 1000);
     active.current = index;
@@ -190,6 +207,13 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
       preloadNext();
       scheduleHandoff();
       return true;
+    },
+    /** The playing element stalls: the start that was timed for its position is too early now, and it is timed again when it plays */
+    handleWaiting: (index: number) => {
+      if (!isActive(index) || handoffStartedAt.current !== undefined) return;
+
+      clearTimeout(handoffTimer.current);
+      handoffTimer.current = undefined;
     },
     handleTimeUpdate: (index: number) => isActive(index) && scheduleHandoff(),
     // the end of a track pauses it as well, and that is no reason to stop the next track from starting
