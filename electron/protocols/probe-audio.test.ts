@@ -43,6 +43,8 @@ describe('probeAudio', () => {
 
   it.each([
     ['an answer that is not JSON', 'nope'],
+    ['no channels', stream({ channels: 0 })],
+    ['a rate of 0', stream({ sample_rate: '0' })],
     ['an answer without a stream', JSON.stringify({ streams: [] })],
   ])('returns undefined for %s', async (_name, stdout) => {
     answer(null, stdout);

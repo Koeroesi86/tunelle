@@ -175,6 +175,7 @@ const leave = (key: string, job: Job, measured: boolean) => {
 export const stopDecodes = () => jobs.forEach((job, key) => cancel(key, job));
 
 /** What ffprobe said of each file that was asked about, so the ranges of a track do not ask again */
+const maxProbed = 500;
 const probedFiles = new Map<string, Awaited<ReturnType<typeof probeFormat>>>();
 
 /** Only the file tells whether 32 bit samples are floats, and how deep ALAC in CAF is for a track that was stored before the scan read it */
@@ -184,6 +185,8 @@ const askFile = async (source: string, version: string, format: Format) => {
   if (!needsProbe(format)) return undefined;
   const found = probedFiles.get(version) ?? (await probeFormat(source));
   if (found) probedFiles.set(version, found);
+  // the oldest answer goes first: the map would grow with every file that is played
+  if (probedFiles.size > maxProbed) probedFiles.delete(probedFiles.keys().next().value ?? '');
   return found;
 };
 
