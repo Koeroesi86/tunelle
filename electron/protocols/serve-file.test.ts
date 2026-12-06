@@ -18,4 +18,10 @@ describe('serveFile', () => {
     expect(stat).toHaveBeenLastCalledWith(file);
     expect(fileURLToPath(String(vi.mocked(net.fetch).mock.lastCall?.[0]))).toBe(file);
   });
+
+  it('answers 404 when the file can not be read after the check', async () => {
+    vi.mocked(net.fetch).mockResolvedValueOnce(new Response('gone', { status: 404 }));
+
+    expect((await serveFile('/music/a.m4a', new Request('tunelle://app/track'))).status).toBe(404);
+  });
 });

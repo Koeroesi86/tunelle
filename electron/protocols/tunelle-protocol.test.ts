@@ -78,6 +78,12 @@ describe('the tunelle protocol', () => {
     expect((await ask('/', { method: 'OPTIONS' })).status).toBe(204);
   });
 
+  it('passes the method of the request on to the track route, so a HEAD can be told from a GET', async () => {
+    await ask('/track?path=%2Fm%2Fa.flac', { method: 'HEAD' });
+
+    expect(vi.mocked(serveTrack).mock.calls[0][2]).toMatchObject({ method: 'HEAD' });
+  });
+
   it('serves the audio and the cover of a track of a server by its path, and nothing else of it', async () => {
     const path = 'subsonic:5f6a1c1e-7d1c-4c3e-9d3b-2f7a7f0a1b11:42';
 

@@ -32,7 +32,7 @@ export const serveFile = async (filePath: string, request: RouteRequest, headers
   const file = await net
     .fetch(pathToFileURL(filePath).href, { headers: bounds ? { range: `bytes=${bounds.start}-${bounds.end}` } : {} })
     .catch(() => undefined);
-  if (!file) return notFound();
+  if (!file?.ok) return notFound();
 
   const responseHeaders = {
     'Content-Type': mimeType.contentType(path.extname(filePath)) || 'application/octet-stream',

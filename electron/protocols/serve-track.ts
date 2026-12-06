@@ -16,7 +16,9 @@ export const serveTrack = async (database: Database | undefined, filePath: strin
   const track =
     (database && filePath ? await findPlayableTrack(database, filePath) : undefined) ??
     (opened && { path: opened.path, codec: opened.codec ?? null, bitDepth: opened.bitDepth ?? null });
-  return track ? servePlayable(track, request) : notFound();
+  if (!track) return notFound();
+  // a HEAD asks for the headers only, so nothing is decoded for it
+  return request.method === 'HEAD' ? new Response(undefined, { headers: { 'Accept-Ranges': 'bytes' } }) : servePlayable(track, request);
 };
 
 /** A file that may need decoding, served with the range of the request: decoded as it is read when its length is known, or whole first */
