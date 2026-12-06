@@ -10,7 +10,7 @@ export const ffmpegRecordSchema = z.object({
 });
 
 /** Why a binary is not used; the page words each in its language */
-const ffmpegReasonSchema = z.enum(['missing', 'notExecutable', 'noProbe', 'tooOld', 'lacksFeature', 'wrongSamples', 'noFfprobe', 'timeout']);
+const ffmpegReasonSchema = z.enum(['missing', 'notExecutable', 'noProbe', 'tooOld', 'lacksFeature', 'wrongSamples', 'noFfprobe', 'timeout', 'noHostAccess']);
 
 /** The ffmpeg of the Flatpak runtime: only in a Flatpak, and whether the user allows it */
 const ffmpegRuntimeSchema = z.object({
@@ -25,6 +25,8 @@ const ffmpegRuntimeSchema = z.object({
 /** What the settings show of the chosen binary, sent by the main process; the page never sends a path */
 export const ffmpegStatusSchema = z.object({
   path: z.string().optional(),
+  /** The program is on the host and runs through `flatpak-spawn` */
+  host: z.boolean().optional(),
   version: z.string().optional(),
   usable: z.boolean(),
   reason: ffmpegReasonSchema.optional(),

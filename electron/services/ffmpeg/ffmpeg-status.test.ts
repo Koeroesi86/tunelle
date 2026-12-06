@@ -5,7 +5,11 @@ import { readFfmpegState } from './ffmpeg-state';
 import { ffmpegStatus } from './ffmpeg-status';
 import { runtimeFfmpeg } from './flatpak-runtime';
 
-vi.mock('../../protocols/ffmpeg-program', () => ({ customFfmpegPath: vi.fn(), bundledDecoder: () => ({ ffmpeg: '/bundled/ffmpeg' }) }));
+vi.mock('../../protocols/ffmpeg-program', () => ({
+  customFfmpegPath: vi.fn(),
+  customOnHost: () => false,
+  bundledDecoder: () => ({ ffmpeg: '/bundled/ffmpeg' }),
+}));
 vi.mock('./ffmpeg-probe', () => ({ probeFfmpeg: vi.fn() }));
 vi.mock('./ffmpeg-state', () => ({ readFfmpegState: vi.fn() }));
 vi.mock('./flatpak-runtime', () => ({ runtimeFfmpeg: vi.fn() }));
@@ -14,7 +18,7 @@ const record = { codec: 'AAC', kind: 'failed' as const, count: 1, tracks: ['/a.m
 
 describe('ffmpegStatus', () => {
   beforeEach(() => {
-    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [record], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, host: false, records: [record], useRuntime: true });
     vi.mocked(runtimeFfmpeg).mockReturnValue(undefined);
   });
 
@@ -37,14 +41,14 @@ describe('ffmpegStatus', () => {
     expect((await ffmpegStatus()).runtime).toEqual({ enabled: true, version: '7.1', usable: true, reason: undefined, added: ['aac'] });
 
     vi.mocked(probeFfmpeg).mockClear();
-    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [], useRuntime: false });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, host: false, records: [], useRuntime: false });
 
     expect((await ffmpegStatus()).runtime).toEqual({ enabled: false, usable: false, added: [] });
     expect(probeFfmpeg).not.toHaveBeenCalled();
   });
 
   it('shows the decoders that the chosen binary adds to the bundled one', async () => {
-    vi.mocked(readFfmpegState).mockReturnValue({ path: '/u/ffmpeg', records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: '/u/ffmpeg', host: false, records: [], useRuntime: true });
     vi.mocked(customFfmpegPath).mockReturnValue('/u/ffmpeg');
     vi.mocked(probeFfmpeg).mockImplementation(async (file) => ({
       usable: true,

@@ -9,6 +9,8 @@ export interface Decoder {
   kind: 'custom' | 'bundled' | 'runtime';
   ffmpeg: string;
   ffprobe: string;
+  /** Runs on the host with `flatpak-spawn --host` */
+  host: boolean;
 }
 
 /** The bundled `ffmpeg` or `ffprobe`: in the resources of the packaged app, in `.cache/ffmpeg` (`npm run ffmpeg`) next to `out/` otherwise. See docs/development/ffmpeg-build.md */
@@ -18,16 +20,23 @@ export const ffmpegProgram = (name: 'ffmpeg' | 'ffprobe' = 'ffmpeg') =>
     process.platform === 'win32' ? `${name}.exe` : name
   );
 
-export const bundledDecoder = (): Decoder => ({ kind: 'bundled', ffmpeg: ffmpegProgram(), ffprobe: ffmpegProgram('ffprobe') });
+export const bundledDecoder = (): Decoder => ({ kind: 'bundled', ffmpeg: ffmpegProgram(), ffprobe: ffmpegProgram('ffprobe'), host: false });
 
 /** The path of the user; `TUNELLE_FFMPEG` is for tests and counts only when none is set */
 export const customFfmpegPath = () => readFfmpegState().path ?? (process.env.TUNELLE_FFMPEG || undefined);
 
-const usableDecoder = async (kind: Decoder['kind'], ffmpeg: string | undefined): Promise<Decoder[]> =>
-  ffmpeg && (await probeFfmpeg(ffmpeg)).usable ? [{ kind, ffmpeg, ffprobe: siblingFfprobe(ffmpeg) }] : [];
+/** Whether the path of the user is on the host */
+export const customOnHost = () => readFfmpegState().path !== undefined && readFfmpegState().host;
+
+const usableDecoder = async (kind: Decoder['kind'], ffmpeg: string | undefined, host = false): Promise<Decoder[]> =>
+  ffmpeg && (await probeFfmpeg(ffmpeg, host)).usable ? [{ kind, ffmpeg, ffprobe: siblingFfprobe(ffmpeg, host), host }] : [];
 
 /** The ffmpeg of the Flatpak runtime, when the user did not turn it off and it passes the probe */
 const runtimeDecoder = () => usableDecoder('runtime', readFfmpegState().useRuntime ? runtimeFfmpeg() : undefined);
 
 /** The decoders in the order they are tried: the binary of the user when it passes the probe, the bundled one, then the Flatpak runtime's. See docs/app/custom-ffmpeg.md */
-export const decoders = async (): Promise<Decoder[]> => [...(await usableDecoder('custom', customFfmpegPath())), bundledDecoder(), ...(await runtimeDecoder())];
+export const decoders = async (): Promise<Decoder[]> => [
+  ...(await usableDecoder('custom', customFfmpegPath(), customOnHost())),
+  bundledDecoder(),
+  ...(await runtimeDecoder()),
+];

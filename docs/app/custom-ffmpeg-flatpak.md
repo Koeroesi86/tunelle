@@ -10,3 +10,12 @@ Options B and C of section 7 of issue [#656](https://github.com/Koeroesi86/tunel
 - The page never sends a path, as in every build.
 
 **Not verified:** no real Flatpak run. The reply of `GetHostPaths` is read as `a{ayay}` from the portal's documentation, the test sends that shape. Whether a binary can be run from the portal's folder, and a dynamic build with its libraries, need a real sandbox.
+
+## Option C: a program of the host with `flatpak-spawn --host`
+
+- When the host path of the chosen file is not seen by the sandbox, `chosenFfmpeg` stores it with `host: true` (`custom-ffmpeg.json`). `Decoder.host` and `probeFfmpeg(path, host)` carry it, and every start goes through `launch` (`host-launch.ts`): `flatpak-spawn --host --watch-bus <program> <args>`. `ffprobe` is the one in the same host folder. `--watch-bus` ends the host process when the app goes away, as `SIGKILL` of the radio decoder can not be forwarded (#601).
+- Without the permission the probe says `noHostAccess` and the settings say that the permission lets the app run any command on the host, and show the command: `flatpak override --user --talk-name=org.freedesktop.Flatpak <FLATPAK_ID>`. The manifest has no new entry, and the user gives the permission, which lets the app run any host command. Choosing the file is the user's step; nothing is detected on the host.
+- The input and output paths are the same on the host only where the sandbox maps them so (music folders given by permission, the cache in `~/.var/app/<id>/`).
+- The file is not looked at with `stat` (the sandbox can not see it): a wrong path shows as `noProbe`.
+
+**Not verified for C:** `flatpak-spawn` with stdin and stdout pipes, exit codes, that `--watch-bus` ends the host process, and the paths of cache and music on the host. No real Flatpak was run; the unit tests mock `execFile`. The Hungarian text of `ffmpeg.reason.noHostAccess` is missing, so it shows in English.

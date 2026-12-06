@@ -66,7 +66,7 @@ describe('registerFfmpegListeners', () => {
     showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/usr/bin/ffmpeg'] });
     await run('FFMPEG_CHOOSE');
 
-    expect(chooseFfmpegPath).toHaveBeenCalledWith('/usr/bin/ffmpeg');
+    expect(chooseFfmpegPath).toHaveBeenCalledWith('/usr/bin/ffmpeg', false);
     expect(showOpenDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'ffmpeg.chooseTitle', properties: ['openFile'] }));
   });
 

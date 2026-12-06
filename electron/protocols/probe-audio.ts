@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { logError } from '../utils/log-error';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
+import { launch } from '../services/ffmpeg/host-launch';
 import { noteFailure, noteFallback } from './decode-fallback';
 import { toCodecName, toProbedFormat } from '../utils/codec-name';
 
@@ -53,15 +54,15 @@ const trackSchema = z.object({
 /** What one ffprobe says of the first audio stream, in the shape of the schema; undefined when it fails or says something else */
 const probeWith = <Schema extends z.ZodType>(decoder: Decoder, source: string, entries: string, schema: Schema) =>
   new Promise<z.output<Schema> | undefined>((resolve) => {
-    execFile(
+    const [command, args] = launch(
       decoder.ffprobe,
       ['-v', 'error', ...inputSafety(), '-select_streams', 'a:0', '-show_entries', entries, '-of', 'json', source],
-      { windowsHide: true, timeout: 20000 },
-      (error, stdout) => {
-        if (error) logError(error);
-        resolve(error ? undefined : schema.safeParse(safeJson(stdout)).data);
-      }
+      decoder.host
     );
+    execFile(command, args, { windowsHide: true, timeout: 20000 }, (error, stdout) => {
+      if (error) logError(error);
+      resolve(error ? undefined : schema.safeParse(safeJson(stdout)).data);
+    });
   });
 
 const probeEach = async <Schema extends z.ZodType>(

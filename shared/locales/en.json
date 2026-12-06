@@ -654,6 +654,7 @@
   "ffmpeg.reason.wrongSamples": "a test file did not decode to the right samples.",
   "ffmpeg.reason.noFfprobe": "ffprobe is not in the same folder.",
   "ffmpeg.reason.timeout": "it took too long to answer.",
+  "ffmpeg.reason.noHostAccess": "it is a program of the host, and Tunelle may not run host programs yet. This permission lets Tunelle run any command on your computer, so give it only if you trust this app. To give it, run this once in a terminal and restart Tunelle: {detail}",
   "ffmpeg.added": "Decoders it adds to the bundled ffmpeg: {decoders}",
   "ffmpeg.addedNone": "It adds no decoder to the bundled ffmpeg.",
   "ffmpeg.records": "Since it was chosen",

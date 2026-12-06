@@ -68,7 +68,7 @@ describe('decodeStream', () => {
   beforeEach(() => {
     vi.mocked(decoders)
       .mockReset()
-      .mockResolvedValue([{ kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe' }]);
+      .mockResolvedValue([{ kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe', host: false }]);
     vi.mocked(spawn).mockReset();
     vi.mocked(logError).mockReset();
   });
@@ -186,8 +186,8 @@ describe('decodeStream', () => {
 
   it('gives the next decoder the bytes the first one had when it fails before its audio', async () => {
     vi.mocked(decoders).mockResolvedValue([
-      { kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe' },
-      { kind: 'custom', ffmpeg: 'ffmpeg-custom', ffprobe: 'ffprobe' },
+      { kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe', host: false },
+      { kind: 'custom', ffmpeg: 'ffmpeg-custom', ffprobe: 'ffprobe', host: false },
     ]);
     const first = fakeFfmpeg();
     const second = fakeFfmpeg();

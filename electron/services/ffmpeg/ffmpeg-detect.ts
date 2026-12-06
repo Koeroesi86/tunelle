@@ -33,7 +33,7 @@ export const detectFfmpegs = async (): Promise<DetectedFfmpeg[]> => {
   const files = await Promise.all(folders.map((folder) => existing(join(folder, programName()))));
   const own = await Promise.all([bundledDecoder().ffmpeg, customFfmpegPath()].map((file) => (file ? existing(file) : undefined)));
   const paths = [...new Set(files)].filter((file): file is string => file !== undefined && !own.includes(file));
-  const [probes, bundled] = await Promise.all([Promise.all(paths.map(probeFfmpeg)), probeFfmpeg(bundledDecoder().ffmpeg)]);
+  const [probes, bundled] = await Promise.all([Promise.all(paths.map((path) => probeFfmpeg(path))), probeFfmpeg(bundledDecoder().ffmpeg)]);
   found = paths;
   return paths.map((path, index) => ({
     path,

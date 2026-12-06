@@ -12,8 +12,8 @@ const probeOf = (names: Record<string, string[]>) =>
 describe('missingCodecDecoders', () => {
   beforeEach(() => {
     vi.mocked(decoders).mockResolvedValue([
-      { kind: 'custom', ffmpeg: '/own/ffmpeg', ffprobe: '/own/ffprobe' },
-      { kind: 'bundled', ffmpeg: '/app/ffmpeg', ffprobe: '/app/ffprobe' },
+      { kind: 'custom', ffmpeg: '/own/ffmpeg', ffprobe: '/own/ffprobe', host: false },
+      { kind: 'bundled', ffmpeg: '/app/ffmpeg', ffprobe: '/app/ffprobe', host: false },
     ]);
   });
 

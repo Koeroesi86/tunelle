@@ -13,7 +13,7 @@ const usable = { usable: true, decoders: [], demuxers: [] };
 describe('decoders', () => {
   beforeEach(() => {
     vi.mocked(probeFfmpeg).mockReset();
-    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, host: false, records: [], useRuntime: true });
     vi.unstubAllEnvs();
     vi.stubEnv('FLATPAK_ID', '');
   });
@@ -28,17 +28,17 @@ describe('decoders', () => {
   });
 
   it('puts the chosen binary and the ffprobe of its folder before the bundled one when it passes the probe', async () => {
-    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), host: false, records: [], useRuntime: true });
     vi.mocked(probeFfmpeg).mockResolvedValue(usable);
 
     expect(await decoders()).toEqual([
-      { kind: 'custom', ffmpeg: path.join('/u', 'ffmpeg'), ffprobe: path.join('/u', 'ffprobe') },
+      { kind: 'custom', ffmpeg: path.join('/u', 'ffmpeg'), ffprobe: path.join('/u', 'ffprobe'), host: false },
       expect.objectContaining({ kind: 'bundled' }),
     ]);
   });
 
   it('does not use a chosen binary that fails the probe at all', async () => {
-    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), host: false, records: [], useRuntime: true });
     vi.mocked(probeFfmpeg).mockResolvedValue({ ...usable, usable: false, reason: 'tooOld' });
 
     expect((await decoders()).map(({ kind }) => kind)).toEqual(['bundled']);
@@ -50,7 +50,7 @@ describe('decoders', () => {
 
     expect(await decoders()).toEqual([
       expect.objectContaining({ kind: 'bundled' }),
-      { kind: 'runtime', ffmpeg: '/usr/bin/ffmpeg', ffprobe: path.join('/usr/bin', 'ffprobe') },
+      { kind: 'runtime', ffmpeg: '/usr/bin/ffmpeg', ffprobe: path.join('/usr/bin', 'ffprobe'), host: false },
     ]);
   });
 
@@ -59,17 +59,17 @@ describe('decoders', () => {
     expect((await decoders()).map(({ kind }) => kind)).toEqual(['bundled']);
 
     vi.stubEnv('FLATPAK_ID', 'org.example.App');
-    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [], useRuntime: false });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, host: false, records: [], useRuntime: false });
     expect((await decoders()).map(({ kind }) => kind)).toEqual(['bundled']);
 
-    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: undefined, host: false, records: [], useRuntime: true });
     vi.mocked(probeFfmpeg).mockResolvedValue({ ...usable, usable: false, reason: 'lacksFeature' });
     expect((await decoders()).map(({ kind }) => kind)).toEqual(['bundled']);
   });
 
   it('orders the chosen binary, the bundled one and the runtime', async () => {
     vi.stubEnv('FLATPAK_ID', 'org.example.App');
-    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), host: false, records: [], useRuntime: true });
     vi.mocked(probeFfmpeg).mockResolvedValue(usable);
 
     expect((await decoders()).map(({ kind }) => kind)).toEqual(['custom', 'bundled', 'runtime']);
@@ -80,7 +80,19 @@ describe('decoders', () => {
     vi.mocked(probeFfmpeg).mockResolvedValue(usable);
     expect((await decoders())[0].ffmpeg).toBe(path.join('/env', 'ffmpeg'));
 
-    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), records: [], useRuntime: true });
+    vi.mocked(readFfmpegState).mockReturnValue({ path: path.join('/u', 'ffmpeg'), host: false, records: [], useRuntime: true });
     expect((await decoders())[0].ffmpeg).toBe(path.join('/u', 'ffmpeg'));
+  });
+});
+
+describe('decoders of the host', () => {
+  it('marks the binary of the user as a program of the host, and probes it there', async () => {
+    vi.mocked(readFfmpegState).mockReturnValue({ path: '/home/u/bin/ffmpeg', host: true, records: [], useRuntime: true });
+    vi.mocked(probeFfmpeg).mockResolvedValue(usable);
+
+    const [custom] = await decoders();
+
+    expect(custom).toEqual({ kind: 'custom', ffmpeg: '/home/u/bin/ffmpeg', ffprobe: path.join('/home/u/bin', 'ffprobe'), host: true });
+    expect(probeFfmpeg).toHaveBeenCalledWith('/home/u/bin/ffmpeg', true);
   });
 });

@@ -8,8 +8,8 @@ vi.mock('./ffmpeg-program', () => ({ decoders: vi.fn() }));
 vi.mock('../services/ffmpeg/ffmpeg-state', () => ({ recordFfmpegEvent: vi.fn() }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
-const custom: Decoder = { kind: 'custom', ffmpeg: '/c/ffmpeg', ffprobe: '/c/ffprobe' };
-const bundled: Decoder = { kind: 'bundled', ffmpeg: '/b/ffmpeg', ffprobe: '/b/ffprobe' };
+const custom: Decoder = { kind: 'custom', ffmpeg: '/c/ffmpeg', ffprobe: '/c/ffprobe', host: false };
+const bundled: Decoder = { kind: 'bundled', ffmpeg: '/b/ffmpeg', ffprobe: '/b/ffprobe', host: false };
 const subject = { codec: 'AAC', track: '/a.m4a' };
 
 describe('decodeWithFallback', () => {
