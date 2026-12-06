@@ -178,6 +178,47 @@ jobs:
             test-results
           if-no-files-found: ignore
 
+  # the ffmpeg that Ubuntu 24.04 ships (6.1, the oldest that the custom ffmpeg is meant for) as the binary of the user, beside the bundled one (docs/app/custom-ffmpeg-tested.md)
+  distro-ffmpeg:
+    name: Custom ffmpeg of Ubuntu 24.04
+    needs: ffmpeg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ./.github/actions/install-dependencies
+      - uses: ./.github/actions/restore-ffmpeg
+        with:
+          platform: linux
+          arch: x64
+      - name: Install the ffmpeg of the distribution
+        timeout-minutes: 15
+        run: |
+          install() { sudo timeout 10m apt-get install -y -o Acquire::Retries=3 ffmpeg; }
+          install || { sudo timeout 10m apt-get update && install; }
+          ffmpeg -version | head -1
+          ffmpeg -version | grep -q '^ffmpeg version 6\.1' || { echo "::error::Ubuntu 24.04 no longer ships ffmpeg 6.1, update docs/app/custom-ffmpeg-tested.md"; exit 1; }
+      # the binary alone: the tests below also pass when it fails and the bundled one takes the track
+      - name: Decode every fixture with it alone
+        run: |
+          failed=0
+          while IFS= read -r file; do
+            /usr/bin/ffmpeg -nostdin -v error -i "$file" -map 0:a:0 -f null - || { echo "::error file=${file}::the ffmpeg of the distribution can not decode it"; failed=1; }
+          done < <(find e2e/fixtures -type f ! -path '*/noise/*' \( -name '*.flac' -o -name '*.m4a' -o -name '*.mp3' -o -name '*.mp2' -o -name '*.ac3' -o -name '*.opus' -o -name '*.ogg' -o -name '*.wav' -o -name '*.w64' -o -name '*.caf' -o -name '*.aif*' -o -name '*.ape' -o -name '*.wv' -o -name '*.wma' -o -name '*.mka' -o -name '*.dsf' -o -name '*.dff' -o -name '*.shn' \))
+          exit "${failed}"
+      - name: Integration tests with it as the binary of the user
+        timeout-minutes: 15
+        env:
+          TUNELLE_FFMPEG: /usr/bin/ffmpeg
+          TUNELLE_NETWORK_FFMPEG: /usr/bin/ffmpeg
+        run: npm run test:integration -- electron/protocols electron/services/ffmpeg
+
   # axe (docs/development/accessibility.md): on Linux only and beside the other jobs, so the end to end tests of every system stay as short as they are
   accessibility:
     name: Accessibility (axe)
