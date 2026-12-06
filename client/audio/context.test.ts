@@ -422,6 +422,17 @@ describe('audio context', () => {
       expect(node.play).toHaveBeenCalledTimes(1);
     });
 
+    it('writes nothing to the console when an element starts', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const { audio } = await connectPlayable(() => Promise.resolve());
+
+      audio.play();
+      await Promise.resolve();
+
+      expect(log).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
+
     it('does not ask an element that plays or starts again', async () => {
       const { audio, node } = await connectPlayable(() => Promise.resolve(), false);
 
