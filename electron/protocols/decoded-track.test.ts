@@ -9,6 +9,19 @@ import { logError } from '../utils/log-error';
 import { probeFormat } from './probe-audio';
 import { decodeLimitMs } from './decode-policy';
 
+// a binary of the user in front of the bundled one, while `program.custom` is set
+const program = vi.hoisted(() => ({ custom: undefined as string | undefined }));
+vi.mock('./ffmpeg-program', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./ffmpeg-program')>();
+  return {
+    ...original,
+    decoders: async () => [
+      ...(program.custom ? [{ kind: 'custom' as const, ffmpeg: program.custom, ffprobe: '', host: false }] : []),
+      ...(await original.decoders()),
+    ],
+  };
+});
+
 const sizes = vi.hoisted(() => new Map<string, number>());
 const beforeFolder = vi.hoisted(() => vi.fn());
 
@@ -62,6 +75,7 @@ describe('decodeTrack', () => {
     memoryFs.sync.writeFileSync(source, 'dsd');
     sizes.clear();
     vi.mocked(spawn).mockReset();
+    program.custom = undefined;
   });
 
   it('writes the track as a wav into the cache and gives its path', async () => {
@@ -145,6 +159,40 @@ describe('decodeTrack', () => {
     expect(second?.encoder).toEqual(first?.encoder);
     expect(first?.encoder).toContain('pcm_f32le');
     expect(probeFormat).toHaveBeenCalledTimes(2);
+  });
+
+  describe('the binary', () => {
+    const wavpack = { codec: 'WAVPACK', bitDepth: 32 };
+
+    beforeEach(() => {
+      program.custom = '/user/ffmpeg';
+      memoryFs.sync.mkdirSync('/user');
+      memoryFs.sync.writeFileSync('/user/ffmpeg', 'one');
+    });
+
+    it('names the decoded copy by the binary: the same binary gives the same name, another binary another', async () => {
+      const first = await prepareDecode(source, format);
+      const again = await prepareDecode(source, format);
+      memoryFs.sync.writeFileSync('/user/ffmpeg', 'another binary');
+      const changed = await prepareDecode(source, format);
+      program.custom = undefined;
+      const bundled = await prepareDecode(source, format);
+
+      expect(again?.key).toBe(first?.key);
+      expect(changed?.key).not.toBe(first?.key);
+      expect(bundled?.key).not.toBe(first?.key);
+    });
+
+    it('asks ffprobe again about a file when the binary changed', async () => {
+      vi.mocked(probeFormat).mockReset().mockResolvedValue({ codec: 'WAVPACK', bitDepth: 32, float: true });
+
+      await prepareDecode(source, wavpack);
+      await prepareDecode(source, wavpack);
+      memoryFs.sync.writeFileSync('/user/ffmpeg', 'another binary');
+      await prepareDecode(source, wavpack);
+
+      expect(probeFormat).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('does not ask ffprobe about a file of 24 bit', async () => {

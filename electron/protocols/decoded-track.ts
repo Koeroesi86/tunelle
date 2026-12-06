@@ -6,7 +6,7 @@ import { isDecodedCodec, isMixedCodec } from '../utils/is-supported';
 import { logError } from '../utils/log-error';
 import { cacheFolder, makeCacheFolder } from './cache-folder';
 import { cacheLimit, decodeLimitMs } from './decode-policy';
-import { type Decoder } from './ffmpeg-program';
+import { decoderIdentity, decoders, type Decoder } from './ffmpeg-program';
 import { decodeWithFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { launch } from '../services/ffmpeg/host-launch';
@@ -219,7 +219,9 @@ export const prepareDecode = async (
   const stats = await stat(source).catch(() => undefined);
   if (!stats?.isFile()) return undefined;
 
-  const version = `${source}\0${stats.size}\0${stats.mtimeMs}`;
+  // a copy that another binary made is not the copy of this one, and neither is what its ffprobe said
+  const [first] = await decoders();
+  const version = `${source}\0${stats.size}\0${stats.mtimeMs}\0${await decoderIdentity(first)}`;
   const file = await askFile(source, version, format);
   const encoder = toEncoder({ ...format, bitDepth: format.bitDepth ?? file?.bitDepth ?? null }, file?.float);
   const key = createHash('sha256')
