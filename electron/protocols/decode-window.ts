@@ -130,12 +130,15 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
 
   /** Runs ffmpeg from the frame of the first byte that is not held, and takes what it gives from that byte on */
   const decode = async () => {
+    const run = runs;
     const raw = rawFormats[encoder[encoder.length - 1]];
     let held = end % frameSize;
     const first = end - held;
     // the time of a frame: exact for every progressive codec, see docs/app/decoder-windowed.md
     const seek = first > 0 ? ['-ss', (first / frameSize / layout.sampleRate).toFixed(9)] : [];
     available ??= await decoders();
+    // a window that was dropped or stopped while it waited has no ffmpeg to start, and one that started again is run by that start
+    if (run !== runs || state !== 'running') return;
     const decoder = available[attempt];
     const child = spawn(
       decoder.ffmpeg,
