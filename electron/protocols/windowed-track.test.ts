@@ -431,6 +431,18 @@ describe('windowedTrack', () => {
     expect(await again()).toBeUndefined();
   });
 
+  it('leaves a track to the whole decode when starting ffmpeg throws', async () => {
+    const { track, again } = await openTrack();
+    spawnFake.mockImplementation(() => {
+      throw new Error('spawn failed');
+    });
+
+    const bytes = await readAll(track.read(wavHeaderSize, size - 1, new AbortController().signal));
+
+    expect(bytes).toHaveLength(0);
+    expect(await again()).toBeUndefined();
+  });
+
   it('keeps the windows of a track whose ffmpeg fails after the last byte', async () => {
     ffmpeg.code = 1;
     const { track, again } = await openTrack();
