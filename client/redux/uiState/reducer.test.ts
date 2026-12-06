@@ -150,6 +150,14 @@ describe('uiState reducer', () => {
       expect(paths(run({ type: 'REMOVE_FROM_QUEUE', payload: { index: 1 } }, queue))).toEqual(['a', 'c']);
     });
 
+    it('takes a removed track out of playNext, so adding it again does not count it as up next', () => {
+      const waiting = { ...queue, playNext: ['b'] };
+      const removed = run({ type: 'REMOVE_FROM_QUEUE', payload: { index: 1 } }, waiting);
+
+      expect(removed.playNext).toEqual([]);
+      expect(run({ type: 'ADD_TO_QUEUE', payload: { tracks: [track('b')] } }, removed).playNext).toEqual([]);
+    });
+
     it('leaves the queue as it is when there is no track at the index', () => {
       expect(run({ type: 'REMOVE_FROM_QUEUE', payload: { index: 3 } }, queue)).toBe(queue);
     });
