@@ -7,6 +7,7 @@ import { detectedFfmpegPath, detectFfmpegs } from '../services/ffmpeg/ffmpeg-det
 import { chosenFfmpeg } from '../services/ffmpeg/host-path';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
+import rescanLibrary from '../library/scan/rescan-library';
 import { getMainTranslator } from '../language';
 import { logError } from '../utils/log-error';
 import { sendIfAlive } from '../utils/send-if-alive';
@@ -17,6 +18,15 @@ const sendMissing = (sender: WebContents) => missingCodecDecoders().then((codecs
 const sendStatus = async (sender: WebContents) => {
   await ffmpegStatus().then((status) => sendIfAlive(sender, 'FFMPEG_STATUS', status));
   await sendMissing(sender);
+};
+
+/** Applies a change of the binary or the runtime switch; when it gives a codec a decoder, the library is scanned completely, as the files of it were left out before. See docs/app/custom-ffmpeg.md */
+const applyChange = async (sender: WebContents, change: () => void) => {
+  const before = Object.keys(await missingCodecDecoders());
+  change();
+  await sendStatus(sender);
+  const after = Object.keys(await missingCodecDecoders());
+  if (before.some((codec) => !after.includes(codec))) await rescanLibrary(sender, true);
 };
 
 const downloadUrl = 'https://ffmpeg.org/download.html';
@@ -38,8 +48,7 @@ const registerFfmpegListeners = () => {
       .then(async ({ canceled, filePaths: [file] }) => {
         if (canceled || !file) return sendStatus(event.sender);
         const { path, host } = await chosenFfmpeg(file);
-        chooseFfmpegPath(path, host);
-        return sendStatus(event.sender);
+        return applyChange(event.sender, () => chooseFfmpegPath(path, host));
       })
       .catch(logError);
   });
@@ -65,19 +74,16 @@ const registerFfmpegListeners = () => {
   ipcMain.on('FFMPEG_CHOOSE_DETECTED', (event, index: unknown) => {
     const parsed = z.number().int().nonnegative().safeParse(index);
     const path = parsed.success ? detectedFfmpegPath(parsed.data) : undefined;
-    if (path) chooseFfmpegPath(path);
-    sendStatus(event.sender).catch(logError);
+    applyChange(event.sender, () => (path ? chooseFfmpegPath(path) : undefined)).catch(logError);
   });
 
   ipcMain.on('FFMPEG_RESET', (event) => {
-    resetFfmpegPath();
-    sendStatus(event.sender).catch(logError);
+    applyChange(event.sender, resetFfmpegPath).catch(logError);
   });
 
   ipcMain.on('FFMPEG_SET_RUNTIME', (event, enabled: unknown) => {
     const parsed = z.boolean().safeParse(enabled);
-    if (parsed.success) setUseRuntime(parsed.data);
-    sendStatus(event.sender).catch(logError);
+    applyChange(event.sender, () => (parsed.success ? setUseRuntime(parsed.data) : undefined)).catch(logError);
   });
 
   ipcMain.on('FFMPEG_CLEAR_RECORDS', (event) => {
