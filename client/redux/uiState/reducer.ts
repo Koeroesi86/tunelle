@@ -246,7 +246,15 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
     // an empty list, as an item without a file that is played has, leaves the queue
     case 'PLAY_TRACKS':
       return action.payload.tracks.length
-        ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [], awaitedAlbum: undefined, removedAt: undefined }
+        ? {
+            ...state,
+            // a track once, as the place in the queue is found by its path: a second copy would send Next to what follows the first
+            nowPlaying: action.payload.tracks.filter(({ path }, index, all) => all.findIndex((other) => other.path === path) === index),
+            played: [],
+            playNext: [],
+            awaitedAlbum: undefined,
+            removedAt: undefined,
+          }
         : state;
     case 'PLAY_SOURCE_ALBUM':
       return { ...state, awaitedAlbum: action.payload.album.path };
