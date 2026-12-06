@@ -27,7 +27,7 @@ The bundled build is not probed before use, and `ffmpeg-probe.integration.test.t
 `decoders()` (`electron/protocols/ffmpeg-program.ts`) gives the order: the user's binary when it passes the probe, then the bundled one. Each `ffmpeg` is used with the `ffprobe` of its folder.
 
 - `probe-audio.ts` and the whole decode (`decoded-track.ts`) try each decoder once through `decode-fallback.ts`. A cancelled request starts no fallback.
-- The windowed decode (`decode-window.ts`) goes on with the next decoder from the byte it holds when the first fails or gives a wrong byte count.
+- The windowed decode (`decode-window.ts`) starts the next decoder again from the first byte of the window when the first fails, as long as no read took bytes from the window: the output of two binaries is never joined. After a read took bytes, a failure ends the window and the track goes to the whole decode, which tries every decoder from the start. A wrong byte count of more bytes than the file said asks no other decoder.
 - Radio (`stream-decode.ts`) tries the decoders in order while none has given audio, replaying the bytes the failed one took (`Recorder`); after the first audio there is no second attempt. When every decoder failed the route answers 502: the stream is never played as it comes.
 - Chromium is no fallback: a track that no decoder plays is marked unplayable and not served, and `/track` gives 404 for it.
 

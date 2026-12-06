@@ -12,7 +12,7 @@ import { wavHeader, type WavLayout } from './wav-header';
 const temp = path.join(path.sep, 'temp');
 const cache = cacheFolder('whole-decodes');
 
-const { spawnFake, lookup } = vi.hoisted(() => ({ spawnFake: vi.fn(), lookup: { held: false, release: () => {} } }));
+const { spawnFake, lookup } = vi.hoisted(() => ({ spawnFake: vi.fn(), lookup: { held: false, second: false, release: () => {} } }));
 
 vi.mock('fs/promises', async () => ({ ...memoryFs.promises }));
 vi.mock('child_process', () => ({ spawn: spawnFake }));
@@ -28,7 +28,13 @@ vi.mock('./ffmpeg-program', async (importOriginal) => {
     decoders: async () => {
       const found = await original.decoders();
       if (lookup.held) await new Promise<void>((resolve) => (lookup.release = resolve));
-      return found;
+      // a second decoder after the first, with its own program to tell them apart
+      return lookup.second
+        ? [
+            { ...found[0], ffmpeg: 'first-ffmpeg' },
+            { ...found[0], ffmpeg: 'second-ffmpeg' },
+          ]
+        : found;
     },
   };
 });
@@ -53,10 +59,12 @@ interface FakeDecode {
 }
 
 const decodes: FakeDecode[] = [];
-const ffmpeg = { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false };
+const ffmpeg = { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false, failing: undefined as string | undefined, failingLength: 0 };
+const programs: string[] = [];
 
 /** An ffmpeg that gives the samples from its `-ss` on, only as fast as they are taken */
-const fakeSpawn = (_program: string, args: string[]) => {
+const fakeSpawn = (program: string, args: string[]) => {
+  programs.push(program);
   const seek = args.includes('-ss') ? args[args.indexOf('-ss') + 1] : undefined;
   const child = new EventEmitter();
   const decode: FakeDecode = {
@@ -66,7 +74,10 @@ const fakeSpawn = (_program: string, args: string[]) => {
     kill: vi.fn(() => queueMicrotask(() => child.emit('close', null))),
   };
   decodes.push(decode);
-  const { chunk, length, code, stalled } = ffmpeg;
+  const failing = program === ffmpeg.failing;
+  const { chunk, stalled } = ffmpeg;
+  const code = failing ? 1 : ffmpeg.code;
+  const length = failing ? ffmpeg.failingLength : ffmpeg.length;
   async function* output() {
     if (stalled) await new Promise<void>((resolve) => child.once('close', () => resolve()));
     while (decode.from + decode.taken < length && decode.kill.mock.calls.length === 0) {
@@ -129,7 +140,9 @@ describe('windowedTrack', () => {
   beforeEach(async () => {
     memoryFs.reset();
     decodes.length = 0;
-    Object.assign(ffmpeg, { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false });
+    programs.length = 0;
+    lookup.second = false;
+    Object.assign(ffmpeg, { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false, failing: undefined, failingLength: 0 });
     vi.mocked(probeAudio).mockResolvedValue(layout);
     spawnFake.mockImplementation(fakeSpawn);
     vi.resetModules();
@@ -458,6 +471,31 @@ describe('windowedTrack', () => {
 
     expect(bytes).toEqual(pattern(0, 3000));
     expect(decodes).toHaveLength(1);
+    expect(await again()).toBeUndefined();
+  });
+
+  it('starts the next decoder again from the first byte when the first gave nothing that a read took', async () => {
+    lookup.second = true;
+    const { track } = await openTrack();
+    Object.assign(ffmpeg, { failing: 'first-ffmpeg', failingLength: 0 });
+    const reader = track.read(wavHeaderSize, size - 1, new AbortController().signal);
+
+    const bytes = await next(reader);
+
+    expect(bytes).toEqual(pattern(0, 1000));
+    expect(programs).toEqual(['first-ffmpeg', 'second-ffmpeg']);
+    expect(decodes.map(({ seek }) => seek)).toEqual([undefined, undefined]);
+  });
+
+  it('does not join the output of two binaries: a window that a read took bytes from goes to the whole decode when its decoder fails', async () => {
+    lookup.second = true;
+    Object.assign(ffmpeg, { failing: 'first-ffmpeg', failingLength: 3000 });
+    const { track, again } = await openTrack();
+
+    const bytes = await readAll(track.read(wavHeaderSize, size - 1, new AbortController().signal));
+
+    expect(bytes).toEqual(pattern(0, 3000));
+    expect(programs).toHaveLength(1);
     expect(await again()).toBeUndefined();
   });
 
