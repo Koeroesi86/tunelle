@@ -9,10 +9,12 @@ const maxTracks = 20;
 const stateSchema = z
   .object({
     path: z.string().min(1).optional().catch(undefined),
+    /** The path is on the host and runs with `flatpak-spawn --host` */
+    host: z.boolean().catch(false),
     records: z.array(ffmpegRecordSchema).catch([]),
     useRuntime: z.boolean().catch(true),
   })
-  .catch({ path: undefined, records: [], useRuntime: true });
+  .catch({ path: undefined, host: false, records: [], useRuntime: true });
 
 export type FfmpegState = z.infer<typeof stateSchema>;
 
@@ -38,9 +40,9 @@ const save = (state: FfmpegState) => {
 };
 
 /** A new binary starts with no records: they described the one before */
-export const chooseFfmpegPath = (path: string) => save({ ...readFfmpegState(), path, records: [] });
+export const chooseFfmpegPath = (path: string, host = false) => save({ ...readFfmpegState(), path, host, records: [] });
 
-export const resetFfmpegPath = () => save({ ...readFfmpegState(), path: undefined, records: [] });
+export const resetFfmpegPath = () => save({ ...readFfmpegState(), path: undefined, host: false, records: [] });
 
 export const clearFfmpegRecords = () => save({ ...readFfmpegState(), records: [] });
 

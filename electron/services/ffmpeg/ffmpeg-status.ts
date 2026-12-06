@@ -1,5 +1,5 @@
 import type { FfmpegStatus } from '@shared/ffmpeg/schema';
-import { bundledDecoder, customFfmpegPath } from '../../protocols/ffmpeg-program';
+import { bundledDecoder, customFfmpegPath, customOnHost } from '../../protocols/ffmpeg-program';
 import { probeFfmpeg } from './ffmpeg-probe';
 import { readFfmpegState } from './ffmpeg-state';
 import { runtimeFfmpeg } from './flatpak-runtime';
@@ -22,9 +22,10 @@ export const ffmpegStatus = async (): Promise<FfmpegStatus> => {
   const runtime = await runtimeStatus(useRuntime);
   if (!chosen) return { usable: true, added: [], records, runtime, fromEnvironment: false };
 
-  const [probe, bundled] = await Promise.all([probeFfmpeg(chosen), bundledDecoders()]);
+  const [probe, bundled] = await Promise.all([probeFfmpeg(chosen, customOnHost()), bundledDecoders()]);
   return {
     path: chosen,
+    host: customOnHost(),
     version: probe.version,
     usable: probe.usable,
     reason: probe.reason,

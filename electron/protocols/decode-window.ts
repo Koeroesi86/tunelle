@@ -5,6 +5,7 @@ import { idleStopMs, restAfterMs, type Reach } from './decode-policy';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { noteFailure, noteFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
+import { launch } from '../services/ffmpeg/host-launch';
 import { wavDataSize, type WavLayout } from './wav-header';
 
 export const rawFormats: Record<string, { format: string; bytesPerSample: number; float?: boolean }> = {
@@ -138,26 +139,29 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
     available ??= await decoders();
     const decoder = available[attempt];
     const child = spawn(
-      decoder.ffmpeg,
-      [
-        '-nostdin',
-        '-v',
-        'error',
-        '-fflags',
-        '+bitexact',
-        ...inputSafety(),
-        ...seek,
-        '-i',
-        source,
-        '-map',
-        '0:a:0',
-        '-map_metadata',
-        '-1',
-        ...encoder,
-        '-f',
-        raw.format,
-        'pipe:1',
-      ],
+      ...launch(
+        decoder.ffmpeg,
+        [
+          '-nostdin',
+          '-v',
+          'error',
+          '-fflags',
+          '+bitexact',
+          ...inputSafety(),
+          ...seek,
+          '-i',
+          source,
+          '-map',
+          '0:a:0',
+          '-map_metadata',
+          '-1',
+          ...encoder,
+          '-f',
+          raw.format,
+          'pipe:1',
+        ],
+        decoder.host
+      ),
       { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
     );
     ffmpeg = child;

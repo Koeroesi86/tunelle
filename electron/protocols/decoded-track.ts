@@ -9,6 +9,7 @@ import { cacheLimit } from './decode-policy';
 import { type Decoder } from './ffmpeg-program';
 import { decodeWithFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
+import { launch } from '../services/ffmpeg/host-launch';
 import { isHeld } from './held-files';
 import { toEncoder, type Format } from './pcm-encoder';
 import { probeFormat } from './probe-audio';
@@ -61,29 +62,32 @@ const freeSlot = () => {
 const runDecoder = (job: Job, decoder: Decoder, source: string, encoder: string[], output: string) =>
   new Promise<string | undefined>((resolve) => {
     const child = spawn(
-      decoder.ffmpeg,
-      // `-rf64 auto`: a WAV over 4 GiB gets 64 bit sizes
-      [
-        '-nostdin',
-        '-v',
-        'error',
-        '-fflags',
-        '+bitexact',
-        ...inputSafety(),
-        '-i',
-        source,
-        '-map',
-        '0:a:0',
-        '-map_metadata',
-        '-1',
-        ...encoder,
-        '-rf64',
-        'auto',
-        '-f',
-        'wav',
-        '-y',
-        output,
-      ],
+      ...launch(
+        decoder.ffmpeg,
+        // `-rf64 auto`: a WAV over 4 GiB gets 64 bit sizes
+        [
+          '-nostdin',
+          '-v',
+          'error',
+          '-fflags',
+          '+bitexact',
+          ...inputSafety(),
+          '-i',
+          source,
+          '-map',
+          '0:a:0',
+          '-map_metadata',
+          '-1',
+          ...encoder,
+          '-rf64',
+          'auto',
+          '-f',
+          'wav',
+          '-y',
+          output,
+        ],
+        decoder.host
+      ),
       { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
     );
     const errors: Buffer[] = [];

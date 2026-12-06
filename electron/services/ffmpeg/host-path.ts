@@ -40,9 +40,10 @@ export const hostPathOf = (path: string): Promise<string | undefined> => {
   });
 };
 
-/** The path to store for a chosen file: its host path when the sandbox sees that path too (a folder given with `--filesystem`), so `ffprobe` beside it is found; else the path of the dialog */
-export const chosenFfmpegPath = async (file: string): Promise<string> => {
+/** The program to store for a chosen file: its host path when the sandbox sees that file too (a folder given with `--filesystem`), so `ffprobe` beside it is found; a host path that the sandbox does not see, run with `flatpak-spawn --host` (option C); else the path of the dialog */
+export const chosenFfmpeg = async (file: string): Promise<{ path: string; host: boolean }> => {
   const host = await hostPathOf(file);
   const visible = host ? await stat(host).catch(() => undefined) : undefined;
-  return host && visible?.isFile() ? host : file;
+  if (host && visible?.isFile()) return { path: host, host: false };
+  return host ? { path: host, host: true } : { path: file, host: false };
 };

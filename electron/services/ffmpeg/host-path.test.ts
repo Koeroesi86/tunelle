@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { chosenFfmpegPath, hostPathOf } from './host-path';
+import { chosenFfmpeg, hostPathOf } from './host-path';
 
 const bus = vi.hoisted(() => ({ invoke: vi.fn() }));
 const stat = vi.hoisted(() => vi.fn());
@@ -45,7 +45,7 @@ describe('hostPathOf', () => {
   });
 });
 
-describe('chosenFfmpegPath', () => {
+describe('chosenFfmpeg', () => {
   beforeEach(() => {
     bus.invoke.mockReset();
     stat.mockReset();
@@ -55,15 +55,17 @@ describe('chosenFfmpegPath', () => {
 
   it('is the host path when the sandbox sees that file, so ffprobe beside it is found', async () => {
     stat.mockResolvedValue({ isFile: () => true });
-    await expect(chosenFfmpegPath(portal)).resolves.toBe('/home/user/bin/ffmpeg');
+    await expect(chosenFfmpeg(portal)).resolves.toEqual({ path: '/home/user/bin/ffmpeg', host: false });
   });
 
-  it('stays the path of the dialog when the sandbox does not see the host path', async () => {
+  it('is a program of the host when the sandbox does not see the host path', async () => {
     stat.mockRejectedValue(new Error('ENOENT'));
-    await expect(chosenFfmpegPath(portal)).resolves.toBe(portal);
+    await expect(chosenFfmpeg(portal)).resolves.toEqual({ path: '/home/user/bin/ffmpeg', host: true });
   });
 
-  it('is the path itself outside the portal', async () => {
-    await expect(chosenFfmpegPath('/opt/ffmpeg')).resolves.toBe('/opt/ffmpeg');
+  it('is the path of the dialog when the portal gives no host path, and outside the portal', async () => {
+    answer(undefined, { name: 'x', message: 'old portal' });
+    await expect(chosenFfmpeg(portal)).resolves.toEqual({ path: portal, host: false });
+    await expect(chosenFfmpeg('/opt/ffmpeg')).resolves.toEqual({ path: '/opt/ffmpeg', host: false });
   });
 });

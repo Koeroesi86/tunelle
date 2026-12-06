@@ -4,6 +4,7 @@ import type { TransformCallback } from 'stream';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { noteFailure, noteFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
+import { launch } from '../services/ffmpeg/host-launch';
 import { OverscaleGuard } from './overscale-guard';
 
 /** The start of a stream that is read to find its format; a stream that shows none by then is not decoded */
@@ -88,27 +89,30 @@ class Recorder extends Transform {
 const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) =>
   new Promise<Readable>((resolve, reject) => {
     const child = spawn(
-      decoder.ffmpeg,
-      // `buffer` drops an MP3 frame that refers to data it does not have, as after a splice, in place of playing it as noise
-      [
-        '-v',
-        'error',
-        '-fflags',
-        '+bitexact',
-        '-err_detect',
-        'buffer',
-        ...inputSafety(),
-        '-i',
-        'pipe:0',
-        '-map',
-        '0:a:0',
-        '-map_metadata',
-        '-1',
-        ...encoder,
-        '-f',
-        'wav',
-        'pipe:1',
-      ],
+      ...launch(
+        decoder.ffmpeg,
+        // `buffer` drops an MP3 frame that refers to data it does not have, as after a splice, in place of playing it as noise
+        [
+          '-v',
+          'error',
+          '-fflags',
+          '+bitexact',
+          '-err_detect',
+          'buffer',
+          ...inputSafety(),
+          '-i',
+          'pipe:0',
+          '-map',
+          '0:a:0',
+          '-map_metadata',
+          '-1',
+          ...encoder,
+          '-f',
+          'wav',
+          'pipe:1',
+        ],
+        decoder.host
+      ),
       { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
     );
     const audio = new PassThrough();

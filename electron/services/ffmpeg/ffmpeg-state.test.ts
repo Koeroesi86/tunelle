@@ -19,7 +19,7 @@ describe('ffmpeg state', () => {
   it('has no path and no records when there is no file', async () => {
     const { readFfmpegState } = await loadState();
 
-    expect(readFfmpegState()).toEqual({ path: undefined, records: [], useRuntime: true });
+    expect(readFfmpegState()).toEqual({ path: undefined, host: false, records: [], useRuntime: true });
   });
 
   it('has the defaults when the file is not JSON or not the shape', async () => {
@@ -27,7 +27,7 @@ describe('ffmpeg state', () => {
     memoryFs.sync.writeFileSync(file, '{"path": 5, "records": "x"}');
     const { readFfmpegState } = await loadState();
 
-    expect(readFfmpegState()).toEqual({ path: undefined, records: [], useRuntime: true });
+    expect(readFfmpegState()).toEqual({ path: undefined, host: false, records: [], useRuntime: true });
   });
 
   it('keeps the chosen path across a restart and drops the records of the binary before', async () => {
@@ -36,7 +36,7 @@ describe('ffmpeg state', () => {
     first.chooseFfmpegPath('/usr/bin/ffmpeg');
     const second = await loadState();
 
-    expect(second.readFfmpegState()).toEqual({ path: '/usr/bin/ffmpeg', records: [], useRuntime: true });
+    expect(second.readFfmpegState()).toEqual({ path: '/usr/bin/ffmpeg', host: false, records: [], useRuntime: true });
   });
 
   it('counts an event of a codec, names its tracks once and keeps the last error', async () => {
@@ -81,7 +81,7 @@ describe('ffmpeg state', () => {
     chooseFfmpegPath('/x/ffmpeg');
     recordFfmpegEvent('failed', 'AAC', '/a.m4a');
     clearFfmpegRecords();
-    expect(readFfmpegState()).toEqual({ path: '/x/ffmpeg', records: [], useRuntime: true });
+    expect(readFfmpegState()).toEqual({ path: '/x/ffmpeg', host: false, records: [], useRuntime: true });
 
     resetFfmpegPath();
     expect(readFfmpegState().path).toBeUndefined();

@@ -1,7 +1,7 @@
 import path from 'path';
 import { EventEmitter } from 'events';
 import { PassThrough } from 'stream';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFile } from 'child_process';
 import { stat } from 'fs/promises';
 import { probeFfmpeg } from './ffmpeg-probe';
@@ -109,5 +109,34 @@ describe('probeFfmpeg', () => {
     await probeFfmpeg(bin);
 
     expect(vi.mocked(execFile).mock.calls.length).toBeGreaterThan(asked);
+  });
+});
+
+describe('probeFfmpeg of a program of the host', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  beforeEach(() => {
+    vi.mocked(execFile).mockReset();
+    vi.stubEnv('FLATPAK_ID', 'org.example.App');
+    counter += 1;
+    bin = `/home/user/bin/ffmpeg${counter}`;
+  });
+
+  it('runs every program through flatpak-spawn --host and does not look at the file', async () => {
+    program();
+
+    expect(await probeFfmpeg(bin, true)).toEqual(expect.objectContaining({ usable: true, version: '7.0' }));
+    const runs = vi.mocked(execFile).mock.calls.map(([command, args]) => [command, args?.slice(0, 3)]);
+    expect(runs).toContainEqual(['flatpak-spawn', ['--host', 'true']]);
+    expect(runs).toContainEqual(['flatpak-spawn', ['--host', '--watch-bus', bin]]);
+    expect(runs).toContainEqual(['flatpak-spawn', ['--host', '--watch-bus', '/home/user/bin/ffprobe']]);
+    expect(stat).not.toHaveBeenCalled();
+  });
+
+  it('says which command gives the permission when the host can not be run', async () => {
+    program({ fail: new Error('denied') });
+
+    expect(await probeFfmpeg(bin, true)).toEqual(
+      expect.objectContaining({ usable: false, reason: 'noHostAccess', detail: expect.stringContaining('--talk-name=org.freedesktop.Flatpak org.example.App') })
+    );
   });
 });
