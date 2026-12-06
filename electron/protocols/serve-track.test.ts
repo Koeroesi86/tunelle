@@ -71,4 +71,14 @@ describe('serveTrack', () => {
 
     expect((await serveTrack(database, '/etc/passwd', request)).status).toBe(404);
   });
+
+  it('answers a HEAD without decoding', async () => {
+    mocks.findPlayableTrack.mockResolvedValue({ path: '/music/a.wma', codec: 'WMA', bitDepth: null });
+    mocks.playableFile.mockClear();
+
+    const response = await serveTrack(database, '/music/a.wma', { url: request.url, headers: request.headers, signal: request.signal, method: 'HEAD' });
+
+    expect(response.status).toBe(200);
+    expect(mocks.playableFile).not.toHaveBeenCalled();
+  });
 });

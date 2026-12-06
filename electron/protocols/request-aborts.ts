@@ -5,7 +5,7 @@ const idHeader = 'x-tunelle-request';
 const running = new Map<string, AbortController>();
 
 /** What a route reads of a request. Not a `new Request` with another signal, which loses the abort once it is collected */
-export type RouteRequest = Pick<Request, 'url' | 'headers' | 'signal'>;
+export type RouteRequest = Pick<Request, 'url' | 'headers' | 'signal'> & { method?: string };
 
 /** Tags every request with its id and aborts the signal of the id when the request fails, which is how a page that lets it go is reported */
 export const watchRequestAborts = (urls: string[]) => {
