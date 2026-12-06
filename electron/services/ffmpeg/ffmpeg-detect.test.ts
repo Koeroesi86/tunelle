@@ -81,6 +81,14 @@ describe('detectFfmpegs', () => {
     expect(await detectFfmpegs()).toMatchObject([{ path: '/opt/real/ffmpeg-old', usable: false }]);
   });
 
+  it('finds nothing when TUNELLE_FFMPEG_DETECT is none, whatever is installed', async () => {
+    vi.stubEnv('TUNELLE_FFMPEG_DETECT', 'none');
+    there.set(join('/usr/bin', 'ffmpeg'), '/usr/bin/ffmpeg');
+
+    expect(await detectFfmpegs()).toEqual([]);
+    expect(probeFfmpeg).not.toHaveBeenCalled();
+  });
+
   it('finds nothing in a Flatpak, which does not see the host', async () => {
     vi.mocked(isFlatpak).mockReturnValue(true);
     there.set(join('/usr/bin', 'ffmpeg'), '/usr/bin/ffmpeg');
