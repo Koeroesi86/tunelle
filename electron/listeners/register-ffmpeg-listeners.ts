@@ -51,7 +51,9 @@ const registerFfmpegListeners = () => {
   });
 
   // a fixed address, the renderer does not choose what is opened
+  // the Store build does not offer to download an ffmpeg (policy 10.2.3), see docs/release/microsoft-store.md
   ipcMain.on('FFMPEG_OPEN_DOWNLOAD', () => {
+    if (process.windowsStore) return;
     shell.openExternal(downloadUrl).catch(logError);
   });
 

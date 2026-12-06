@@ -28,7 +28,7 @@ const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
     />
   );
 
-const base: FfmpegStatus = { usable: true, added: [], records: [], fromEnvironment: false };
+const base: FfmpegStatus = { usable: true, added: [], records: [], fromEnvironment: false, store: false };
 
 describe('CustomFfmpeg', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -191,6 +191,14 @@ describe('CustomFfmpeg', () => {
     expect(screen.getByText(command)).toBeTruthy();
     fireEvent.click(screen.getByText('Open the ffmpeg download page'));
     expect(openDownload).toHaveBeenCalled();
+  });
+
+  it('offers no way to get an ffmpeg in the Store build, only the search for installed ones', () => {
+    show({ ...base, store: true }, []);
+
+    expect(screen.queryByText('How to get an ffmpeg')).toBeNull();
+    expect(screen.queryByText('Open the ffmpeg download page')).toBeNull();
+    expect(screen.getByText('Look for installed ffmpeg')).toBeTruthy();
   });
 
   it('tells the sandbox steps instead of the package manager in a Flatpak', () => {
