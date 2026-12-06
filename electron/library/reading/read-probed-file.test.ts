@@ -15,12 +15,14 @@ describe('readProbedFile', () => {
     vi.mocked(probeTrack)
       .mockResolvedValueOnce(probed)
       .mockResolvedValueOnce({ ...probed, codec: 'TAK' })
+      .mockResolvedValueOnce({ ...probed, codec: 'MUSEPACK', bitsPerSample: undefined })
       .mockResolvedValueOnce({ ...probed, codec: 'DTS', bitsPerSample: undefined });
 
     await expect(readProbedFile('/a.tta')).resolves.toMatchObject({
       format: { codec: 'TTA', sampleRate: 44100, bitsPerSample: 16, duration: 1, lossless: true },
     });
     await expect(readProbedFile('/a.tak')).resolves.toMatchObject({ format: { codec: 'TAK', lossless: true } });
+    await expect(readProbedFile('/a.mpc')).resolves.toMatchObject({ format: { codec: 'MUSEPACK', lossless: false } });
     await expect(readProbedFile('/a.dts')).resolves.toMatchObject({ format: { codec: 'DTS', lossless: false } });
   });
 

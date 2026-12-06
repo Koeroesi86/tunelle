@@ -124,7 +124,7 @@ const withAlacConfig = async (fileName: string, meta: IAudioMetadata): Promise<R
 const completeMeta = (fileName: string, meta: IAudioMetadata) =>
   /^dst/i.test(meta.format.codec ?? '') ? withDstDuration(fileName, meta) : withAlacConfig(fileName, meta);
 
-/** Raw AC-3, E-AC-3, DTS, AMR, TTA and TAK files come with the tags and format that ffprobe read in the main process, as `music-metadata` refuses them. Wave64 and RF64 files are read by `readLargeWave`, as `music-metadata` reads neither: it fails on the first and finds no format in the second. See docs/app/decoded-formats.md */
+/** Raw AC-3, E-AC-3, DTS, AMR, TTA, TAK and Musepack files come with the tags and format that ffprobe read in the main process, as `music-metadata` refuses them. Wave64 and RF64 files are read by `readLargeWave`, as `music-metadata` reads neither: it fails on the first and finds no format in the second. See docs/app/decoded-formats.md */
 const readMeta = async (fileName: string, probed?: ProbedFile): Promise<ReadMeta> => {
   if (probed) return { ...probed, native: {} };
   if (path.extname(fileName).toLowerCase() === '.w64') return readWave64(fileName);

@@ -23,6 +23,7 @@ export const codecDecoders: Record<string, string[]> = {
   'AMR-WB': ['amrwb'],
   TTA: ['tta'],
   TAK: ['tak'],
+  MUSEPACK: ['mpc7', 'mpc8'],
 };
 
 /** The codecs that no decoder of the list plays, with the decoders that would; a codec that needs none is never in it */

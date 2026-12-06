@@ -104,8 +104,9 @@ describe('isDecodedCodec', () => {
         'AMR-WB',
         'TTA',
         'TAK',
+        'MUSEPACK',
       ].map(isDecodedCodec)
-    ).toEqual(Array(32).fill(true));
+    ).toEqual(Array(33).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 

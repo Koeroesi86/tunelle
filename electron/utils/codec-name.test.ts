@@ -26,6 +26,8 @@ describe('toCodecName', () => {
     ['aac', 'AAC'],
     ['adpcm_ima_qt', 'IMA4'],
     ['amr_nb', 'AMR-NB'],
+    ['mpc7', 'MUSEPACK'],
+    ['mpc8', 'MUSEPACK'],
     ['amr_wb', 'AMR-WB'],
     ['dts', 'DTS'],
     ['truehd', 'TRUEHD'],
