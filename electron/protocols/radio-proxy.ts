@@ -38,7 +38,14 @@ const openUpstream = (address: string, signal: AbortSignal, redirects = maxRedir
     request.on('response', (response) => {
       const location = response.headers.location;
       const status = response.statusCode ?? 0;
-      if (status >= 300 && status < 400 && location) {
+      const redirected = status >= 300 && status < 400 && location;
+      // a bad address would throw from this listener, where nothing catches it
+      if (redirected && !URL.canParse(location, url)) {
+        response.resume();
+        reject(new Error('The stream redirected to a bad address'));
+        return;
+      }
+      if (redirected) {
         response.resume();
         resolve(
           redirects > 0 ? openUpstream(new URL(location, url).href, signal, redirects - 1) : Promise.reject(new Error('The stream redirected too often'))
