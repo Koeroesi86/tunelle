@@ -17,14 +17,13 @@ const pickPrevious = (state: UiState): Track | undefined => {
 const playNext = (store: Store) => {
   const state = store.getState().uiState;
 
-  // shuffle keeps the history with repeat as well, so Previous can step back through it
-  if (!state.repeat || state.shuffle) {
-    store.dispatch({ type: 'ADD_PLAYED', payload: { track: state.currentSong } });
-  }
-
   const upNext = resolveUpNext(state);
-  // with nothing left to play the current song stays and playback stops
-  store.dispatch(upNext ? { type: 'PLAY_TRACK', payload: { track: { ...upNext } } } : { type: 'SET_PLAYING', payload: { isPlaying: false } });
+  // with nothing left to play the current song stays and playback stops, and it is not history yet: Previous would play it again
+  if (!upNext) return void store.dispatch({ type: 'SET_PLAYING', payload: { isPlaying: false } });
+
+  // shuffle keeps the history with repeat as well, so Previous can step back through it
+  if (!state.repeat || state.shuffle) store.dispatch({ type: 'ADD_PLAYED', payload: { track: state.currentSong } });
+  store.dispatch({ type: 'PLAY_TRACK', payload: { track: { ...upNext } } });
 };
 
 const playPrevious = (store: Store) => {
@@ -48,7 +47,9 @@ const queueMiddleware = actionMiddleware((store) => [
   onAction('NEXT_SONG', () => playNext(store)),
   onAction('PREVIOUS_SONG', () => playPrevious(store)),
   onAction('PLAY_TRACKS', ({ payload }) => {
-    if (payload.tracks.length > 0) store.dispatch({ type: 'PLAY_TRACK', payload: { track: firstThere(store, payload.tracks) ?? null } });
+    const first = firstThere(store, payload.tracks);
+    // a list of items that are all gone has nothing to play: the player does not claim to play without a song
+    if (first) store.dispatch({ type: 'PLAY_TRACK', payload: { track: first } });
   }),
   // with nothing loaded the first track that is added starts playing, as it is the only thing to play
   ...(['ADD_TO_QUEUE', 'PLAY_NEXT'] as const).map((type) =>

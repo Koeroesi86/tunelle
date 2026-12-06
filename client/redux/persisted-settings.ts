@@ -21,7 +21,7 @@ const persistedShape = {
   played: z.array(trackSchema),
   currentSong: trackSchema.nullable(),
   currentTime: z.number(),
-  volume: z.number(),
+  volume: z.number().min(0).max(1),
   /** Whether the tracks are levelled by their ReplayGain tags, and by which of them */
   normalization: z.enum(normalizationModes),
   /** The output device picked in the settings, undefined follows the system default */

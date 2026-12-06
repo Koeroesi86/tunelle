@@ -9,7 +9,7 @@ import { openSource } from '../services/sources/source-request';
 import { logError } from '../utils/log-error';
 import { cacheFolder } from './cache-folder';
 import { holdFile } from './held-files';
-import { downloadSource, stalled } from './source-download';
+import { downloadSource, stalled, trackPathOf } from './source-download';
 
 vi.mock('fs/promises', () => ({ ...memoryFs.promises }));
 vi.mock('fs', () => ({
@@ -111,6 +111,17 @@ describe('downloadSource', () => {
     vi.mocked(logError).mockClear();
     count += 1;
     key = `server:track-${count}`;
+  });
+
+  it('names the file of the cache by the key of its track, and any other file by itself', async () => {
+    const { bodies, client } = server();
+    const pending = downloadSource(key, client, 'song:1', signal());
+    await writing(1);
+    send(bodies[0], 'track');
+    const file = pathOf(await pending);
+
+    expect(trackPathOf(file)).toBe(key);
+    expect(trackPathOf('/music/a.flac')).toBe('/music/a.flac');
   });
 
   it('downloads once for the requests that ask meanwhile, and goes on while one of them waits', async () => {
