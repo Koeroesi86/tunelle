@@ -3,6 +3,7 @@ import type { OpenDialogOptions, WebContents } from 'electron';
 import { z } from 'zod';
 import { clearFfmpegRecords, chooseFfmpegPath, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
 import { detectedFfmpegPath, detectFfmpegs } from '../services/ffmpeg/ffmpeg-detect';
+import { chosenFfmpegPath } from '../services/ffmpeg/host-path';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
 import { getMainTranslator } from '../language';
@@ -31,8 +32,8 @@ const registerFfmpegListeners = () => {
     const options: OpenDialogOptions = { title: getMainTranslator().t('ffmpeg.chooseTitle'), properties: ['openFile'] };
     const window = BrowserWindow.fromWebContents(event.sender);
     (window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options))
-      .then(({ canceled, filePaths: [file] }) => {
-        if (!canceled && file) chooseFfmpegPath(file);
+      .then(async ({ canceled, filePaths: [file] }) => {
+        if (!canceled && file) chooseFfmpegPath(await chosenFfmpegPath(file));
         return sendStatus(event.sender);
       })
       .catch(logError);

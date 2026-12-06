@@ -42,6 +42,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The client backend (what the page asks of its host)](docs/app/client-backend.md)
 - [The decoder proxy](docs/app/decoder-proxy.md)
 - [The custom ffmpeg](docs/app/custom-ffmpeg.md)
+- [The custom ffmpeg in a Flatpak](docs/app/custom-ffmpeg-flatpak.md)
 - [The windowed decode and its speed](docs/app/decoder-windowed.md)
 - [The caches of the decoder](docs/app/decoder-cache.md)
 - [Radio stations and server tracks in the decoder](docs/app/decoder-sources.md)
