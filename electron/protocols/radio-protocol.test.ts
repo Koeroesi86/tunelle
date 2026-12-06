@@ -25,4 +25,13 @@ describe('serveRadio', () => {
 
     expect(vi.mocked(openRadioStream).mock.lastCall?.[1].aborted).toBe(true);
   });
+
+  it('answers 502 and aborts the opening of a station that fails, so the connection closes', async () => {
+    vi.mocked(openRadioStream).mockRejectedValue(new Error('ffmpeg gave no audio'));
+
+    const response = await serveRadio('abc-1', new AbortController().signal, deps);
+
+    expect(response.status).toBe(502);
+    expect(vi.mocked(openRadioStream).mock.lastCall?.[1].aborted).toBe(true);
+  });
 });

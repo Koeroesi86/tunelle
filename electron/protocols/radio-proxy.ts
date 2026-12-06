@@ -66,15 +66,21 @@ export const openRadioStream = async (uuid: string, signal: AbortSignal, { resol
   const clean = new PassThrough();
   pipeline([upstream, ...strippers, clean], () => undefined);
 
-  // every station goes to ffmpeg, which finds the format itself; one that none of the decoders takes is an error, never played as it comes. See docs/app/decoder-sources.md
-  const head = await peekStream(clean, completeStreamFormat);
-  // a stream that was aborted has ended: ffmpeg would wait on it for ever
-  signal.throwIfAborted();
-  const format = detectStreamFormat(head);
-  // an Ogg station can start new chains, each with headers of its own
-  const decode = head.toString('latin1', 0, 4) === 'OggS' ? decodeOggStream : decodeStream;
-  // a stream with no known format is float, as lossy audio is
-  const audio = await decode(head, clean, toEncoder(format ?? { codec: null, bitDepth: null }, !format), (sampleRate) => onSampleRate(uuid, sampleRate));
+  // a station no decoder takes ends here: destroying `clean` ends the pipeline and with it the connection, which keeps sending until it is closed
+  try {
+    // every station goes to ffmpeg, which finds the format itself; one that none of the decoders takes is an error, never played as it comes. See docs/app/decoder-sources.md
+    const head = await peekStream(clean, completeStreamFormat);
+    // a stream that was aborted has ended: ffmpeg would wait on it for ever
+    signal.throwIfAborted();
+    const format = detectStreamFormat(head);
+    // an Ogg station can start new chains, each with headers of its own
+    const decode = head.toString('latin1', 0, 4) === 'OggS' ? decodeOggStream : decodeStream;
+    // a stream with no known format is float, as lossy audio is
+    const audio = await decode(head, clean, toEncoder(format ?? { codec: null, bitDepth: null }, !format), (sampleRate) => onSampleRate(uuid, sampleRate));
 
-  return { contentType: 'audio/wav', audio };
+    return { contentType: 'audio/wav', audio };
+  } catch (error) {
+    clean.destroy();
+    throw error;
+  }
 };
