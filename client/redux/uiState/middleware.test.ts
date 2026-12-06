@@ -321,6 +321,16 @@ describe('uiState middleware', () => {
       expect(store.getState().uiState.upNext).toEqual(c);
     });
 
+    it('goes on after the place of the song that plays when it is removed, for Next and for Previous', () => {
+      const store = createTestStore({ currentSong: b });
+      dispatch(store, { type: 'REMOVE_FROM_QUEUE', payload: { index: 1 } });
+      expect(store.getState().uiState.upNext).toEqual(c);
+
+      dispatch(store, { type: 'PREVIOUS_SONG', payload: {} });
+
+      expect(store.getState().uiState.currentSong).toEqual(a);
+    });
+
     it('is the track that Next plays with shuffle', () => {
       const store = createTestStore({ currentSong: a, shuffle: true });
       const { upNext } = store.getState().uiState;

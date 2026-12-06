@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Album, Track } from '@shared/types/library';
 import type { AppAction, PersistedSettings, UiState } from '../types';
+import { resolveUpNext } from '../../domain/up-next';
 import reducer from './reducer';
 
 const track = (path: string): Track => ({
@@ -156,6 +157,16 @@ describe('uiState reducer', () => {
 
       expect(removed.playNext).toEqual([]);
       expect(run({ type: 'ADD_TO_QUEUE', payload: { tracks: [track('b')] } }, removed).playNext).toEqual([]);
+    });
+
+    it('goes on from the place of the song that plays when it is removed from the queue', () => {
+      const playing = { ...queue, currentSong: track('b') };
+      const removed = run({ type: 'REMOVE_FROM_QUEUE', payload: { index: 1 } }, playing);
+
+      expect(removed).toMatchObject({ currentSong: track('b'), removedAt: 1 });
+      expect(resolveUpNext(removed)).toEqual(track('c'));
+      expect(run({ type: 'REMOVE_FROM_QUEUE', payload: { index: 0 } }, removed).removedAt).toBe(0);
+      expect(run({ type: 'PLAY_TRACK', payload: { track: track('c') } }, removed).removedAt).toBeUndefined();
     });
 
     it('leaves the queue as it is when there is no track at the index', () => {
