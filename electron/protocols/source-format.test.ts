@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'path';
 import { memoryFs } from '../test-memory-fs';
 import { probeFormat } from './probe-audio';
@@ -34,12 +34,30 @@ describe('downloadedFormat', () => {
     expect(probeFormat).toHaveBeenCalledTimes(2);
   });
 
-  it('has no codec for a file that ffprobe can not read, and asks again later', async () => {
-    const target = file('c.src');
-    vi.mocked(probeFormat).mockResolvedValueOnce(undefined);
+  describe('a file that ffprobe can not read', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
 
-    expect(await downloadedFormat(target)).toEqual({ codec: null, bitDepth: null });
-    expect(await downloadedFormat(target)).toEqual({ codec: 'ALAC', bitDepth: 24 });
+    it('has no codec, is not asked about for every range, and is asked again later', async () => {
+      const target = file('c.src');
+      vi.mocked(probeFormat).mockResolvedValueOnce(undefined);
+
+      expect(await downloadedFormat(target)).toEqual({ codec: null, bitDepth: null });
+      expect(await downloadedFormat(target)).toEqual({ codec: null, bitDepth: null });
+      expect(probeFormat).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(Date.now() + 10_000);
+      expect(await downloadedFormat(target)).toEqual({ codec: 'ALAC', bitDepth: 24 });
+    });
+  });
+
+  it('keeps no more than the most answers', async () => {
+    await Promise.all(Array.from({ length: 501 }, (_, index) => downloadedFormat(file(`many-${index}.src`))));
+    vi.mocked(probeFormat).mockClear();
+
+    await downloadedFormat(path.join('/temp', 'many-0.src'));
+
+    expect(probeFormat).toHaveBeenCalledTimes(1);
   });
 
   it('has no codec for a file that is gone', async () => {
