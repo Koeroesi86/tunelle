@@ -71,7 +71,7 @@ describe('decodeOggStream', () => {
     });
     return audio;
   };
-  const decode = (rest: Readable, onSampleRate = vi.fn()) => decodeOggStream(chains[0], rest, ['-c:a', 'pcm_f32le'], onSampleRate);
+  const decode = (rest: Readable, onSampleRate = vi.fn()) => decodeOggStream(chains[0], rest, ['-c:a', 'pcm_f32le'], onSampleRate, 'VORBIS');
 
   beforeEach(() => {
     inputs.length = 0;

@@ -1,0 +1,34 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { decodersFor } from './decoders-for-codec';
+import { decoders, type Decoder } from './ffmpeg-program';
+import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
+
+vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app/dist', isPackaged: false } }));
+vi.mock('./ffmpeg-program', () => ({ decoders: vi.fn() }));
+vi.mock('../services/ffmpeg/ffmpeg-probe', () => ({ probeFfmpeg: vi.fn() }));
+
+const custom: Decoder = { kind: 'custom', ffmpeg: 'custom', ffprobe: 'ffprobe', host: false };
+const bundled: Decoder = { kind: 'bundled', ffmpeg: 'bundled', ffprobe: 'ffprobe', host: false };
+
+describe('decodersFor', () => {
+  beforeEach(() => {
+    vi.mocked(decoders).mockReset().mockResolvedValue([custom, bundled]);
+    vi.mocked(probeFfmpeg)
+      .mockReset()
+      .mockImplementation(async (ffmpeg) => ({ usable: true, version: '7', demuxers: [], decoders: ffmpeg === 'custom' ? ['aac', 'flac'] : ['flac'] }));
+  });
+
+  it('keeps only the binaries that have a decoder of the codec', async () => {
+    expect(await decodersFor('AAC')).toEqual([custom]);
+    expect(await decodersFor('FLAC')).toEqual([custom, bundled]);
+  });
+
+  it('keeps all of them for an unknown codec or one with no named decoder', async () => {
+    expect(await decodersFor(null)).toEqual([custom, bundled]);
+    expect(await decodersFor('PCM')).toEqual([custom, bundled]);
+  });
+
+  it('keeps all of them when none has the decoder, so ffmpeg gives the error', async () => {
+    expect(await decodersFor('TAK')).toEqual([custom, bundled]);
+  });
+});
