@@ -1,6 +1,6 @@
 import path from 'path';
 
-/** The formats the player plays: the ones Chromium decodes, which the library scan keeps. See docs/app/supported-formats.md */
+/** The formats the library scan keeps: the ones Chromium decodes and the ones ffmpeg decodes before they are served. See docs/app/supported-formats.md */
 export const supportedFormats = [
   'flac',
   'm4a',

@@ -5,6 +5,7 @@ import { chooseFfmpegPath, clearFfmpegRecords, resetFfmpegPath, setUseRuntime } 
 import { detectedFfmpegPath, detectFfmpegs } from '../services/ffmpeg/ffmpeg-detect';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
+import rescanLibrary from '../library/scan/rescan-library';
 
 type Listener = (event: IpcMainEvent, payload?: unknown) => void;
 
@@ -30,6 +31,7 @@ vi.mock('../services/ffmpeg/ffmpeg-state', () => ({
 vi.mock('../services/ffmpeg/ffmpeg-detect', () => ({ detectFfmpegs: vi.fn(), detectedFfmpegPath: vi.fn() }));
 vi.mock('../services/ffmpeg/ffmpeg-status', () => ({ ffmpegStatus: vi.fn() }));
 vi.mock('../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi.fn() }));
+vi.mock('../library/scan/rescan-library', () => ({ default: vi.fn() }));
 vi.mock('../language', () => ({ getMainTranslator: () => ({ t: (key: string) => key }) }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
@@ -127,6 +129,20 @@ describe('registerFfmpegListeners', () => {
     await run('FFMPEG_RESET');
 
     expect(resetFfmpegPath).toHaveBeenCalled();
+  });
+
+  it('scans the library completely when the change gives a codec a decoder, and not otherwise', async () => {
+    vi.mocked(missingCodecDecoders)
+      .mockResolvedValueOnce({ AAC: ['aac'], TAK: ['tak'] })
+      .mockResolvedValue({ AAC: ['aac'] });
+    await run('FFMPEG_RESET');
+    await vi.waitFor(() => expect(rescanLibrary).toHaveBeenCalledWith(event.sender, true));
+
+    vi.mocked(rescanLibrary).mockClear();
+    vi.mocked(missingCodecDecoders).mockResolvedValue({ AAC: ['aac'] });
+    await run('FFMPEG_RESET');
+    await vi.waitFor(() => expect(missingCodecDecoders).toHaveBeenCalled());
+    expect(rescanLibrary).not.toHaveBeenCalled();
   });
 
   it('sets the runtime switch from a boolean and ignores anything else', async () => {
