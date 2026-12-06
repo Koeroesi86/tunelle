@@ -2,11 +2,11 @@ import type { IAudioMetadata } from 'music-metadata';
 import { probeTrack } from '../../protocols/probe-audio';
 import type { ReadFormat } from './read-audio-format';
 
-/** The formats that `music-metadata` can not read (raw AC-3, E-AC-3, DTS and AMR, and TTA), read with ffprobe. See docs/app/decoded-formats.md */
-export const probedExtensions = ['.ac3', '.eac3', '.dts', '.amr', '.tta'];
+/** The formats that `music-metadata` can not read (raw AC-3, E-AC-3, DTS and AMR, TTA and TAK), read with ffprobe. See docs/app/decoded-formats.md */
+export const probedExtensions = ['.ac3', '.eac3', '.dts', '.amr', '.tta', '.tak'];
 
 /** The codecs of the probed formats that keep every bit */
-const losslessCodecs = ['TTA'];
+const losslessCodecs = ['TTA', 'TAK'];
 
 /** The tags and the format of a file that ffprobe read */
 export type ProbedFile = { common: Partial<IAudioMetadata['common']>; format: ReadFormat & { duration?: number } };

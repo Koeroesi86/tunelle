@@ -22,6 +22,7 @@ export const codecDecoders: Record<string, string[]> = {
   'AMR-NB': ['amrnb'],
   'AMR-WB': ['amrwb'],
   TTA: ['tta'],
+  TAK: ['tak'],
 };
 
 /** The codecs that no decoder of the list plays, with the decoders that would; a codec that needs none is never in it */
