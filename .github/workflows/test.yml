@@ -204,7 +204,7 @@ jobs:
           install || { sudo timeout 10m apt-get update && install; }
           ffmpeg -version | head -1
           ffmpeg -version | grep -q '^ffmpeg version 6\.1' || { echo "::error::Ubuntu 24.04 no longer ships ffmpeg 6.1, update docs/app/custom-ffmpeg-tested.md"; exit 1; }
-      # the binary alone: the tests below also pass when it fails and the bundled one takes the track
+      # the binary alone, whatever the tests below say of it: they would pass through the bundled one too (their records, see docs/app/custom-ffmpeg-tested.md, tell)
       - name: Decode every fixture with it alone
         run: |
           failed=0

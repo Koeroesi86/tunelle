@@ -16,7 +16,7 @@ What is checked of a binary of the user, and what is not. How the binary is chos
 
 With `FLATPAK_ID` empty and `TUNELLE_FFMPEG=/usr/bin/ffmpeg`, the integration tests `decoded-track` (27), `bit-exact` (34) and `stream-decode` (29) pass. The decoding of the 55 files of `e2e/fixtures/` (without `noise/`) with `-f null` by that binary alone ends with no error: FLAC, ALAC, Vorbis, Opus, MP3, MP2, AC-3, AAC, WAV (also float, ADPCM, IMA, RF64 and Wave64), CAF, AIFF, APE, WavPack (also DSD), DSD (DSF and DFF), DST, WMA, Matroska FLAC and Shorten.
 
-**Symptom to know:** those tests also pass when the binary of the user fails, as the bundled one then decodes the track (a `fallback` record in `custom-ffmpeg.json` shows it). The direct decoding above is what shows the binary itself.
+**Symptom to know:** those tests would also pass when the binary of the user fails, as the bundled one then decodes the track with the same samples. `decoded-track` and `bit-exact` therefore end with `expectNoFallbacks()` (`electron/test-ffmpeg-records.ts`): the records of `custom-ffmpeg.json` must be empty, so a run with `TUNELLE_FFMPEG` fails when any track went on to another binary. With a binary that exits with an error the 34 tests of `bit-exact` pass and the run fails on it. The direct decoding above shows the binary itself, for the formats that have a sample.
 
 ## The WAV header of a float output
 

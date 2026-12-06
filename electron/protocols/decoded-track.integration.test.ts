@@ -11,6 +11,7 @@ import scanFolder from '../library/scan/scan-folder';
 import { createTestDatabase } from '../test-database';
 import { readWav, toneShare } from '../test-wav';
 import { toTone } from '../../scripts/tooling/shorten-file';
+import { expectNoFallbacks } from '../test-ffmpeg-records';
 
 const root = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-integration-'));
@@ -74,6 +75,7 @@ describe('scanning and decoding the formats that Chromium does not play', () => 
   });
 
   afterAll(() => {
+    expectNoFallbacks();
     global._database = undefined;
     fs.rmSync(temp, { recursive: true, force: true });
   });

@@ -12,6 +12,7 @@ import executeQuery from '../database/execute-query';
 import scanFolder from '../library/scan/scan-folder';
 import { createTestDatabase } from '../test-database';
 import { readWav } from '../test-wav';
+import { expectNoFallbacks } from '../test-ffmpeg-records';
 
 const root = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-bit-exact-'));
@@ -67,6 +68,7 @@ describe('the samples of lossless files through the scan and the decoder', () =>
   });
 
   afterAll(() => {
+    expectNoFallbacks();
     global._database = undefined;
     fs.rmSync(temp, { recursive: true, force: true });
   });
