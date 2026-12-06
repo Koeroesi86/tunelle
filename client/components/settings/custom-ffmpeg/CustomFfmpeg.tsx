@@ -16,9 +16,13 @@ export interface CustomFfmpegProps {
   clearRecords: () => void;
   setRuntime: (enabled: boolean) => void;
   openDownload: () => void;
+  /** The main process puts the permission command on the clipboard */
+  copyCommand: () => void;
 }
 
-const installKey = () => {
+/** In a Flatpak the status carries the runtime; a package manager of the host does not help there */
+const installKey = (flatpak: boolean) => {
+  if (flatpak) return 'ffmpeg.install.flatpak';
   if (navigator.userAgent.includes('Windows')) return 'ffmpeg.install.windows';
   return navigator.userAgent.includes('Macintosh') ? 'ffmpeg.install.mac' : 'ffmpeg.install.linux';
 };
@@ -26,14 +30,20 @@ const installKey = () => {
 /** More decoders than this are folded behind their count */
 const inlineDecoders = 8;
 
-const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset, clearRecords, setRuntime, openDownload }: CustomFfmpegProps) => {
+const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset, clearRecords, setRuntime, openDownload, copyCommand }: CustomFfmpegProps) => {
   const { t } = useTranslation();
   const [dismissed, setDismissed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const searchWanted = status !== undefined && !status.path && detected === undefined;
 
   useEffect(() => {
     if (searchWanted) detect();
   }, [searchWanted, detect]);
+
+  const copy = () => {
+    copyCommand();
+    setCopied(true);
+  };
 
   if (!status) return null;
 
@@ -61,6 +71,13 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
         </ul>
       </details>
     );
+  const copyButton = () => (
+    <div className={style.buttons}>
+      <button className={style.action} onClick={copy}>
+        {t(copied ? 'ffmpeg.copied' : 'ffmpeg.copy')}
+      </button>
+    </div>
+  );
   const unusableText = (why: NonNullable<FfmpegStatus['reason']>, whyDetail = '') =>
     t('ffmpeg.unusable', { reason: t(`ffmpeg.reason.${why}`, { detail: whyDetail }) });
 
@@ -92,6 +109,7 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
         {fromEnvironment && <div className={style.line}>{t('ffmpeg.fromEnvironment')}</div>}
         {path && usable && <div className={style.ok}>{t('ffmpeg.usable')}</div>}
         {path && !usable && reason && <div className={style.problem}>{unusableText(reason, detail)}</div>}
+        {path && !usable && reason === 'noHostAccess' && detail && copyButton()}
         {path && usable && addedBlock(added)}
       </div>
 
@@ -113,7 +131,8 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
       {detected && detected.length === 0 && !path && (
         <div className={style.suggestion}>
           <div className={style.rowTitle}>{t('ffmpeg.install.title')}</div>
-          <div className={style.itemText}>{t(installKey())}</div>
+          <div className={style.itemText}>{t(installKey(runtime !== undefined))}</div>
+          {runtime && copyButton()}
           <div className={style.itemText}>{t('ffmpeg.install.after')}</div>
           <div className={style.buttons}>
             <button className={style.action} onClick={openDownload}>

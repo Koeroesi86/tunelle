@@ -45,6 +45,7 @@ export const useFfmpegStatus = () => {
     detect,
     chooseDetected: (index: number) => getBackend().send('FFMPEG_CHOOSE_DETECTED', index),
     openDownload: () => getBackend().send('FFMPEG_OPEN_DOWNLOAD'),
+    copyCommand: () => getBackend().send('FFMPEG_COPY_HOST_COMMAND'),
     choose: () => getBackend().send('FFMPEG_CHOOSE'),
     reset: () => getBackend().send('FFMPEG_RESET'),
     clearRecords: () => getBackend().send('FFMPEG_CLEAR_RECORDS'),

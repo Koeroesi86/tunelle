@@ -10,6 +10,7 @@ const setRuntime = vi.fn();
 const detect = vi.fn();
 const chooseDetected = vi.fn();
 const openDownload = vi.fn();
+const copyCommand = vi.fn();
 
 const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
   render(
@@ -23,6 +24,7 @@ const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
       clearRecords={clearRecords}
       setRuntime={setRuntime}
       openDownload={openDownload}
+      copyCommand={copyCommand}
     />
   );
 
@@ -189,6 +191,31 @@ describe('CustomFfmpeg', () => {
     expect(screen.getByText(command)).toBeTruthy();
     fireEvent.click(screen.getByText('Open the ffmpeg download page'));
     expect(openDownload).toHaveBeenCalled();
+  });
+
+  it('tells the sandbox steps instead of the package manager in a Flatpak', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+    show({ ...base, runtime: { enabled: true, usable: false, reason: 'missing', added: [] } }, []);
+
+    expect(screen.getByText(/flatpak override --user --talk-name=org\.freedesktop\.Flatpak/)).toBeTruthy();
+    expect(screen.queryByText(/sudo apt install ffmpeg/)).toBeNull();
+  });
+
+  it('asks the main process to copy the permission command in a Flatpak, and says so', () => {
+    show({ ...base, runtime: { enabled: true, usable: false, reason: 'missing', added: [] } }, []);
+
+    fireEvent.click(screen.getByText('Copy the command'));
+
+    expect(copyCommand).toHaveBeenCalledOnce();
+    expect(screen.getByText('Copied')).toBeTruthy();
+  });
+
+  it('offers the copy when the host permission is missing', () => {
+    show({ ...base, path: '/usr/bin/ffmpeg', usable: false, reason: 'noHostAccess', detail: 'flatpak override --user x y' });
+
+    fireEvent.click(screen.getByText('Copy the command'));
+
+    expect(copyCommand).toHaveBeenCalledOnce();
   });
 
   it('gives no install steps while a program is chosen or before the search has answered', () => {
