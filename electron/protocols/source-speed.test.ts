@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { slowAfterMs } from './decode-policy';
-import { sourceSpeed } from './source-speed';
+import { sourceSpeed, speedKeptMs } from './source-speed';
 
 const { open } = vi.hoisted(() => ({ open: vi.fn() }));
 
@@ -49,6 +49,15 @@ describe('sourceSpeed', () => {
     answersAfter(1);
     await expect(measure(3)).resolves.toBe('slow');
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures a volume again after the result expired', async () => {
+    answersAfter(slowAfterMs + 100);
+    await measure(8);
+    await vi.advanceTimersByTimeAsync(speedKeptMs);
+    answersAfter(1);
+    await expect(measure(8)).resolves.toBe('fast');
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it('measures another volume on its own', async () => {
