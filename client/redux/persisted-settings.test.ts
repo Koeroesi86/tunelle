@@ -13,6 +13,11 @@ describe('restoredSettingsSchema', () => {
     });
   });
 
+  it('leaves out a volume that an element would refuse', () => {
+    expect(restore({ volume: 3, shuffle: true })).toEqual({ shuffle: true });
+    expect(restore({ volume: -0.1 })).toEqual({});
+  });
+
   it('leaves out a key of the wrong type and keeps the others', () => {
     expect(restore({ volume: 'loud', shuffle: true, normalization: 'loud', trackSort: { field: 'x', direction: 'asc' }, groupSort: 'name' })).toEqual({
       shuffle: true,

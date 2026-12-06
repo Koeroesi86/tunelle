@@ -136,6 +136,25 @@ describe('uiState middleware', () => {
     expect(store.getState().uiState.currentSong).toEqual(b);
   });
 
+  it('plays nothing when every item of PLAY_TRACKS is gone', () => {
+    const [gone] = ['archive:gone:1.flac'].map(track);
+    const store = createTestStore({ nowPlaying: [a], currentSong: a, isPlaying: false });
+    dispatch(store, { type: 'ARCHIVE_ITEM_GONE', payload: { identifier: 'gone' } });
+    dispatch(store, { type: 'PLAY_TRACKS', payload: { tracks: [gone] } });
+
+    expect(store.getState().uiState.currentSong).toEqual(a);
+    expect(store.getState().uiState.isPlaying).toBe(false);
+  });
+
+  it('does not make the song that ended the history of Previous when nothing follows it in shuffle', () => {
+    const store = createTestStore({ nowPlaying: [a, b], currentSong: b, shuffle: true, played: [a] });
+    dispatch(store, { type: 'NEXT_SONG', payload: {} });
+    dispatch(store, { type: 'NEXT_SONG', payload: {} });
+    dispatch(store, { type: 'PREVIOUS_SONG', payload: {} });
+
+    expect(store.getState().uiState.currentSong).toEqual(a);
+  });
+
   it('leaves the queue and the song that plays when PLAY_TRACKS has no track', () => {
     const store = createTestStore({ nowPlaying: [a], currentSong: a });
     dispatch(store, { type: 'PLAY_TRACKS', payload: { tracks: [] } });
