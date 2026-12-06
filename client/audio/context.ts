@@ -238,16 +238,13 @@ const play = () => {
   // a track change asks for play more than once; a started element is not asked again, as a request that a new source interrupts is rejected
   if (!audioNode?.paused) return;
 
-  audioNode
-    .play()
-    .then(() => console.log('playing', audioNode?.src))
-    .catch((err) => {
-      // a play that a new source or a pause interrupted is not a failure
-      if (err instanceof DOMException && err.name === 'AbortError') return;
+  audioNode.play().catch((err) => {
+    // a play that a new source or a pause interrupted is not a failure
+    if (err instanceof DOMException && err.name === 'AbortError') return;
 
-      console.error(err);
-      playFailure.notify(undefined);
-    });
+    console.error(err);
+    playFailure.notify(undefined);
+  });
 };
 
 // the element that takes over is paused too, as it may be starting
