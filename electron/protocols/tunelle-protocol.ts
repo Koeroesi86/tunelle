@@ -95,8 +95,8 @@ export const handleTunelleRequest = (deps: TunelleDeps) => async (request: Reque
   if (request.method === 'OPTIONS') return allowDevOrigin(request, new Response(undefined, { status: 204 }), deps.devOrigin);
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(undefined, { status: 405 });
 
-  const { url, headers } = request;
-  const response = await route({ url, headers, signal: abortSignalOf(request) }, deps).catch(() => new Response(undefined, { status: 500 }));
+  const { url, headers, method } = request;
+  const response = await route({ url, headers, method, signal: abortSignalOf(request) }, deps).catch(() => new Response(undefined, { status: 500 }));
   return allowDevOrigin(request, response, deps.devOrigin);
 };
 
