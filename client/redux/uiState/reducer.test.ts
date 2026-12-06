@@ -136,6 +136,12 @@ describe('uiState reducer', () => {
       });
     });
 
+    it('plays a list with a track twice with that track once, so Next does not go back to what follows its first place', () => {
+      const played = run({ type: 'PLAY_TRACKS', payload: { tracks: [track('a'), track('b'), track('a'), track('c')] } });
+
+      expect(paths(played)).toEqual(['a', 'b', 'c']);
+    });
+
     it('adds tracks at the end of the queue, once, and leaves the queue as it is when all are in it', () => {
       expect(paths(run({ type: 'ADD_TO_QUEUE', payload: { tracks: [track('d'), track('a'), track('e'), track('d')] } }, queue))).toEqual([
         'a',
