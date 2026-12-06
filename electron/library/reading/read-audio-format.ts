@@ -42,7 +42,7 @@ const toCafName = ({ codec, container }: ReadFormat) => {
   return cafCodecs[codec] ?? `CAF-${codec.toUpperCase()}`;
 };
 
-/** Windows Media Audio is named WMA; the voice codecs are told apart, as the decoder proxy does not play them. See docs/app/decoded-formats.md */
+/** Windows Media Audio is named WMA; the voice codecs are told apart, as only the `wmavoice` decoder plays them. See docs/app/decoded-formats.md */
 const toWmaName = (codec: string | undefined) => {
   if (!/^windows media audio/i.test(codec ?? '')) return undefined;
   return /voice|speech/i.test(codec ?? '') ? 'WMA-VOICE' : 'WMA';
