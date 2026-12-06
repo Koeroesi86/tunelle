@@ -43,19 +43,29 @@ export const peekStream = (stream: Readable, found: (head: Buffer) => unknown) =
     stream.once('close', finish);
   });
 
-/** Passes the WAV on and tells `onStart` its rate (bytes 24 to 27 of the header) and channels (22 and 23) with the first bytes: the decoder has started */
+/** Passes the WAV on and tells `onStart` its rate (bytes 24 to 27 of the header) and channels (22 and 23) once the first 28 bytes are there: the decoder has started */
 class WavStart extends Transform {
   private started = false;
+  private head = Buffer.alloc(0);
 
   constructor(private readonly onStart: (header: Buffer | undefined) => void) {
     super();
   }
 
+  private start(header: Buffer | undefined) {
+    this.started = true;
+    this.onStart(header);
+  }
+
+  private inspect(chunk: Buffer) {
+    if (this.started) return;
+    this.head = Buffer.concat([this.head, chunk]);
+    const notWav = this.head.length >= 4 && this.head.toString('latin1', 0, 4) !== 'RIFF';
+    if (this.head.length >= 28 || notWav) this.start(notWav ? undefined : this.head);
+  }
+
   override _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback) {
-    if (!this.started) {
-      this.started = true;
-      this.onStart(chunk.length >= 28 && chunk.toString('latin1', 0, 4) === 'RIFF' ? chunk : undefined);
-    }
+    this.inspect(chunk);
     callback(undefined, chunk);
   }
 }
@@ -113,7 +123,8 @@ const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: s
       reject(error);
     };
 
-    child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
+    // only what ends the decode before its audio is told: a station that goes on for days would fill the memory with the rest
+    child.stderr.on('data', (chunk: Buffer) => !started && errors.push(chunk));
     // ffmpeg that ends first closes its input: the writing of the rest is an end, not an error of the app
     child.stdin.on('error', () => undefined);
     recorder.on('error', () => undefined);

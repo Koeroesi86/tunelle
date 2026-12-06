@@ -209,4 +209,17 @@ describe('decodeStream', () => {
     expect(vi.mocked(spawn).mock.calls.map(([program]) => program)).toEqual(['ffmpeg-bundled', 'ffmpeg-custom']);
     expect(Buffer.concat(input).toString()).toBe('headmorelast');
   });
+
+  it('tells the rate of a WAV whose header comes in parts', async () => {
+    const child = fakeFfmpeg();
+    const onSampleRate = vi.fn();
+    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s24le'], onSampleRate);
+    child.stdout.write(wav(44100).subarray(0, 10));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(onSampleRate).not.toHaveBeenCalled();
+    child.stdout.write(wav(44100).subarray(10));
+    await decoding;
+
+    expect(onSampleRate).toHaveBeenCalledWith(44100, 2);
+  });
 });
