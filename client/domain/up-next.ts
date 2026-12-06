@@ -9,13 +9,20 @@ interface QueueState {
   played: Track[];
   upNext: Track | null;
   goneItems: string[];
+  removedAt?: number;
 }
 
-const sequentialNext = ({ nowPlaying, currentSong, repeat, goneItems }: QueueState): Track | undefined => {
+/** Where the current song is in the queue; half a step before the place it was removed from, and -1 when it was never there */
+export const queuePositionOf = ({ nowPlaying, currentSong, removedAt }: Pick<QueueState, 'nowPlaying' | 'currentSong' | 'removedAt'>) => {
   const index = nowPlaying.findIndex(({ path }) => path === currentSong?.path);
+  return index === -1 && removedAt !== undefined ? removedAt - 0.5 : index;
+};
+
+const sequentialNext = (state: QueueState): Track | undefined => {
+  const { nowPlaying, repeat, goneItems } = state;
   const isThere = ({ path }: Track) => !isGone(goneItems, path);
 
-  return nowPlaying.slice(index + 1).find(isThere) ?? (repeat ? nowPlaying.find(isThere) : undefined);
+  return nowPlaying.slice(Math.floor(queuePositionOf(state)) + 1).find(isThere) ?? (repeat ? nowPlaying.find(isThere) : undefined);
 };
 
 // the track that was chosen stays while it is still a valid pick, so the next track does not change under a player that loaded it

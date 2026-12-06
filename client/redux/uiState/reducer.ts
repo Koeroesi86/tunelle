@@ -118,6 +118,12 @@ const isInside = (file: string, folder: string) => slashes(file).startsWith(`${s
 
 const toNumber = (value: number | string) => parseFloat(`${value || 0}`);
 
+/** Where the song that plays stood in the queue once the track at this index is removed: its own place when it is the one removed, a step less when an earlier track goes */
+const removedPlace = ({ nowPlaying, currentSong, removedAt }: UiState, index: number) => {
+  if (nowPlaying[index]?.path === currentSong?.path) return index;
+  return removedAt !== undefined && index < removedAt ? removedAt - 1 : removedAt;
+};
+
 const reducer: Reducer<UiState> = (state = initialState, action) => {
   if (!isAppAction(action)) return state;
 
@@ -239,7 +245,9 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         : state;
     // an empty list, as an item without a file that is played has, leaves the queue
     case 'PLAY_TRACKS':
-      return action.payload.tracks.length ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [], awaitedAlbum: undefined } : state;
+      return action.payload.tracks.length
+        ? { ...state, nowPlaying: action.payload.tracks, played: [], playNext: [], awaitedAlbum: undefined, removedAt: undefined }
+        : state;
     case 'PLAY_SOURCE_ALBUM':
       return { ...state, awaitedAlbum: action.payload.album.path };
     // another choice of what is played makes the answer for the awaited album too late
@@ -306,6 +314,7 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
             ...state,
             nowPlaying: state.nowPlaying.filter((_, index) => index !== action.payload.index),
             playNext: state.playNext.filter((path) => path !== state.nowPlaying[action.payload.index]?.path),
+            removedAt: removedPlace(state, action.payload.index),
           }
         : state;
     case 'PLAY_TRACK':
@@ -313,6 +322,7 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
       return {
         ...state,
         currentSong: action.payload.track || null,
+        removedAt: undefined,
         currentTime: 0,
         isPlaying: true,
         streamTitle: null,
