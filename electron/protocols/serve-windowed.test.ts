@@ -63,4 +63,24 @@ describe('serveWindowed', () => {
     await response.body?.cancel();
     expect(response.body?.locked).toBe(false);
   });
+
+  it('cancels a body whose read waits for a window that is not decoded', async () => {
+    // as a read of the real track: it parks until its signal aborts
+    const parked = {
+      size: 10,
+      read: async function* (_start: number, _end: number, signal: AbortSignal) {
+        await new Promise((resolve) => signal.addEventListener('abort', resolve));
+      },
+    } satisfies WindowedTrack;
+    const reader = serveWindowed(parked, request()).body?.getReader();
+    const waiting = reader?.read();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    await vi.advanceTimersByTimeAsync(0);
+    const cancelled = Promise.race([reader?.cancel(), new Promise((resolve) => setTimeout(resolve, 50, 'hung'))]);
+    await vi.advanceTimersByTimeAsync(50);
+    vi.useRealTimers();
+
+    await expect(cancelled).resolves.toBeUndefined();
+    await expect(waiting).resolves.toMatchObject({ done: true });
+  });
 });
