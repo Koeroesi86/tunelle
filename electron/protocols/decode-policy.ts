@@ -21,6 +21,9 @@ export const maxWindows = 6;
 /** The most that the whole decodes may take of the disk: 45 minutes of DSD are about 1.4 GiB */
 export const cacheLimit = 2 * 1024 ** 3;
 
+/** How long a decode may take before the binary counts as failed: a minute and the length of the track, an hour when the length is not known. See docs/app/custom-ffmpeg.md */
+export const decodeLimitMs = (seconds: number | null | undefined) => 60_000 + (seconds ?? 3600) * 1000;
+
 /** A window that no read uses for this long is dropped; a later request decodes it again */
 export const idleStopMs = 5 * 60 * 1000;
 

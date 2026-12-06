@@ -5,7 +5,7 @@ import { join } from 'path';
 import { isDecodedCodec, isMixedCodec } from '../utils/is-supported';
 import { logError } from '../utils/log-error';
 import { cacheFolder, makeCacheFolder } from './cache-folder';
-import { cacheLimit } from './decode-policy';
+import { cacheLimit, decodeLimitMs } from './decode-policy';
 import { type Decoder } from './ffmpeg-program';
 import { decodeWithFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
@@ -26,11 +26,15 @@ interface Job {
   /** The arrival of the oldest request of the player that waits, lower is earlier */
   asked: number;
   cancelled: boolean;
+  /** How long one decoder may take before it counts as failed */
+  limitMs: number;
   child?: ChildProcess;
 }
 
 export interface PlayableTrack extends Format {
   path: string;
+  /** In seconds, for the time limit of the decode */
+  duration?: number | null;
 }
 
 const jobs = new Map<string, Job>();
@@ -92,9 +96,22 @@ const runDecoder = (job: Job, decoder: Decoder, source: string, encoder: string[
     );
     const errors: Buffer[] = [];
     job.child = child;
+    // a binary that hangs counts as failed, so the next decoder takes the track
+    let timedOut = false;
+    const limit = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, job.limitMs);
     child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.on('error', (error) => resolve(error.message));
-    child.on('close', (code) => resolve(code === 0 ? undefined : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`));
+    child.on('error', (error) => {
+      clearTimeout(limit);
+      resolve(error.message);
+    });
+    child.on('close', (code) => {
+      clearTimeout(limit);
+      if (timedOut) return resolve(`no end after ${job.limitMs / 1000} s`);
+      resolve(code === 0 ? undefined : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`);
+    });
   });
 
 /** Removes the oldest files of the cache until it fits, but not the files being written, being read, or served to the player last */
@@ -148,8 +165,8 @@ const produce = async (job: Job, source: string, format: Format, encoder: string
   return writeDecoded(job, source, format, encoder, target).finally(freeSlot);
 };
 
-const startJob = (key: string, source: string, format: Format, encoder: string[], target: string) => {
-  const job: Job = { done: Promise.resolve(undefined), waiters: 0, players: 0, asked: 0, cancelled: false };
+const startJob = (key: string, source: string, format: Format, encoder: string[], target: string, limitMs: number) => {
+  const job: Job = { done: Promise.resolve(undefined), waiters: 0, players: 0, asked: 0, cancelled: false, limitMs };
   job.done = produce(job, source, format, encoder, target)
     .catch((error) => {
       logError(error);
@@ -237,7 +254,7 @@ export const arrivalOf = (signal: AbortSignal) => {
 };
 
 /** Decodes a track to a WAV file in the cache, once for all the requests that ask for it meanwhile, undefined when it fails or the request is gone */
-export const decodeTrack = async (source: string, format: Format, signal: AbortSignal, measured = false) => {
+export const decodeTrack = async (source: string, format: Format, signal: AbortSignal, measured = false, seconds?: number | null) => {
   const arrived = arrivalOf(signal);
   const prepared = signal.aborted ? undefined : await prepareDecode(source, format);
   if (!prepared) return undefined;
@@ -252,7 +269,7 @@ export const decodeTrack = async (source: string, format: Format, signal: AbortS
   if (cached || signal.aborted) return cached;
 
   const existing = jobs.get(key);
-  const job = existing && !existing.cancelled ? existing : startJob(key, source, format, encoder, target);
+  const job = existing && !existing.cancelled ? existing : startJob(key, source, format, encoder, target, decodeLimitMs(seconds));
   const onAbort = () => leave(key, job, measured);
   job.waiters += 1;
   if (!measured) {
@@ -264,5 +281,5 @@ export const decodeTrack = async (source: string, format: Format, signal: AbortS
 };
 
 /** The decoded copy of a track of the library: never the file itself, as Chromium decodes nothing of ours; undefined when the codec is not one that ffmpeg decodes or no decoder plays it. See docs/app/decoder-proxy.md */
-export const playableFile = async ({ path, ...format }: PlayableTrack, signal: AbortSignal, measured = false) =>
-  isDecodedCodec(format.codec) ? decodeTrack(path, format, signal, measured) : undefined;
+export const playableFile = async ({ path, duration, ...format }: PlayableTrack, signal: AbortSignal, measured = false) =>
+  isDecodedCodec(format.codec) ? decodeTrack(path, format, signal, measured, duration) : undefined;

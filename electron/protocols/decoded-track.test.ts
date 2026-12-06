@@ -1,12 +1,13 @@
 import { EventEmitter } from 'events';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawn } from 'child_process';
 import { memoryFs } from '../test-memory-fs';
 import { cacheFolder } from './cache-folder';
 import { arrivalOf, decodeTrack, playableFile, prepareDecode, stopDecodes } from './decoded-track';
 import { logError } from '../utils/log-error';
 import { probeFormat } from './probe-audio';
+import { decodeLimitMs } from './decode-policy';
 
 const sizes = vi.hoisted(() => new Map<string, number>());
 const beforeFolder = vi.hoisted(() => vi.fn());
@@ -214,6 +215,43 @@ describe('decodeTrack', () => {
     expect(file).toBeUndefined();
     expect(memoryFs.sync.readdirSync(cache)).toEqual([]);
     expect(logError).toHaveBeenCalledWith(expect.objectContaining({ message: `ffmpeg failed on ${source}: exit 1: broken` }));
+  });
+
+  describe('the time limit', () => {
+    // a decode that is still held would keep its slot for the tests after
+    afterEach(() => {
+      controller.abort();
+      vi.useRealTimers();
+    });
+
+    let controller = new AbortController();
+    const started = async (seconds: number) => {
+      controller = new AbortController();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const child = decoder({ code: 0, hold: true });
+      const decode = decodeTrack(source, format, controller.signal, false, seconds);
+      await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
+      return { child, decode };
+    };
+
+    it('stops a decoder that does not end in the limit of the length of the track and counts it as failed', async () => {
+      const { child, decode } = await started(600);
+
+      await vi.advanceTimersByTimeAsync(decodeLimitMs(600));
+
+      expect(child.kill).toHaveBeenCalled();
+      expect(await decode).toBeUndefined();
+      expect(logError).toHaveBeenCalledWith(expect.objectContaining({ message: `ffmpeg failed on ${source}: no end after ${decodeLimitMs(600) / 1000} s` }));
+      expect(memoryFs.sync.readdirSync(cache)).toEqual([]);
+    });
+
+    it('lets a decode of a long track take longer than one of a short track', async () => {
+      const { child } = await started(600);
+
+      await vi.advanceTimersByTimeAsync(decodeLimitMs(10));
+
+      expect(child.kill).not.toHaveBeenCalled();
+    });
   });
 
   it('logs and gives nothing when ffmpeg can not start', async () => {

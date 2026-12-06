@@ -77,9 +77,9 @@ describe('libraryRepository', () => {
   });
 
   it('finds the path, codec and depth of a track to play, only for a track of the library', async () => {
-    await addTrack(database, { ...track('/music/a/one.m4a'), codec: 'ALAC', bitDepth: 24 });
+    await addTrack(database, { ...track('/music/a/one.m4a'), codec: 'ALAC', bitDepth: 24, duration: 200 });
 
-    expect(await findPlayableTrack(database, '/music/a/one.m4a')).toEqual({ path: '/music/a/one.m4a', codec: 'ALAC', bitDepth: 24 });
+    expect(await findPlayableTrack(database, '/music/a/one.m4a')).toEqual({ path: '/music/a/one.m4a', codec: 'ALAC', bitDepth: 24, duration: 200 });
     expect(await findPlayableTrack(database, '/etc/passwd')).toBeUndefined();
   });
 
