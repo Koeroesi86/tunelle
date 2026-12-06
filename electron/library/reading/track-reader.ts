@@ -4,7 +4,7 @@ import type { UtilityProcess } from 'electron';
 import type { Track } from '@shared/types/library';
 import type { ReadReply } from './track-reader-worker';
 import { probedExtensions, readProbedFile } from './read-probed-file';
-import type { ProbedFormat } from './read-probed-file';
+import type { ProbedFile } from './read-probed-file';
 
 type TrackReader = {
   /** The tags of a file, read one file at a time; rejects when the file takes longer than the timeout, and the process that was stuck on it is replaced */
@@ -52,7 +52,7 @@ export const createTrackReader = (): TrackReader => {
     stopped?.process.kill();
   };
 
-  const send = (fileName: string, appDataPath: string, timeout: number, probed?: ProbedFormat) =>
+  const send = (fileName: string, appDataPath: string, timeout: number, probed?: ProbedFile) =>
     new Promise<Track>((resolve, reject) => {
       const current = (worker ??= start());
       const id = ++counter;

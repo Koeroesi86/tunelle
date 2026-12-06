@@ -11,7 +11,7 @@ import type { ReadFormat } from './read-audio-format';
 import { readDstDuration } from './read-dst-duration';
 import { readLargeWave } from './read-large-wave';
 import type { LargeWave } from './read-large-wave';
-import type { ProbedFormat } from './read-probed-file';
+import type { ProbedFile } from './read-probed-file';
 import readLoudness from './read-loudness';
 import normalizePath from '../../utils/normalize-path';
 import { getAlbumArtFolder } from '../../utils/album-art-folder';
@@ -124,9 +124,9 @@ const withAlacConfig = async (fileName: string, meta: IAudioMetadata): Promise<R
 const completeMeta = (fileName: string, meta: IAudioMetadata) =>
   /^dst/i.test(meta.format.codec ?? '') ? withDstDuration(fileName, meta) : withAlacConfig(fileName, meta);
 
-/** Raw AC-3 and E-AC-3 come with the format that ffprobe read in the main process, as `music-metadata` refuses them. Wave64 and RF64 files are read by `readLargeWave`, as `music-metadata` reads neither: it fails on the first and finds no format in the second. See docs/app/decoded-formats.md */
-const readMeta = async (fileName: string, probed?: ProbedFormat): Promise<ReadMeta> => {
-  if (probed) return { common: {}, format: probed, native: {} };
+/** Raw AC-3, E-AC-3, DTS, AMR and TTA files come with the tags and format that ffprobe read in the main process, as `music-metadata` refuses them. Wave64 and RF64 files are read by `readLargeWave`, as `music-metadata` reads neither: it fails on the first and finds no format in the second. See docs/app/decoded-formats.md */
+const readMeta = async (fileName: string, probed?: ProbedFile): Promise<ReadMeta> => {
+  if (probed) return { ...probed, native: {} };
   if (path.extname(fileName).toLowerCase() === '.w64') return readWave64(fileName);
   const meta = await parseFile(fileName);
   if (meta.format.codec) return completeMeta(fileName, meta);
@@ -135,5 +135,5 @@ const readMeta = async (fileName: string, probed?: ProbedFormat): Promise<ReadMe
 };
 
 /** Read the tags of a file and write its picture into the album art folder of the app data */
-export const readTrackFile = async (fileName: string, appDataPath: string, probed?: ProbedFormat): Promise<Track> =>
+export const readTrackFile = async (fileName: string, appDataPath: string, probed?: ProbedFile): Promise<Track> =>
   transformMeta(await readMeta(fileName, probed), fileName, appDataPath);

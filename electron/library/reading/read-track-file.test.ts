@@ -197,7 +197,10 @@ describe('readTrackFile raw AC-3', () => {
   });
 
   it('takes the format that ffprobe read, and does not read the file with music-metadata', async () => {
-    const probed = { codec: 'E-AC-3', sampleRate: 48000, bitrate: 192000, duration: 1.5, lossless: false };
+    const probed = {
+      common: { title: 'Tone', year: 2020, track: { no: 3, of: null } },
+      format: { codec: 'E-AC-3', sampleRate: 48000, bitrate: 192000, duration: 1.5, lossless: false },
+    };
 
     await expect(readTrackFile('/music/a.ac3', '/user-data', probed)).resolves.toMatchObject({
       codec: 'E-AC-3',
@@ -205,7 +208,9 @@ describe('readTrackFile raw AC-3', () => {
       bitrate: 192000,
       duration: 1.5,
       lossless: 0,
-      title: '',
+      title: 'Tone',
+      year: 2020,
+      track: 3,
     });
     expect(parseFile).not.toHaveBeenCalled();
   });

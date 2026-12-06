@@ -34,8 +34,20 @@ const formatSchema = z.object({
 });
 
 const trackSchema = z.object({
-  streams: z.array(z.object({ codec_name: z.string(), sample_rate: z.coerce.number(), bit_rate: z.coerce.number().optional().catch(undefined) })).min(1),
-  format: z.object({ duration: z.coerce.number().optional().catch(undefined) }),
+  streams: z
+    .array(
+      z.object({
+        codec_name: z.string(),
+        sample_rate: z.coerce.number(),
+        bit_rate: z.coerce.number().optional().catch(undefined),
+        bits_per_raw_sample: z.coerce.number().optional().catch(undefined),
+      })
+    )
+    .min(1),
+  format: z.object({
+    duration: z.coerce.number().optional().catch(undefined),
+    tags: z.record(z.string(), z.coerce.string()).optional().catch(undefined),
+  }),
 });
 
 /** What one ffprobe says of the first audio stream, in the shape of the schema; undefined when it fails or says something else */
@@ -96,12 +108,13 @@ export const probeFormat = async (source: string) => {
   return { ...format, float: /^(flt|dbl)/.test(sampleFormat) };
 };
 
-/** The codec, the rate, the bit rate and the length of a file that `music-metadata` can not read, as the library names the codec; undefined when ffprobe gave no answer. See docs/app/decoded-formats.md */
+/** The codec, the rate, the bit rate, the depth, the length and the tags (names in lower case) of a file that `music-metadata` can not read, as the library names the codec; undefined when ffprobe gave no answer. See docs/app/decoded-formats.md */
 export const probeTrack = async (source: string) => {
-  const found = await probe(source, 'stream=codec_name,sample_rate,bit_rate:format=duration', trackSchema);
+  const found = await probe(source, 'stream=codec_name,sample_rate,bit_rate,bits_per_raw_sample:format=duration:format_tags', trackSchema);
   if (!found) return undefined;
-  const [{ codec_name: codec, sample_rate: sampleRate, bit_rate: bitrate }] = found.streams;
-  return { codec: toCodecName(codec), sampleRate, bitrate, duration: found.format.duration };
+  const [{ codec_name: codec, sample_rate: sampleRate, bit_rate: bitrate, bits_per_raw_sample: bitsPerSample }] = found.streams;
+  const tags = Object.fromEntries(Object.entries(found.format.tags ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
+  return { codec: toCodecName(codec), sampleRate, bitrate, bitsPerSample: bitsPerSample || undefined, duration: found.format.duration, tags };
 };
 
 const safeJson = (text: string): unknown => {
