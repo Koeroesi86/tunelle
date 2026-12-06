@@ -38,6 +38,16 @@ export const ffmpegStatusSchema = z.object({
   fromEnvironment: z.boolean(),
 });
 
+/** An ffmpeg that the search found on the system and probed; the user chooses one by its number */
+export const detectedFfmpegSchema = z.object({
+  path: z.string(),
+  version: z.string().optional(),
+  usable: z.boolean(),
+  reason: ffmpegReasonSchema.optional(),
+  added: z.array(z.string()),
+});
+
+export type DetectedFfmpeg = z.infer<typeof detectedFfmpegSchema>;
 export type FfmpegRecord = z.infer<typeof ffmpegRecordSchema>;
 export type FfmpegReason = z.infer<typeof ffmpegReasonSchema>;
 export type FfmpegStatus = z.infer<typeof ffmpegStatusSchema>;

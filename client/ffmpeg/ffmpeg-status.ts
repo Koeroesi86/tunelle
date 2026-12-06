@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ffmpegStatusSchema, type FfmpegStatus } from '@shared/ffmpeg/schema';
+import { z } from 'zod';
+import { detectedFfmpegSchema, ffmpegStatusSchema, type DetectedFfmpeg, type FfmpegStatus } from '@shared/ffmpeg/schema';
 import { getBackend } from '../backend/backend';
 
 const listeners = new Set<(status: FfmpegStatus) => void>();
+const detectedListeners = new Set<(detected: DetectedFfmpeg[]) => void>();
 let listening = false;
 
 /** The backend has no way to stop listening, so the channel is listened to once and the components subscribe here */
@@ -13,21 +15,33 @@ const listen = () => {
     const status = ffmpegStatusSchema.safeParse(payload);
     if (status.success) listeners.forEach((listener) => listener(status.data));
   });
+  getBackend().on('FFMPEG_DETECTED', (payload) => {
+    const found = z.object({ detected: z.array(detectedFfmpegSchema) }).safeParse(payload);
+    if (found.success) detectedListeners.forEach((listener) => listener(found.data.detected));
+  });
 };
 
 /** The status of the custom ffmpeg of the main process, and what the page can ask of it: the page never sends a path, the main process opens the dialog */
 export const useFfmpegStatus = () => {
   const [status, setStatus] = useState<FfmpegStatus | undefined>(undefined);
+  const [detected, setDetected] = useState<DetectedFfmpeg[] | undefined>(undefined);
 
   useEffect(() => {
     listen();
     listeners.add(setStatus);
+    detectedListeners.add(setDetected);
     getBackend().send('FFMPEG_GET_STATUS');
-    return () => void listeners.delete(setStatus);
+    return () => {
+      listeners.delete(setStatus);
+      detectedListeners.delete(setDetected);
+    };
   }, []);
 
   return {
     status,
+    detected,
+    detect: () => getBackend().send('FFMPEG_DETECT'),
+    chooseDetected: (index: number) => getBackend().send('FFMPEG_CHOOSE_DETECTED', index),
     choose: () => getBackend().send('FFMPEG_CHOOSE'),
     reset: () => getBackend().send('FFMPEG_RESET'),
     clearRecords: () => getBackend().send('FFMPEG_CLEAR_RECORDS'),

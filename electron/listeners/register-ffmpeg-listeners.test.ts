@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcMainEvent } from 'electron';
 import registerFfmpegListeners from './register-ffmpeg-listeners';
 import { chooseFfmpegPath, clearFfmpegRecords, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
+import { detectedFfmpegPath, detectFfmpegs } from '../services/ffmpeg/ffmpeg-detect';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
 
@@ -22,6 +23,7 @@ vi.mock('../services/ffmpeg/ffmpeg-state', () => ({
   clearFfmpegRecords: vi.fn(),
   setUseRuntime: vi.fn(),
 }));
+vi.mock('../services/ffmpeg/ffmpeg-detect', () => ({ detectFfmpegs: vi.fn(), detectedFfmpegPath: vi.fn() }));
 vi.mock('../services/ffmpeg/ffmpeg-status', () => ({ ffmpegStatus: vi.fn() }));
 vi.mock('../services/ffmpeg/missing-decoders', () => ({ missingCodecDecoders: vi.fn() }));
 vi.mock('../language', () => ({ getMainTranslator: () => ({ t: (key: string) => key }) }));
@@ -71,6 +73,26 @@ describe('registerFfmpegListeners', () => {
   it('keeps nothing when the dialog is cancelled', async () => {
     showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
     await run('FFMPEG_CHOOSE');
+
+    expect(chooseFfmpegPath).not.toHaveBeenCalled();
+  });
+
+  it('sends what the search found, and keeps the one that is chosen by its number', async () => {
+    const detected = [{ path: '/usr/bin/ffmpeg', usable: true, added: [] }];
+    vi.mocked(detectFfmpegs).mockResolvedValue(detected);
+    await run('FFMPEG_DETECT');
+    expect(send).toHaveBeenCalledWith('FFMPEG_DETECTED', { detected });
+
+    vi.mocked(detectedFfmpegPath).mockImplementation((index) => (index === 0 ? '/usr/bin/ffmpeg' : undefined));
+    await run('FFMPEG_CHOOSE_DETECTED', 0);
+    expect(chooseFfmpegPath).toHaveBeenCalledWith('/usr/bin/ffmpeg');
+  });
+
+  it('chooses nothing for a number that the search did not give or a path of the page', async () => {
+    vi.mocked(detectedFfmpegPath).mockReturnValue(undefined);
+    await run('FFMPEG_CHOOSE_DETECTED', 7);
+    send.mockClear();
+    await run('FFMPEG_CHOOSE_DETECTED', '/etc/passwd');
 
     expect(chooseFfmpegPath).not.toHaveBeenCalled();
   });

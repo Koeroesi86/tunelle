@@ -1,15 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { FfmpegStatus } from '@shared/ffmpeg/schema';
+import type { DetectedFfmpeg, FfmpegStatus } from '@shared/ffmpeg/schema';
 import FfmpegSettings from './FfmpegSettings';
 
 const choose = vi.fn();
 const reset = vi.fn();
 const clearRecords = vi.fn();
 const setRuntime = vi.fn();
+const detect = vi.fn();
+const chooseDetected = vi.fn();
 
-const show = (status: FfmpegStatus | undefined) =>
-  render(<FfmpegSettings status={status} choose={choose} reset={reset} clearRecords={clearRecords} setRuntime={setRuntime} />);
+const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
+  render(
+    <FfmpegSettings
+      status={status}
+      detected={detected}
+      detect={detect}
+      chooseDetected={chooseDetected}
+      choose={choose}
+      reset={reset}
+      clearRecords={clearRecords}
+      setRuntime={setRuntime}
+    />
+  );
 
 const base: FfmpegStatus = { usable: true, added: [], records: [], fromEnvironment: false };
 
@@ -39,6 +52,26 @@ describe('FfmpegSettings', () => {
     expect(screen.getByText('Decoders it adds to the bundled ffmpeg: aac, wmapro')).toBeTruthy();
     fireEvent.click(screen.getByText('Use the bundled ffmpeg'));
     expect(reset).toHaveBeenCalled();
+  });
+
+  it('asks for a search and lists what it found, with a button for each usable program', () => {
+    show(base, [
+      { path: '/usr/bin/ffmpeg', version: '7.1', usable: true, added: ['aac'] },
+      { path: '/old/ffmpeg', usable: false, reason: 'tooOld', added: [] },
+    ]);
+
+    fireEvent.click(screen.getByText('Look for installed ffmpeg'));
+    expect(detect).toHaveBeenCalled();
+    expect(screen.getByText(/Program: \/old\/ffmpeg · Not used: ffmpeg 6.1 or newer is needed/)).toBeTruthy();
+    expect(screen.getAllByText('Use')).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Use the ffmpeg at /usr/bin/ffmpeg'));
+    expect(chooseDetected).toHaveBeenCalledWith(0);
+  });
+
+  it('says that the search found nothing', () => {
+    show(base, []);
+
+    expect(screen.getByText('No other ffmpeg was found in PATH or the usual folders.')).toBeTruthy();
   });
 
   it('says why a binary is not used', () => {
