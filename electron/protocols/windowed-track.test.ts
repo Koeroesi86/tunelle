@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 import path from 'path';
 import { memoryFs } from '../test-memory-fs';
 import { cacheFolder } from './cache-folder';
-import { behindBytes, idleStopMs, maxWindows, restAfterMs, windowMemoryLimit, windowReach, type SourceSpeed } from './decode-policy';
+import { behindBytes, decodeLimitMs, idleStopMs, maxWindows, restAfterMs, windowMemoryLimit, windowReach, type SourceSpeed } from './decode-policy';
 import { probeAudio } from './probe-audio';
 import { serveWindowed } from './serve-windowed';
 import { sourceSpeed } from './source-speed';
@@ -59,7 +59,17 @@ interface FakeDecode {
 }
 
 const decodes: FakeDecode[] = [];
-const ffmpeg = { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false, failing: undefined as string | undefined, failingLength: 0 };
+const ffmpeg = {
+  chunk: 1000,
+  length: samples,
+  rate: 500,
+  frameSize: 4,
+  code: 0,
+  stalled: false,
+  stalledProgram: undefined as string | undefined,
+  failing: undefined as string | undefined,
+  failingLength: 0,
+};
 const programs: string[] = [];
 
 /** An ffmpeg that gives the samples from its `-ss` on, only as fast as they are taken */
@@ -75,7 +85,8 @@ const fakeSpawn = (program: string, args: string[]) => {
   };
   decodes.push(decode);
   const failing = program === ffmpeg.failing;
-  const { chunk, stalled } = ffmpeg;
+  const { chunk } = ffmpeg;
+  const stalled = ffmpeg.stalled || program === ffmpeg.stalledProgram;
   const code = failing ? 1 : ffmpeg.code;
   const length = failing ? ffmpeg.failingLength : ffmpeg.length;
   async function* output() {
@@ -142,7 +153,17 @@ describe('windowedTrack', () => {
     decodes.length = 0;
     programs.length = 0;
     lookup.second = false;
-    Object.assign(ffmpeg, { chunk: 1000, length: samples, rate: 500, frameSize: 4, code: 0, stalled: false, failing: undefined, failingLength: 0 });
+    Object.assign(ffmpeg, {
+      chunk: 1000,
+      length: samples,
+      rate: 500,
+      frameSize: 4,
+      code: 0,
+      stalled: false,
+      stalledProgram: undefined,
+      failing: undefined,
+      failingLength: 0,
+    });
     vi.mocked(probeAudio).mockResolvedValue(layout);
     spawnFake.mockImplementation(fakeSpawn);
     vi.resetModules();
@@ -485,6 +506,20 @@ describe('windowedTrack', () => {
     expect(bytes).toEqual(pattern(0, 1000));
     expect(programs).toEqual(['first-ffmpeg', 'second-ffmpeg']);
     expect(decodes.map(({ seek }) => seek)).toEqual([undefined, undefined]);
+  });
+
+  it('stops a decoder that gives no bytes for the time limit, and starts the next one from the first byte', async () => {
+    lookup.second = true;
+    const { track } = await openTrack();
+    Object.assign(ffmpeg, { stalledProgram: 'first-ffmpeg' });
+    const reader = track.read(wavHeaderSize, size - 1, new AbortController().signal);
+    const first = next(reader);
+
+    await vi.advanceTimersByTimeAsync(decodeLimitMs(layout.frames / layout.sampleRate));
+
+    expect(await first).toEqual(pattern(0, 1000));
+    expect(decodes[0].kill).toHaveBeenCalled();
+    expect(programs).toEqual(['first-ffmpeg', 'second-ffmpeg']);
   });
 
   it('does not join the output of two binaries: a window that a read took bytes from goes to the whole decode when its decoder fails', async () => {

@@ -471,8 +471,8 @@ export const findTrackPath = (database: Database, trackPath: string) =>
 export const findPlayableTrack = (database: Database, trackPath: string) =>
   executeQuery(
     database,
-    { query: `SELECT path, codec, bitDepth FROM library WHERE path = ?`, variables: [trackPath] },
-    libraryRowSchema.pick({ path: true, codec: true, bitDepth: true })
+    { query: `SELECT path, codec, bitDepth, duration FROM library WHERE path = ?`, variables: [trackPath] },
+    libraryRowSchema.pick({ path: true, codec: true, bitDepth: true, duration: true })
   ).then(([track]) => track);
 
 export const deleteTracks = (database: Database, tracks: Pick<Track, 'path'>[]) =>

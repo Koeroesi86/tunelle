@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { logError } from '../utils/log-error';
-import { idleStopMs, restAfterMs, type Reach } from './decode-policy';
+import { decodeLimitMs, idleStopMs, restAfterMs, type Reach } from './decode-policy';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { noteFailure, noteFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
@@ -179,15 +179,35 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
       });
       child.on('close', resolve);
     });
+    // a binary that gives nothing for the time limit counts as failed; the time that a full window waits for a read is not counted
+    let timedOut = false;
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const watch = () => {
+      clearTimeout(limit);
+      limit = setTimeout(
+        () => {
+          timedOut = true;
+          child.kill();
+        },
+        decodeLimitMs(layout.frames / layout.sampleRate)
+      );
+    };
+    watch();
     for await (const chunk of child.stdout) {
+      clearTimeout(limit);
       const fresh: Buffer = chunk.subarray(held);
       held -= chunk.length - fresh.length;
       await take(child, fresh);
+      watch();
     }
     const code = await closed;
+    clearTimeout(limit);
     if (ffmpeg !== child) return;
     const mismatch = excess || (code === 0 && end !== total);
-    const error = mismatch ? `another number of bytes than the ${total} that the file said` : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`;
+    const exit = timedOut
+      ? `no bytes for ${decodeLimitMs(layout.frames / layout.sampleRate) / 1000} s`
+      : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`;
+    const error = mismatch ? `another number of bytes than the ${total} that the file said` : exit;
     // an exit with an error after the last byte took nothing away, and the whole decode would fail on it
     if (!mismatch && end === total) return finish('done');
     // the next decoder starts again from the first byte of the window, so no response joins the output of two binaries; more bytes than the file said are no reason to ask another

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { behindBytes, fastAheadSeconds, maxWindows, slowAheadSeconds, windowMemoryLimit, windowReach } from './decode-policy';
+import { decodeLimitMs, behindBytes, fastAheadSeconds, maxWindows, slowAheadSeconds, windowMemoryLimit, windowReach } from './decode-policy';
 
 describe('windowReach', () => {
   it.each([
@@ -17,5 +17,17 @@ describe('windowReach', () => {
     const { ahead, behind } = windowReach(speed, 768_000 * 2 * 4);
 
     expect(ahead + behind).toBeCloseTo(windowMemoryLimit / maxWindows);
+  });
+});
+
+describe('decodeLimitMs', () => {
+  it('is a minute and the length of the track', () => {
+    expect(decodeLimitMs(0)).toBe(60_000);
+    expect(decodeLimitMs(600)).toBe(660_000);
+  });
+
+  it('is an hour and a minute when the length is not known', () => {
+    expect(decodeLimitMs(null)).toBe(3_660_000);
+    expect(decodeLimitMs(undefined)).toBe(3_660_000);
   });
 });
