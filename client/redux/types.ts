@@ -42,6 +42,8 @@ export interface UiState extends PersistedSettings {
   selectedAlbumFailed?: boolean;
   /** The album page that is open waits for its tracks; not saved */
   selectedAlbumLoading?: boolean;
+  /** The place in the queue of the song that was removed while it plays, so Next and Previous go on from there; not saved */
+  removedAt?: number;
   /** The path of the album of a server that is to be played once its tracks arrive; not saved */
   awaitedAlbum?: string;
   /** Why the last cover picked for an album could not be used, undefined when it could or nothing was picked; not saved */

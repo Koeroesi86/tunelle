@@ -3,17 +3,15 @@ import { toRadioTrack } from '../../domain/radio-track';
 import { actionMiddleware, onAction } from '../on-action';
 import type { Store } from '../on-action';
 import type { UiState } from '../types';
-import { resolveUpNext } from '../../domain/up-next';
+import { queuePositionOf, resolveUpNext } from '../../domain/up-next';
 import { isGone } from '../../domain/gone-items';
-
-const currentIndexOf = ({ nowPlaying, currentSong }: UiState) => nowPlaying.findIndex((track) => track.path === currentSong?.path);
 
 const pickPrevious = (state: UiState): Track | undefined => {
   const { nowPlaying, repeat, shuffle, played, goneItems } = state;
   const isThere = ({ path }: Track) => !isGone(goneItems, path);
   if (shuffle) return played.findLast(isThere);
 
-  return nowPlaying.slice(0, Math.max(currentIndexOf(state), 0)).findLast(isThere) ?? (repeat ? nowPlaying.findLast(isThere) : undefined);
+  return nowPlaying.slice(0, Math.max(Math.ceil(queuePositionOf(state)), 0)).findLast(isThere) ?? (repeat ? nowPlaying.findLast(isThere) : undefined);
 };
 
 const playNext = (store: Store) => {
