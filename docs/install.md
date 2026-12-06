@@ -2,6 +2,8 @@
 
 Windows, Linux and macOS builds exist for x64 (Intel/AMD) and arm64.
 
+AAC needs your own ffmpeg, which the bundled one does not decode: choose it in the settings (About, Custom ffmpeg). In the Flatpak the runtime's codecs (`codecs-extra`) play it.
+
 **Linux: install with Flatpak (recommended).** It works on every distribution with Flatpak, the runtime comes from Flathub and `flatpak update` brings every new release. One command adds the signed repository of the website and installs the app:
 
 ```sh

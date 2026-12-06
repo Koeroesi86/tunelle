@@ -1,6 +1,6 @@
 # Supported formats
 
-The library scan keeps the files whose extension is in `supportedFormats` of `electron/utils/is-supported.ts`: `flac`, `mp3`, `wav`, `aac`, `ogg` (also `oga`), `opus`, the MP4 family (`m4a`, `m4b`, `m4r`), `mp2`, `ape`, `wv`, `aif`, `aiff`, `aifc`, `dsf`, `dff`, `wma`, `asf`, `mka`, `weba`, `w64` and `caf`.
+The library scan keeps the files whose extension is in `supportedFormats` of `electron/utils/is-supported.ts`: `flac`, `mp3`, `wav`, `aac`, `ogg` (also `oga`), `opus`, the MP4 family (`m4a`, `m4b`, `m4r`), `mp2`, `ape`, `wv`, `aif`, `aiff`, `aifc`, `dsf`, `dff`, `wma`, `asf`, `mka`, `weba`, `w64`, `caf`, and the ones that only ffmpeg reads: `ac3`, `eac3`, `dts`, `amr`, `tta`, `tak` and `mpc` ([probed formats](probed-formats.md)).
 
 These are the formats that Chromium plays in an `<audio>` element and decodes with `decodeAudioData`. The list is what the player can play, so a file the player cannot open is not in the library.
 
@@ -14,6 +14,6 @@ A track of a format or codec that left the list is removed from the library by t
 
 Before a format is added, test it with `<audio>` and `decodeAudioData` in the app, not with `canPlayType`, which answers an empty string for formats that play.
 
-AAC and the MP4 family stay in the library when no decoder plays them: they are marked and not removed ([tracks without a decoder](custom-ffmpeg.md#tracks-without-a-decoder)).
+AAC (and the MP4 family) is not in the bundled ffmpeg: it plays with the user's own ffmpeg or, in the Flatpak, the runtime's `codecs-extra`. AAC and the MP4 family stay in the library when no decoder plays them: they are marked and not removed ([tracks without a decoder](custom-ffmpeg.md#tracks-without-a-decoder)).
 
 More: [formats the bundled ffmpeg decodes](decoded-formats.md).
