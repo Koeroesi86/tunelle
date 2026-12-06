@@ -16,6 +16,7 @@ The header of an open artist or album artist shows its photo (or, with none, the
 - `manual = 1` is a choice of the user: the queue never looks the name up (however old the row), and a lookup that was running when the choice was made does not overwrite it (`WHERE artist_photos.manual = 0` in the upsert).
 - A chosen file is named by what is in it (`artist-<hash of the name>-<hash of the image>.<ext>`), so a replaced photo is another URL and the renderer does not show the cached one. The file it replaces, and the smaller copy made of it, are deleted; only a file that starts with `artist-` is ever deleted.
 - The change is sent on `ARTIST_PHOTO_CHANGE` (`{ key, change }`, read by `artistPhotoChangeSchema`) and answered with `ARTIST_PHOTOS_READY`, which makes the lists fetch their covers again.
+- CodeQL flags the three writes of downloaded or picked image bytes (`js/http-to-file-access` in `artist-photos.ts`, `artist-photo-choice.ts` and `album-cover-choice.ts`, dismissed as false positives). Only image bytes are written: the file name is a hash, the extension comes from the sniffed bytes (`extensionOf`) or a fixed map of content types, the folder is the art folder of the app, the file is renamed into place from a `.part` and is never run. A change that takes a name, a path or an extension from the download or the picked file makes the alerts real.
 
 ## Not done yet
 
