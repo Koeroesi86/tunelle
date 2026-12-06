@@ -22,7 +22,7 @@ Seen on Linux with the built app (2026-11-27):
 
 - **Symptom:** a cut FLAC played up to where its data ends and was silent for the rest of its length, until the gapless hand-off, timed by the length, started the next track. As the last track of a queue it never ended.
 - **Cause:** the [decode windows](decoder-windowed.md) announce the length that the file says. The answer fails where the decode ends, Chromium asks for the rest, gets the end of the shorter whole decode and takes that as all there is, without `error` or `ended`. Answering that request with 404 changed nothing.
-- **Fix:** a window whose decode gave fewer bytes than the file said, with ffmpeg ended, sends `TRACK_CUT_SHORT` to the page. The player loads the file again, in the element that plays (at the same position) or the one that waits, and gets the whole decode with the length that there is. The address gets `renewed=<n>`: with the old one, Chromium kept the old length. A slow drive does not end ffmpeg, so it is not reported.
+- **Fix:** a window whose decode gave fewer bytes than the file said, with ffmpeg ended, sends `TRACK_CUT_SHORT` to the page. The player loads the file again, in the element that plays (at the same position) or the one that waits, and gets the whole decode with the length that there is. The address gets `renewed=<n>`: with the old one, Chromium kept the old length. A track of a server is named by its own path, not by the file of the cache (`trackPathOf`), and its address gets `renewed` too. A slow drive does not end ffmpeg, so it is not reported.
 - **Check:** `e2e/functional/broken-files.spec.ts`. Seen on Linux only; a remote host that relays a cut file does not report it to the listener.
 
 ## A decoder that stayed after its station

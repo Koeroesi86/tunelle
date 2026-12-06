@@ -45,6 +45,15 @@ describe('track source', () => {
     expect(sourceOf(track('/music/whole.flac'))).toBe('tunelle://app/track?path=%2Fmusic%2Fwhole.flac');
   });
 
+  it('gives a track of a server another address when it was renewed', () => {
+    const song = track('subsonic:7b0f3a52-6f1e-4c3b-9a0d-2f4f5c1e8a11:song-2');
+    const first = sourceOf(song);
+    renewAddress(song.path);
+
+    expect(sourceOf(song)).not.toBe(first);
+    expect(new URL(sourceOf(song)).searchParams.get('path')).toBe(song.path);
+  });
+
   it.each([
     ['a file', track('/music/a.flac'), true],
     ['a track of a server', track('subsonic:7b0f3a52-6f1e-4c3b-9a0d-2f4f5c1e8a11:song-1'), true],

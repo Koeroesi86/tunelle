@@ -30,6 +30,11 @@ const downloads = new Map<string, Download>();
 
 /** When a file of the folder was asked for last. Its modification time stays, as it names the decoded copy of the track */
 const used = new Map<string, number>();
+/** The key of the track (its path for the page) that each file of the cache holds */
+const keys = new Map<string, string>();
+
+/** The path that the page knows a file of the cache by: that of its track, or the file itself for any other */
+export const trackPathOf = (file: string) => keys.get(file) ?? file;
 
 const folder = () => cacheFolder('source');
 
@@ -120,6 +125,7 @@ export const downloadSource = async (key: string, client: PlayingClient, id: str
     () => target,
     () => undefined
   );
+  keys.set(target, key);
   if (existing) used.set(existing, Date.now());
   if (existing || signal.aborted) return signal.aborted ? undefined : existing;
 
