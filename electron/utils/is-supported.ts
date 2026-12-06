@@ -28,10 +28,12 @@ export const supportedFormats = [
   'caf',
   'ac3',
   'eac3',
+  'dts',
+  'amr',
 ];
 
 /** Formats that the player reads when a decoder is there, and that the installers do not claim: the user associates them in the system. See docs/app/decoded-formats.md */
-export const unassociatedFormats = ['ac3', 'eac3'];
+export const unassociatedFormats = ['ac3', 'eac3', 'dts', 'amr'];
 
 const isSupported = (filePath: string) => supportedFormats.includes(path.extname(filePath).replace('.', '').toLowerCase());
 
@@ -66,6 +68,10 @@ const decodedCodecs = [
   'AAC',
   'IMA4',
   'WMA-VOICE',
+  'DTS',
+  'TRUEHD',
+  'AMR-NB',
+  'AMR-WB',
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */
@@ -79,7 +85,7 @@ const dsdCodecs = ['DSD', 'DST'];
 export const isDsdCodec = (codec: string | null | undefined) => dsdCodecs.includes(codec ?? '');
 
 /** Lossy and float codecs, whose samples can go over full scale */
-const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'WMA-VOICE', 'AAC', 'IEEE_FLOAT'];
+const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'WMA-VOICE', 'DTS', 'AMR-NB', 'AMR-WB', 'AAC', 'IEEE_FLOAT'];
 
 export const isFloatCodec = (codec: string | null | undefined) => floatCodecs.includes(codec ?? '');
 

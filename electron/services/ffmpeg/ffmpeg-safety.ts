@@ -32,6 +32,8 @@ const allowedDemuxers = [
   'aac',
   'ac3',
   'eac3',
+  'dts',
+  'amr',
 ];
 
 /** The options before `-i`: only the `file` and `pipe` protocols, and only the demuxers of the app (or the one that is named) */
