@@ -101,18 +101,22 @@ const take = (reading: Reading, bytes: Uint8Array): 'undecodable' | undefined =>
   return undefined;
 };
 
-const readAll = async (
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  reading: Reading,
-  progress: () => void
-): Promise<'unreadable' | 'undecodable' | undefined> => {
+type Outcome = 'unreadable' | 'undecodable' | 'done' | undefined;
+
+/** One chunk: the failure it caused, 'done' at the end of the stream, undefined to go on */
+const readChunk = async (reader: ReadableStreamDefaultReader<Uint8Array>, reading: Reading, progress: () => void): Promise<Outcome> => {
   const chunk = await reader.read().catch(() => undefined);
   if (!chunk) return 'unreadable';
-  if (chunk.done) return undefined;
-
+  if (chunk.done) return 'done';
   const failure = take(reading, chunk.value);
   progress();
-  return failure ?? readAll(reader, reading, progress);
+  return failure;
+};
+
+const readAll = async (reader: ReadableStreamDefaultReader<Uint8Array>, reading: Reading, progress: () => void) => {
+  let outcome: Outcome;
+  while (!outcome) outcome = await readChunk(reader, reading, progress);
+  return outcome === 'done' ? undefined : outcome;
 };
 
 /**
@@ -122,6 +126,6 @@ const readAll = async (
 export const measureWav = async (response: Response, progress: () => void): Promise<BlockStats | 'unreadable' | 'undecodable'> => {
   const reader = response.body?.getReader();
   const reading: Reading = { pending: new Uint8Array(0) };
-  const failure = reader ? await readAll(reader, reading, progress) : 'unreadable';
+  const failure = reader ? await readAll(reader, reading, progress).finally(() => reader.cancel().catch(() => undefined)) : 'unreadable';
   return failure ?? reading.meter?.finish() ?? 'unreadable';
 };

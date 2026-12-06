@@ -115,4 +115,18 @@ describe('measureWav', () => {
     expect(await measureWav(failing, vi.fn())).toBe('unreadable');
     expect(await measureWav(new Response(null), vi.fn())).toBe('unreadable');
   });
+
+  it('cancels the body when it stops early', async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ start: (controller) => controller.enqueue(new Uint8Array(100).fill(1)), cancel });
+
+    expect(await measureWav(new Response(body), vi.fn())).toBe('undecodable');
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it('reads a stream of many chunks without growing the stack', async () => {
+    const bytes = concat(header(1, 8000, 16), int16(Array.from({ length: 20000 }, () => 1000)));
+
+    expect(await measureWav(answer(bytes, 2), vi.fn())).toMatchObject({});
+  });
 });
