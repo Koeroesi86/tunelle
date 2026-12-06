@@ -32,8 +32,20 @@ describe('useFfmpegStatus', () => {
     const { result } = renderHook(() => useFfmpegStatus());
     act(() => heard[0]?.({ usable: 'yes' }));
 
-    expect(heard).toHaveLength(1);
+    expect(heard).toHaveLength(2);
     expect(result.current.status).toBeUndefined();
+  });
+
+  it('asks for a search, holds what is found and chooses by number', () => {
+    const detected = [{ path: '/usr/bin/ffmpeg', usable: true, added: [] }];
+    const { result } = renderHook(() => useFfmpegStatus());
+    act(() => heard[1]?.({ detected }));
+    act(() => heard[1]?.({ detected: 'no' }));
+    result.current.detect();
+    result.current.chooseDetected(0);
+
+    expect(result.current.detected).toEqual(detected);
+    expect(send.mock.calls.slice(1)).toEqual([['FFMPEG_DETECT'], ['FFMPEG_CHOOSE_DETECTED', 0]]);
   });
 
   it('sends the actions without a path', () => {

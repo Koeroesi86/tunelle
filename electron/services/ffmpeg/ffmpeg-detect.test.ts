@@ -1,0 +1,91 @@
+import { realpath, stat } from 'fs/promises';
+import { delimiter, join } from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { customFfmpegPath } from '../../protocols/ffmpeg-program';
+import { detectedFfmpegPath, detectFfmpegs } from './ffmpeg-detect';
+import { probeFfmpeg } from './ffmpeg-probe';
+import { isFlatpak } from './is-flatpak';
+
+vi.mock('fs/promises', () => ({ realpath: vi.fn(), stat: vi.fn() }));
+vi.mock('os', () => ({ homedir: () => '/home/user' }));
+vi.mock('../../protocols/ffmpeg-program', () => ({ customFfmpegPath: vi.fn(), bundledDecoder: () => ({ ffmpeg: '/app/ffmpeg' }) }));
+vi.mock('./ffmpeg-probe', () => ({ probeFfmpeg: vi.fn() }));
+vi.mock('./is-flatpak', () => ({ isFlatpak: vi.fn() }));
+
+const there = new Map<string, string>();
+
+const setPlatform = (platform: string) => Object.defineProperty(process, 'platform', { value: platform });
+
+describe('detectFfmpegs', () => {
+  const platform = process.platform;
+
+  beforeEach(() => {
+    there.clear();
+    setPlatform('linux');
+    vi.stubEnv('PATH', ['/opt/tools', '/usr/bin'].join(delimiter));
+    vi.mocked(isFlatpak).mockReturnValue(false);
+    vi.mocked(customFfmpegPath).mockReturnValue(undefined);
+    vi.mocked(realpath).mockImplementation(async (file) => {
+      const real = there.get(String(file));
+      if (!real) throw new Error('ENOENT');
+      return real;
+    });
+    vi.mocked(stat).mockResolvedValue({ isFile: () => true } as Awaited<ReturnType<typeof stat>>);
+    vi.mocked(probeFfmpeg).mockImplementation(async (file) => ({
+      usable: file !== '/opt/real/ffmpeg-old',
+      version: '7.1',
+      decoders: file === '/app/ffmpeg' ? ['flac'] : ['flac', 'aac'],
+      demuxers: [],
+    }));
+  });
+
+  afterEach(() => {
+    setPlatform(platform);
+    vi.unstubAllEnvs();
+  });
+
+  it('finds the programs of PATH and the usual folders once, with what each adds to the bundled one', async () => {
+    there.set(join('/opt/tools', 'ffmpeg'), '/opt/real/ffmpeg');
+    there.set(join('/usr/bin', 'ffmpeg'), '/opt/real/ffmpeg');
+    there.set(join('/usr/local/bin', 'ffmpeg'), '/usr/local/real');
+
+    expect(await detectFfmpegs()).toEqual([
+      { path: '/opt/real/ffmpeg', version: '7.1', usable: true, reason: undefined, added: ['aac'] },
+      { path: '/usr/local/real', version: '7.1', usable: true, reason: undefined, added: ['aac'] },
+    ]);
+    expect([detectedFfmpegPath(0), detectedFfmpegPath(1), detectedFfmpegPath(2)]).toEqual(['/opt/real/ffmpeg', '/usr/local/real', undefined]);
+  });
+
+  it('leaves out the bundled program and the chosen one', async () => {
+    vi.mocked(customFfmpegPath).mockReturnValue('/opt/real/chosen');
+    there.set(join('/opt/tools', 'ffmpeg'), '/app/ffmpeg');
+    there.set(join('/usr/bin', 'ffmpeg'), '/opt/real/chosen');
+    there.set('/app/ffmpeg', '/app/ffmpeg');
+    there.set('/opt/real/chosen', '/opt/real/chosen');
+
+    expect(await detectFfmpegs()).toEqual([]);
+  });
+
+  it('names the program of Windows and looks in its folders', async () => {
+    setPlatform('win32');
+    there.set(join('C:\\ffmpeg\\bin', 'ffmpeg.exe'), 'C:\\ffmpeg\\bin\\ffmpeg.exe');
+
+    expect(await detectFfmpegs()).toMatchObject([{ path: 'C:\\ffmpeg\\bin\\ffmpeg.exe' }]);
+  });
+
+  it('keeps a program that fails the probe, with its reason, and ignores what is no file', async () => {
+    there.set(join('/opt/tools', 'ffmpeg'), '/opt/real/ffmpeg-old');
+    there.set(join('/usr/bin', 'ffmpeg'), '/usr/real');
+    vi.mocked(stat).mockImplementation(async (file) => ({ isFile: () => file !== '/usr/real' }) as Awaited<ReturnType<typeof stat>>);
+
+    expect(await detectFfmpegs()).toMatchObject([{ path: '/opt/real/ffmpeg-old', usable: false }]);
+  });
+
+  it('finds nothing in a Flatpak, which does not see the host', async () => {
+    vi.mocked(isFlatpak).mockReturnValue(true);
+    there.set(join('/usr/bin', 'ffmpeg'), '/usr/bin/ffmpeg');
+
+    expect(await detectFfmpegs()).toEqual([]);
+    expect(probeFfmpeg).not.toHaveBeenCalled();
+  });
+});

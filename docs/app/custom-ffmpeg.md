@@ -10,6 +10,12 @@ The user can choose their own `ffmpeg` in the settings (About page). It is tried
 - `TUNELLE_FFMPEG` is for tests and counts only when no path is set.
 - The settings show the path, the version, the status and why a binary is not used, the decoders it adds to the bundled one, and the records. They say that the program is run on the user's files and radio streams.
 
+## Detected installations
+
+- "Look for installed ffmpeg" sends `FFMPEG_DETECT`. The main process (`ffmpeg-detect.ts`) looks for `ffmpeg` (`ffmpeg.exe`) in `PATH` and in the usual folders of the system (Linux: `/usr/bin`, `/usr/local/bin`, `/snap/bin`, `~/.local/bin`, Linuxbrew; macOS: Homebrew, MacPorts, `/usr/local/bin`; Windows: `C:\ffmpeg\bin`, Program Files, Chocolatey, Scoop), counts a link and its target once, leaves out the bundled and the chosen program, probes each like a chosen one and sends the list (`FFMPEG_DETECTED`: path, version, usable, reason, decoders it adds).
+- Nothing found is used until the user presses "Use": the page sends the number of the entry (`FFMPEG_CHOOSE_DETECTED`), the main process takes the path from its last search and ignores a number it did not give, so the page still sends no path.
+- A Flatpak finds nothing: the sandbox does not see the host's programs (options B and C are the way there).
+
 ## The probe
 
 `probeFfmpeg` (`ffmpeg-probe.ts`) runs when a binary is first used and again when its path, size or modification time changed. It checks, in order: the file exists and can be run, `ffprobe` is next to it, `-version` reads as ffmpeg and libavcodec is 60.31 or newer (FFmpeg 6.1, read from the library so nightly builds count), `-decoders`, `-demuxers`, `-muxers`, `-encoders` and `-protocols` list the `wav` and raw PCM muxers, the PCM encoders, the `file` and `pipe` protocols and the `flac` decoder, and a FLAC sample of 64 samples (`ffmpeg-sample.ts`, made with the reference encoder `flac -0`) decodes to the expected samples and resamples with `-ar`. Each command has a limit of 20 s. A binary that fails one is **not used at all**; the bundled one takes the formats, and the settings name the reason.
@@ -55,4 +61,4 @@ AAC (`.m4a`, `.m4b`, `.m4r`, `.aac`) goes through the same selection as the othe
 
 ## Not yet
 
-Detected installations, options B and C of the Flatpak, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.
+Options B and C of the Flatpak, the removal of Chromium decoding and the new formats are the later pull requests of the issue. The whitelist is tested with the bundled build, which has no network, not with a build that has one.

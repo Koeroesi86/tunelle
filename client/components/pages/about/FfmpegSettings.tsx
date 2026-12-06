@@ -1,17 +1,20 @@
-import type { FfmpegStatus } from '@shared/ffmpeg/schema';
+import type { DetectedFfmpeg, FfmpegStatus } from '@shared/ffmpeg/schema';
 import { useTranslation } from '../../../i18n';
 import style from './About.scss';
 
 /** The custom ffmpeg: the chosen program and whether it is used, what it adds, and what fell back or failed since it was chosen. See docs/app/custom-ffmpeg.md */
 export interface FfmpegSettingsProps {
   status: FfmpegStatus | undefined;
+  detected: DetectedFfmpeg[] | undefined;
+  detect: () => void;
+  chooseDetected: (index: number) => void;
   choose: () => void;
   reset: () => void;
   clearRecords: () => void;
   setRuntime: (enabled: boolean) => void;
 }
 
-const FfmpegSettings = ({ status, choose, reset, clearRecords, setRuntime }: FfmpegSettingsProps) => {
+const FfmpegSettings = ({ status, detected, detect, chooseDetected, choose, reset, clearRecords, setRuntime }: FfmpegSettingsProps) => {
   const { t } = useTranslation();
 
   if (!status) return null;
@@ -52,6 +55,20 @@ const FfmpegSettings = ({ status, choose, reset, clearRecords, setRuntime }: Ffm
           {t(`ffmpeg.record.${kind}`, { codec, count, error: lastError ?? '' })} {t('ffmpeg.record.tracks', { tracks: tracks.join(', ') })}
         </div>
       ))}
+      {detected && detected.length === 0 && <div className={style.status}>{t('ffmpeg.detectedNone')}</div>}
+      {detected?.map(({ path: found, version: foundVersion, usable: foundUsable, reason: foundReason, added: foundAdded }, index) => (
+        <div key={found} className={style.status}>
+          {t('ffmpeg.path', { path: found })}
+          {foundVersion && ` · ${t('ffmpeg.version', { version: foundVersion })}`}
+          {foundUsable && ` · ${foundAdded.length > 0 ? t('ffmpeg.added', { decoders: foundAdded.join(', ') }) : t('ffmpeg.addedNone')}`}
+          {!foundUsable && foundReason && ` · ${t('ffmpeg.unusable', { reason: t(`ffmpeg.reason.${foundReason}`, { detail: '' }) })}`}{' '}
+          {foundUsable && (
+            <button className={style.action} onClick={() => chooseDetected(index)} aria-label={t('ffmpeg.useDetectedFor', { path: found })}>
+              {t('ffmpeg.useDetected')}
+            </button>
+          )}
+        </div>
+      ))}
       <div className={style.buttons}>
         <button className={style.action} onClick={choose}>
           {t('ffmpeg.choose')}
@@ -61,6 +78,9 @@ const FfmpegSettings = ({ status, choose, reset, clearRecords, setRuntime }: Ffm
             {t('ffmpeg.reset')}
           </button>
         )}
+        <button className={style.action} onClick={detect}>
+          {t('ffmpeg.detect')}
+        </button>
         {records.length > 0 && (
           <button className={style.action} onClick={clearRecords}>
             {t('ffmpeg.clear')}
