@@ -10,17 +10,17 @@ const renewals = new Map<string, number>();
 /** Gives a file whose data ended early an address of its own, as Chromium answers the old one with what it kept of it. See docs/app/playback-failures.md */
 export const renewAddress = (path: string) => void renewals.set(path, (renewals.get(path) ?? 0) + 1);
 
-const fileAddress = (path: string) => {
-  const renewed = renewals.get(path);
-  return localUrl(`/track?path=${encodeURIComponent(path)}${renewed ? `&renewed=${renewed}` : ''}`);
-};
+const renewedOf = (path: string): Record<string, string> => (renewals.has(path) ? { renewed: String(renewals.get(path)) } : {});
+
+const fileAddress = (path: string) => localUrl(`/track?path=${encodeURIComponent(path)}${renewals.has(path) ? `&renewed=${renewals.get(path)}` : ''}`);
 
 /** The address an audio element plays a track from: a station through the local protocol, a file by its path, and never an address of the web */
 export const sourceOf = (track: Track) => {
   const station = radioUuidOf(track.path);
   if (station) return localUrl(`/radio/${encodeURIComponent(station)}`);
 
-  if (isSourcePath(track.path)) return localUrl(`/source/audio?${new URLSearchParams({ path: track.path, ...(track.codec ? { codec: track.codec } : {}) })}`);
+  if (isSourcePath(track.path))
+    return localUrl(`/source/audio?${new URLSearchParams({ path: track.path, ...(track.codec ? { codec: track.codec } : {}), ...renewedOf(track.path) })}`);
 
   const remote = remoteKeyOf(track.path);
   if (remote !== undefined) return localUrl(`/remote/audio?t=${remote}`);
