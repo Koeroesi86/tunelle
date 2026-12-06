@@ -19,7 +19,7 @@ import createDatabase from './electron/database/create-database';
 import { libraryErrorMessage } from './electron/utils/library-error-message';
 import setupListeners from './electron/listeners/setup-listeners';
 import { tunelleOrigin, handleTunelleProtocol, registerTunelleScheme } from './electron/protocols/tunelle-protocol';
-import { addCutShortListener } from './electron/protocols/windowed-track';
+import { addCutShortListener, dropWindows } from './electron/protocols/windowed-track';
 import { removeOldCache } from './electron/protocols/cache-folder';
 import { pruneCovers } from './electron/services/sources/archive-covers';
 import { stopDecodes } from './electron/protocols/decoded-track';
@@ -357,7 +357,10 @@ app
       closeDatabase(d).then(() => app.quit());
     });
 
-    app.on('will-quit', stopDecodes);
+    app.on('will-quit', () => {
+      stopDecodes();
+      dropWindows();
+    });
 
     // the app waits for its windows to close before it quits; the main window closes on its own, as the page saves its settings on the way out
     // the database closes after its queued statements, which a running scan keeps adding to, so the scan stops first

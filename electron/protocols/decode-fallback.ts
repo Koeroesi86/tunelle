@@ -26,6 +26,8 @@ const tryEach = async (
   attempt: (decoder: Decoder) => Promise<string | undefined>,
   cancelled: () => boolean
 ): Promise<boolean> => {
+  // the probes before the first attempt take time, in which the request can end: no ffmpeg starts for it
+  if (cancelled()) return false;
   const [decoder, ...rest] = untried;
   const error = await attempt(decoder);
   if (error === undefined) return true;

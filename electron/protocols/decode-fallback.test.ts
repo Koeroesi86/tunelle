@@ -29,6 +29,14 @@ describe('decodeWithFallback', () => {
     expect(recordFfmpegEvent).not.toHaveBeenCalled();
   });
 
+  it('starts no attempt for a request that was cancelled while the decoders were found', async () => {
+    vi.mocked(decoders).mockResolvedValue([custom, bundled]);
+    const attempt = vi.fn();
+
+    expect(await decodeWithFallback(subject, attempt, () => true)).toBe(false);
+    expect(attempt).not.toHaveBeenCalled();
+  });
+
   it('takes the next decoder when the first fails and records the fallback of the custom one', async () => {
     vi.mocked(decoders).mockResolvedValue([custom, bundled]);
     const attempt = vi.fn().mockResolvedValueOnce('exit 1').mockResolvedValueOnce(undefined);
@@ -59,7 +67,7 @@ describe('decodeWithFallback', () => {
     vi.mocked(decoders).mockResolvedValue([custom, bundled]);
     const attempt = vi.fn().mockResolvedValue('killed');
 
-    expect(await decodeWithFallback(subject, attempt, () => true)).toBe(false);
+    expect(await decodeWithFallback(subject, attempt, () => attempt.mock.calls.length > 0)).toBe(false);
     expect(attempt).toHaveBeenCalledTimes(1);
     expect(recordFfmpegEvent).not.toHaveBeenCalled();
   });

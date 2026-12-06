@@ -41,6 +41,9 @@ const makeRoom = () =>
     .slice(0, Math.max(windows.size - maxWindows + 1, 0))
     .forEach((window) => window.drop());
 
+/** Stops every window as the app quits: an ffmpeg that waits for its pipe would go on without the app */
+export const dropWindows = () => [...windows.keys()].forEach((window) => window.drop());
+
 const openWindow = ({ key, reach, ...decoding }: Source, position: number) => {
   makeRoom();
   // a window that decodes on starts ffmpeg on the file again
