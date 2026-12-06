@@ -143,6 +143,7 @@ describe('openRadioStream', () => {
     expect(audio).toBe(decoded);
     expect(vi.mocked(decodeStream).mock.calls[0][0].equals(mp3)).toBe(true);
     expect(vi.mocked(decodeStream).mock.calls[0][2]).toEqual(['-c:a', 'pcm_f32le']);
+    expect(vi.mocked(decodeStream).mock.calls[0][4]).toBe('MP3');
     expect(stationDeps.onSampleRate).toHaveBeenCalledWith('abc', 44100);
   });
 

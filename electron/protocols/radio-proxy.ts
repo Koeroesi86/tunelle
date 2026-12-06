@@ -83,7 +83,13 @@ export const openRadioStream = async (uuid: string, signal: AbortSignal, { resol
     // an Ogg station can start new chains, each with headers of its own
     const decode = head.toString('latin1', 0, 4) === 'OggS' ? decodeOggStream : decodeStream;
     // a stream with no known format is float, as lossy audio is
-    const audio = await decode(head, clean, toEncoder(format ?? { codec: null, bitDepth: null }, !format), (sampleRate) => onSampleRate(uuid, sampleRate));
+    const audio = await decode(
+      head,
+      clean,
+      toEncoder(format ?? { codec: null, bitDepth: null }, !format),
+      (sampleRate) => onSampleRate(uuid, sampleRate),
+      format?.codec ?? null
+    );
 
     return { contentType: 'audio/wav', audio };
   } catch (error) {

@@ -4,11 +4,11 @@ import { spawn } from 'child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeStream, peekStream, replay } from './stream-decode';
 import { logError } from '../utils/log-error';
-import { decoders } from './ffmpeg-program';
+import { decodersFor } from './decoders-for-codec';
 
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
 vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app/dist', isPackaged: false } }));
-vi.mock('./ffmpeg-program', async (importOriginal) => ({ ...(await importOriginal<typeof import('./ffmpeg-program')>()), decoders: vi.fn() }));
+vi.mock('./decoders-for-codec', () => ({ decodersFor: vi.fn() }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 
 const wav = (sampleRate: number) => {
@@ -66,7 +66,7 @@ describe('replay', () => {
 
 describe('decodeStream', () => {
   beforeEach(() => {
-    vi.mocked(decoders)
+    vi.mocked(decodersFor)
       .mockReset()
       .mockResolvedValue([{ kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe', host: false }]);
     vi.mocked(spawn).mockReset();
@@ -80,7 +80,7 @@ describe('decodeStream', () => {
     const input: Buffer[] = [];
     child.stdin.on('data', (chunk: Buffer) => input.push(chunk));
 
-    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s24le'], onSampleRate);
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s24le'], onSampleRate, null);
     child.stdout.write(wav(48000));
     const audio = await decoding;
     rest.end('rest');
@@ -97,7 +97,7 @@ describe('decodeStream', () => {
     const header = Buffer.concat([wav(44100).subarray(0, 36), Buffer.from('data\xff\xff\xff\xff', 'latin1')]);
     const samples = Buffer.from(Float32Array.of(0.5, 30).buffer);
 
-    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_f32le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_f32le'], vi.fn(), null);
     child.stdout.write(header);
     const audio = await decoding;
     child.stdout.end(samples);
@@ -110,7 +110,7 @@ describe('decodeStream', () => {
     const child = fakeFfmpeg();
     const rest = new PassThrough();
 
-    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn(), null);
     child.stdout.write(wav(44100));
     const audio = await decoding;
     audio?.destroy();
@@ -122,7 +122,7 @@ describe('decodeStream', () => {
 
   it('rejects when ffmpeg cannot start, so the stream is not played as it is', async () => {
     const child = fakeFfmpeg();
-    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn(), null);
     await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     child.emit('error', new Error('spawn ENOENT'));
 
@@ -142,14 +142,14 @@ describe('decodeStream', () => {
     const rest = dropped().destroy(error);
     await new Promise((resolve) => setImmediate(resolve));
 
-    await expect(decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn())).rejects.toThrow('no audio');
+    await expect(decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn(), null)).rejects.toThrow('no audio');
     expect(child.kill).toHaveBeenCalledWith('SIGKILL');
   });
 
   it.each(losses)('ends ffmpeg of an input that is %s while it decodes', async (_name, error) => {
     const child = fakeFfmpeg();
     const rest = dropped();
-    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn(), null);
     child.stdout.write(wav(44100));
     await decoding;
 
@@ -165,7 +165,7 @@ describe('decodeStream', () => {
     rest.end();
     await peekStream(rest, () => undefined);
 
-    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn(), null);
     child.stdout.write(wav(44100));
     await decoding;
     await new Promise((resolve) => setImmediate(resolve));
@@ -176,7 +176,7 @@ describe('decodeStream', () => {
 
   it('rejects when ffmpeg ends with no audio', async () => {
     const child = fakeFfmpeg();
-    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s16le'], vi.fn(), null);
     await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     child.stderr.write('Invalid data\n');
     child.emit('close', 1);
@@ -185,7 +185,7 @@ describe('decodeStream', () => {
   });
 
   it('gives the next decoder the bytes the first one had when it fails before its audio', async () => {
-    vi.mocked(decoders).mockResolvedValue([
+    vi.mocked(decodersFor).mockResolvedValue([
       { kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe', host: false },
       { kind: 'custom', ffmpeg: 'ffmpeg-custom', ffprobe: 'ffprobe', host: false },
     ]);
@@ -195,7 +195,7 @@ describe('decodeStream', () => {
     const input: Buffer[] = [];
     second.stdin.on('data', (chunk: Buffer) => input.push(chunk));
 
-    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn());
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn(), null);
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1));
     rest.write('more');
     await new Promise((resolve) => setImmediate(resolve));
@@ -213,7 +213,7 @@ describe('decodeStream', () => {
   it('tells the rate of a WAV whose header comes in parts', async () => {
     const child = fakeFfmpeg();
     const onSampleRate = vi.fn();
-    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s24le'], onSampleRate);
+    const decoding = decodeStream(Buffer.from('head'), new PassThrough(), ['-c:a', 'pcm_s24le'], onSampleRate, null);
     child.stdout.write(wav(44100).subarray(0, 10));
     await new Promise((resolve) => setImmediate(resolve));
     expect(onSampleRate).not.toHaveBeenCalled();

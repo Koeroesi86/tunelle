@@ -106,7 +106,7 @@ class WavBody extends Transform {
  * `decodeStream` for an Ogg stream, with a decoder for each chain, as one decoder does not take over new headers. The answer is one WAV:
  * the later chains get the rate and the channels of the first. See docs/app/decoder-sources.md
  */
-export const decodeOggStream = async (head: Buffer, rest: Readable, encoder: string[], onSampleRate: (sampleRate: number) => void) => {
+export const decodeOggStream = async (head: Buffer, rest: Readable, encoder: string[], onSampleRate: (sampleRate: number) => void, codec: string | null) => {
   const chains = new PassThrough({ objectMode: true });
   const splitter = new OggChainSplitter(chains);
   const inputs: AsyncIterator<PassThrough, undefined> = chains[Symbol.asyncIterator]();
@@ -116,13 +116,19 @@ export const decodeOggStream = async (head: Buffer, rest: Readable, encoder: str
 
   const format: string[] = [];
   const decode = (input: Readable) =>
-    decodeStream(Buffer.alloc(0), input, [...encoder, ...format], (sampleRate, channels) => {
-      if (format.length) return;
+    decodeStream(
+      Buffer.alloc(0),
+      input,
+      [...encoder, ...format],
+      (sampleRate, channels) => {
+        if (format.length) return;
 
-      // `rematrix_maxval` mixes two channels to one at their level, else the float audio is 3 dB louder than they are
-      format.push('-af', `aresample=rematrix_maxval=1:ochl=${channels}c`, '-ar', `${sampleRate}`);
-      onSampleRate(sampleRate);
-    });
+        // `rematrix_maxval` mixes two channels to one at their level, else the float audio is 3 dB louder than they are
+        format.push('-af', `aresample=rematrix_maxval=1:ochl=${channels}c`, '-ar', `${sampleRate}`);
+        onSampleRate(sampleRate);
+      },
+      codec
+    );
 
   const first = await inputs.next();
   if (first.done) throw new Error('The stream has no audio');

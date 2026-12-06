@@ -1,7 +1,8 @@
 import { spawn } from 'child_process';
 import { PassThrough, Readable, Transform, finished, pipeline } from 'stream';
 import type { TransformCallback } from 'stream';
-import { decoders, type Decoder } from './ffmpeg-program';
+import type { Decoder } from './ffmpeg-program';
+import { decodersFor } from './decoders-for-codec';
 import { noteFailure, noteFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { launch } from '../services/ffmpeg/host-launch';
@@ -161,8 +162,15 @@ const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: s
  * Decodes an encoded stream into a WAV of no set length. A decoder that fails before its first audio is followed by the next one, given the bytes the first had;
  * once there is audio there is no second attempt. Rejects when every decoder failed, so the stream is never played as it is. See docs/app/decoder-sources.md
  */
-export const decodeStream = async (head: Buffer, rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) => {
-  const available = await decoders();
+export const decodeStream = async (
+  head: Buffer,
+  rest: Readable,
+  encoder: string[],
+  onFormat: (sampleRate: number, channels: number) => void,
+  codec: string | null
+) => {
+  const available = await decodersFor(codec);
+  const subject = { codec, track: 'radio stream' };
   const attempt = async (index: number, sent: Buffer): Promise<Readable> => {
     const kept = [sent];
     const failure = await decodeWith(available[index], kept, rest, encoder, onFormat).then(
@@ -181,5 +189,3 @@ export const decodeStream = async (head: Buffer, rest: Readable, encoder: string
   };
   return attempt(0, head);
 };
-
-const subject = { codec: null, track: 'radio stream' };
