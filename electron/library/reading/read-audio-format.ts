@@ -61,6 +61,9 @@ const toWmaName = (codec: string | undefined) => {
 /** WAVE format tag 0x2000, which `music-metadata` calls `DVM`, is AC-3 in a WAV file; the `wav` demuxer of ffmpeg reads it. See docs/app/decoded-formats.md */
 const toWavAc3Name = ({ codec, container }: ReadFormat) => (/^wave$/i.test(container ?? '') && /^dvm$/i.test(codec ?? '') ? 'AC-3' : undefined);
 
+/** `music-metadata` knows AC-3 in MP4 but not E-AC-3, whose sample entry `ec-3` it gives as `<ec-3>`. See docs/app/decoded-formats.md */
+const toMp4Ac3Name = ({ codec }: ReadFormat) => (/^<ec-3>$/i.test(codec ?? '') ? 'E-AC-3' : undefined);
+
 /** The name the badge shows: MPEG layers are named by their common name, PCM by its container, the rest by the first word of the codec */
 const toCodecName = ({ codec, container }: ReadFormat) => {
   if (!codec && !container) return null;
@@ -74,6 +77,8 @@ const toCodecName = ({ codec, container }: ReadFormat) => {
   if (caf) return caf;
   const wavAc3 = toWavAc3Name({ codec, container });
   if (wavAc3) return wavAc3;
+  const mp4Ac3 = toMp4Ac3Name({ codec, container });
+  if (mp4Ac3) return mp4Ac3;
   if (/layer 3/i.test(codec ?? '')) return 'MP3';
   if (/layer 2/i.test(codec ?? '')) return 'MP2';
   const name = !codec || /^pcm/i.test(codec) ? (container ?? '') : codec;
