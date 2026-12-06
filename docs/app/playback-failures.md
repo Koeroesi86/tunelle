@@ -59,6 +59,13 @@ Seen on Linux with the built app (2026-11-27):
 - **What the code does:** `use-gapless-audio.ts` gives up a hand-off whose `play()` has not played after 2 s (the standby is paused and its source dropped, the usual end of the track follows), and a `waiting` event of the playing element cancels the timed start, which `playing` sets again.
 - **How to check:** the two tests of the hand-off in `AudioComponent.test.tsx` (a pending play, a stall before the start). Found by reading the code, not seen in the app.
 
+## A window that was dropped while it looked for the decoders
+
+- **Symptom:** after a quit, or when a seventh window pushed one out, an ffmpeg kept running for a window that was gone, and the window came back as `resting` as if it was still open.
+- **Cause:** `decode()` of `decode-window.ts` waits for `decoders()` before it spawns; a `drop()` or `rest()` in that wait stopped nothing, as there was no process yet, and the spawn went on after it.
+- **What the code does:** after the wait, a decode whose run is no longer the current one, or whose window is not `running`, returns without a spawn.
+- **How to check:** the test of `windowed-track.test.ts` that holds the look for the decoders (`lookup.held`) and drops the windows meanwhile. Found by reading the code, not seen in the app.
+
 ## The tests of the real app
 
 | What | Test |

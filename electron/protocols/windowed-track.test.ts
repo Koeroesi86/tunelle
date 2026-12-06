@@ -12,7 +12,7 @@ import { wavHeader, type WavLayout } from './wav-header';
 const temp = path.join(path.sep, 'temp');
 const cache = cacheFolder('whole-decodes');
 
-const { spawnFake } = vi.hoisted(() => ({ spawnFake: vi.fn() }));
+const { spawnFake, lookup } = vi.hoisted(() => ({ spawnFake: vi.fn(), lookup: { held: false, release: () => {} } }));
 
 vi.mock('fs/promises', async () => ({ ...memoryFs.promises }));
 vi.mock('child_process', () => ({ spawn: spawnFake }));
@@ -20,6 +20,18 @@ vi.mock('electron', () => ({ app: { getPath: () => temp, getAppPath: () => '/app
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
 vi.mock('./probe-audio', () => ({ probeAudio: vi.fn() }));
 vi.mock('./source-speed', () => ({ sourceSpeed: vi.fn() }));
+// the look for the decoders waits for lookup.release while lookup.held is set
+vi.mock('./ffmpeg-program', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./ffmpeg-program')>();
+  return {
+    ...original,
+    decoders: async () => {
+      const found = await original.decoders();
+      if (lookup.held) await new Promise<void>((resolve) => (lookup.release = resolve));
+      return found;
+    },
+  };
+});
 
 // 2000 bytes per second: a window of a fast source reaches 10000 bytes ahead, of a slow one 20000, and the track is 200000 bytes of samples
 const layout: WavLayout = { channels: 1, sampleRate: 500, bytesPerSample: 4, frames: 50_000 };
@@ -261,6 +273,24 @@ describe('windowedTrack', () => {
     dropWindows();
 
     expect(decodes[0].kill).toHaveBeenCalled();
+  });
+
+  it('starts no ffmpeg for a window that was dropped while it looked for the decoders', async () => {
+    const { track } = await openTrack();
+    lookup.held = true;
+    const reader = track.read(wavHeaderSize, wavHeaderSize + 999, new AbortController().signal);
+    const first = reader.next();
+    await settle();
+
+    dropWindows();
+    lookup.held = false;
+    lookup.release();
+    await settle();
+
+    // the read goes on in a window of its own, and the dropped one started nothing
+    expect(decodes).toHaveLength(1);
+    await reader.return(undefined);
+    await first.catch(() => undefined);
   });
 
   it('stops ffmpeg of a window without a reader, and answers a re-read from it without a decode', async () => {
