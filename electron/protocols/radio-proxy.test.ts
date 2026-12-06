@@ -106,6 +106,12 @@ describe('openRadioStream', () => {
     await expect(openRadioStream('abc', new AbortController().signal, deps())).rejects.toThrow('redirected too often');
   });
 
+  it('refuses a redirect to an address that is none, without throwing from the listener', async () => {
+    answerWith(http, respond(302, { location: 'http://[x' }));
+
+    await expect(openRadioStream('abc', new AbortController().signal, deps())).rejects.toThrow('bad address');
+  });
+
   it('refuses a station that answers with an error, an address that is not http, and passes on a failed request', async () => {
     answerWith(http, respond(503, {}));
     await expect(openRadioStream('abc', new AbortController().signal, deps())).rejects.toThrow('answered 503');
