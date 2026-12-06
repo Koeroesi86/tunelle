@@ -210,7 +210,7 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
     const error = mismatch ? `another number of bytes than the ${total} that the file said` : exit;
     // an exit with an error after the last byte took nothing away, and the whole decode would fail on it
     if (!mismatch && end === total) return finish('done');
-    // the next decoder starts again from the first byte of the window, so no response joins the output of two binaries; more bytes than the file said are no reason to ask another
+    // the next decoder starts again from the first byte of the window, so no response joins the output of two binaries; more bytes than the file said are no reason to ask another. See docs/app/custom-ffmpeg.md
     if (!excess && !served && attempt < available.length - 1) {
       noteFallback({ codec, track: source }, decoder, error);
       attempt += 1;
