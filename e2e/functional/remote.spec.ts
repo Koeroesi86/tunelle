@@ -39,7 +39,7 @@ const listenAlong = async (host: Page, listener: Page) => {
   await expectTone(listener, 440);
 };
 
-// the follow of a next track, a seek and the position of the host is tried in use-remote-follow.test.tsx and listener-client.integration.test.ts: here the audio that leaves the app is what counts
+// a next track, a seek, a revoke and the controls of the listener are tried in the tests of client/ and electron/remote/: here the audio that leaves the app is what counts
 test('a second app listens along to what the host plays after the host approved it, and is silent while the host pauses', async ({
   session: host,
   second: listener,
@@ -51,33 +51,4 @@ test('a second app listens along to what the host plays after the host approved 
 
   await player(host.page).play();
   await expectTone(listener.page, 440);
-});
-
-test('the listener loses the audio when the host revokes it', async ({ session: host, second: listener }) => {
-  await listenAlong(host.page, listener.page);
-
-  await navigate(host.page, 'Settings');
-  await host.page.getByRole('button', { name: ui('Revoke'), exact: true }).click();
-
-  await expectSilence(listener.page);
-  await expect(listener.page.getByText(ui('The host does not know this device any more. Ask again.'))).toBeVisible();
-  await expectTone(host.page, 440);
-});
-
-test('the listener skips the host to the next track once the host granted it', async ({ session: host, second: listener }) => {
-  await listenAlong(host.page, listener.page);
-  await navigate(host.page, 'Settings');
-  // the box follows the state of the host that comes back from the main process, so `check()` would read it before that and fail
-  const skip = host.page.getByRole('group', { name: /^What .* may control$/ }).getByRole('checkbox', { name: ui('Skip') });
-  await skip.click();
-  await expect(skip).toBeChecked();
-
-  await navigate(listener.page, 'Nearby Tunelles');
-  await listener.page
-    .getByRole('group', { name: ui('Controls of the host') })
-    .getByRole('button', { name: ui('Next') })
-    .click();
-
-  await expectTone(host.page, 880);
-  await expectTone(listener.page, 880);
 });

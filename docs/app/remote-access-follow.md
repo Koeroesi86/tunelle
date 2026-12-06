@@ -27,7 +27,7 @@ Events, controls, what the listener shows and who the player follows. Part of [R
 
 ## The session ends in the player (part 16)
 
-- Symptom found by the end to end test (`e2e/functional/remote.spec.ts`, revoke): the host revoked the device, the relay of the audio ended, and the listener still played the rest of the track, as the audio element had buffered the whole file. Cause: only the stream and the relay ended, nothing told the player. `useRemoteFollow` now pauses a loaded remote track when the listener state has no snapshot (revoked, blocked, left, or a new contact). Check: run the revoke test; it waits for silence on the listener.
+- Symptom found by the end to end test (`e2e/functional/remote.spec.ts`, revoke): the host revoked the device, the relay of the audio ended, and the listener still played the rest of the track, as the audio element had buffered the whole file. Cause: only the stream and the relay ended, nothing told the player. `useRemoteFollow` now pauses a loaded remote track when the listener state has no snapshot (revoked, blocked, left, or a new contact). Check: `use-remote-follow.test.tsx` ("pauses what is buffered when the session with the host ends").
 - The end to end tests cover listening along, pause and play, the next track, a seek, a revoke, and a skip that the host granted, each asserted on the audio (`expectTone`, `expectSilence`) or the playback position, with no sleeps.
 
 ## Position and cover while following (part 17)

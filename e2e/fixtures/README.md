@@ -105,7 +105,7 @@ cmake -S sdk -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 PATH="$PWD/build:$PATH" npm --prefix <repository> run fixtures:noise
 ```
 
-`dsd/` has the two tracks as DSD64 (1 bit, mono, 2.8224 MHz, 3 s), the first as DSF and the second as DFF, in the album "Lossless DSD", for `e2e/functional/dsd.spec.ts`. ffmpeg cannot encode DSD, so `scripts/tooling/generate-dsd-fixtures.ts` modulates the sines itself and writes both files with ID3 tags (the result is the same bytes each time):
+`dsd/` has the two tracks as DSD64 (1 bit, mono, 2.8224 MHz, 3 s), the first as DSF and the second as DFF, in the album "Lossless DSD", for `electron/protocols/decoded-track.integration.test.ts` and `decoded-loudness.integration.test.ts`. ffmpeg cannot encode DSD, so `scripts/tooling/generate-dsd-fixtures.ts` modulates the sines itself and writes both files with ID3 tags (the result is the same bytes each time):
 
 ```sh
 npm run fixtures:dsd

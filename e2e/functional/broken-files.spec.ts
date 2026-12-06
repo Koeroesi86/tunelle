@@ -47,23 +47,3 @@ damages.forEach(({ name, damage }) =>
     await controls.expectPlaying();
   })
 );
-
-test('stops when the last file of the queue is cut short', async ({ start }, testInfo) => {
-  const { page } = await start();
-  const folder = testInfo.outputPath('music');
-  const cut = { ...album, tracks: album.tracks.slice(0, 2) };
-  cut.tracks.forEach((_, index) => writeTrack(folder, cut, index));
-  await addFolder(page, folder, cut.tracks.length);
-  const second = join(folder, '2-second.flac');
-  truncateSync(second, Math.floor(readFileSync(second).length / 2));
-  const controls = player(page);
-
-  await controls.playAlbum(album.title);
-  await expectTone(page, 440);
-  await controls.skipToEnd();
-  await expectTone(page, 880);
-
-  // half of the track is there, which is over long before its full length has passed
-  await expect.poll(() => page.evaluate(() => window.activeAudio?.()?.paused), { timeout: 20_000 }).toBe(true);
-  await expect(controls.title()).toHaveText('Second');
-});

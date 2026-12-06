@@ -4,10 +4,14 @@ import { useMediaSession, useMediaSessionActions } from './use-media-session';
 
 class FakeMediaMetadata {
   title: string;
+  artist?: string;
+  album?: string;
   artwork: { src: string }[];
 
-  constructor(init: { title: string; artwork?: { src: string }[] }) {
+  constructor(init: { title: string; artist?: string; album?: string; artwork?: { src: string }[] }) {
     this.title = init.title;
+    this.artist = init.artist;
+    this.album = init.album;
     this.artwork = init.artwork ?? [];
   }
 }
@@ -29,6 +33,12 @@ describe('useMediaSession', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('tells the desktop the title, the artist and the album', async () => {
+    renderHook(() => useMediaSession(info));
+
+    await waitFor(() => expect(navigator.mediaSession.metadata).toMatchObject({ title: 'Song', artist: 'Artist', album: 'Album' }));
   });
 
   it('gives the cover as a blob, as the artwork can not be an address of the protocol', async () => {
