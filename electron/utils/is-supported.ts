@@ -31,10 +31,11 @@ export const supportedFormats = [
   'dts',
   'amr',
   'tta',
+  'tak',
 ];
 
 /** Formats that the player reads when a decoder is there, and that the installers do not claim: the user associates them in the system. See docs/app/decoded-formats.md */
-export const unassociatedFormats = ['ac3', 'eac3', 'dts', 'amr', 'tta'];
+export const unassociatedFormats = ['ac3', 'eac3', 'dts', 'amr', 'tta', 'tak'];
 
 const isSupported = (filePath: string) => supportedFormats.includes(path.extname(filePath).replace('.', '').toLowerCase());
 
@@ -74,6 +75,7 @@ const decodedCodecs = [
   'AMR-NB',
   'AMR-WB',
   'TTA',
+  'TAK',
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */

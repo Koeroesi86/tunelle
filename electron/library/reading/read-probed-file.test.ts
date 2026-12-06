@@ -11,14 +11,16 @@ describe('readProbedFile', () => {
     vi.clearAllMocks();
   });
 
-  it('gives the format, and marks TTA lossless and DTS lossy', async () => {
+  it('gives the format, and marks TTA and TAK lossless and DTS lossy', async () => {
     vi.mocked(probeTrack)
       .mockResolvedValueOnce(probed)
+      .mockResolvedValueOnce({ ...probed, codec: 'TAK' })
       .mockResolvedValueOnce({ ...probed, codec: 'DTS', bitsPerSample: undefined });
 
     await expect(readProbedFile('/a.tta')).resolves.toMatchObject({
       format: { codec: 'TTA', sampleRate: 44100, bitsPerSample: 16, duration: 1, lossless: true },
     });
+    await expect(readProbedFile('/a.tak')).resolves.toMatchObject({ format: { codec: 'TAK', lossless: true } });
     await expect(readProbedFile('/a.dts')).resolves.toMatchObject({ format: { codec: 'DTS', lossless: false } });
   });
 
