@@ -1,4 +1,5 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { hostPermissionCommand } from '@shared/ffmpeg/host-permission';
 import type { OpenDialogOptions, WebContents } from 'electron';
 import { z } from 'zod';
 import { clearFfmpegRecords, chooseFfmpegPath, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
@@ -17,6 +18,8 @@ const sendStatus = async (sender: WebContents) => {
   await ffmpegStatus().then((status) => sendIfAlive(sender, 'FFMPEG_STATUS', status));
   await sendMissing(sender);
 };
+
+const downloadUrl = 'https://ffmpeg.org/download.html';
 
 /** The settings ask for the status, and for the dialog that chooses the binary; the path comes from the dialog of this process, the page never sends one. See docs/app/custom-ffmpeg.md */
 const registerFfmpegListeners = () => {
@@ -45,6 +48,16 @@ const registerFfmpegListeners = () => {
     detectFfmpegs()
       .then((detected) => sendIfAlive(event.sender, 'FFMPEG_DETECTED', { detected }))
       .catch(logError);
+  });
+
+  // a fixed address, the renderer does not choose what is opened
+  ipcMain.on('FFMPEG_OPEN_DOWNLOAD', () => {
+    shell.openExternal(downloadUrl).catch(logError);
+  });
+
+  // the text is made here, the page can not put its own on the clipboard of the user
+  ipcMain.on('FFMPEG_COPY_HOST_COMMAND', () => {
+    clipboard.writeText(hostPermissionCommand(process.env.FLATPAK_ID));
   });
 
   ipcMain.on('FFMPEG_CHOOSE_DETECTED', (event, index: unknown) => {

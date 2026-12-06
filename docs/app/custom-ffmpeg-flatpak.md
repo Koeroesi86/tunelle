@@ -18,4 +18,4 @@ Options B and C of section 7 of issue [#656](https://github.com/Koeroesi86/tunel
 - The input and output paths are the same on the host only where the sandbox maps them so (music folders given by permission, the cache in `~/.var/app/<id>/`).
 - The file is not looked at with `stat` (the sandbox can not see it): a wrong path shows as `noProbe`.
 
-**Not verified for C:** `flatpak-spawn` with stdin and stdout pipes, exit codes, that `--watch-bus` ends the host process, and the paths of cache and music on the host. No real Flatpak was run; the unit tests mock `execFile`. The Hungarian text of `ffmpeg.reason.noHostAccess` is missing, so it shows in English.
+**Not verified for C:** `flatpak-spawn` with stdin and stdout pipes, exit codes, that `--watch-bus` ends the host process, and the paths of cache and music on the host. No real Flatpak was run; the unit tests mock `execFile`.

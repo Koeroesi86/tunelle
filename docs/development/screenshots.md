@@ -12,6 +12,8 @@ They are taken with the Playwright setup of `e2e/` (the `screenshots` project, `
 
 A new picture is a test in `e2e/screenshots/scenes.spec.ts`: the steps that click through the app, with the clock of the player held where the picture shows it, ending in `capture(page, name)`. The file it writes goes into `site/templates/index.html` (and its text into every `site/strings/*.json`), see [website.md](website.md).
 
+The `settings` scene hides the About tile (the version of a development run) and the Custom ffmpeg tile: the latter shows the ffmpeg programs and the Flatpak runtime of the machine that takes the picture, so the picture would differ from machine to machine (seen when the first retake showed a runtime switch and the install steps).
+
 A scene breaks silently, as CI runs none of them. Two causes found so far:
 
 - A click times out on `element is not visible` although the locator resolved: a page that is being left was matched, such as the album title in a row of Songs. Click a tile with `albumTile`.

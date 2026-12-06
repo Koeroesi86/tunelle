@@ -11,10 +11,14 @@ type Listener = (event: IpcMainEvent, payload?: unknown) => void;
 const listeners = new Map<string, Listener>();
 const showOpenDialog = vi.hoisted(() => vi.fn());
 const fromWebContents = vi.hoisted(() => vi.fn());
+const openExternal = vi.hoisted(() => vi.fn());
+const writeText = vi.hoisted(() => vi.fn());
 
 vi.mock('electron', () => ({
   ipcMain: { on: (channel: string, listener: Listener) => listeners.set(channel, listener) },
   dialog: { showOpenDialog },
+  shell: { openExternal },
+  clipboard: { writeText },
   BrowserWindow: { fromWebContents },
 }));
 vi.mock('../services/ffmpeg/ffmpeg-state', () => ({
@@ -44,6 +48,7 @@ describe('registerFfmpegListeners', () => {
     vi.mocked(ffmpegStatus).mockResolvedValue(status);
     vi.mocked(missingCodecDecoders).mockResolvedValue({ AAC: ['aac'] });
     fromWebContents.mockReturnValue(undefined);
+    openExternal.mockResolvedValue(undefined);
     registerFfmpegListeners();
   });
 
@@ -86,6 +91,19 @@ describe('registerFfmpegListeners', () => {
     vi.mocked(detectedFfmpegPath).mockImplementation((index) => (index === 0 ? '/usr/bin/ffmpeg' : undefined));
     await run('FFMPEG_CHOOSE_DETECTED', 0);
     expect(chooseFfmpegPath).toHaveBeenCalledWith('/usr/bin/ffmpeg');
+  });
+
+  it('opens the download page of ffmpeg, a fixed address that the page does not choose', () => {
+    listeners.get('FFMPEG_OPEN_DOWNLOAD')?.(event, 'https://evil.example');
+
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://ffmpeg.org/download.html');
+  });
+
+  it('copies the command of the host permission, never a text of the page', () => {
+    vi.stubEnv('FLATPAK_ID', 'org.example.App');
+    listeners.get('FFMPEG_COPY_HOST_COMMAND')?.(event, 'rm -rf /');
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('flatpak override --user --talk-name=org.freedesktop.Flatpak org.example.App');
   });
 
   it('chooses nothing for a number that the search did not give or a path of the page', async () => {

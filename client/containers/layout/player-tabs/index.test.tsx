@@ -10,6 +10,7 @@ import NowPlaying from '../../pages/now-playing';
 import OnlineSources from '../../pages/online-sources';
 import PlaylistView from '../../pages/playlist-view';
 import ArtistPhotos from '../../settings/artist-photos';
+import CustomFfmpeg from '../../settings/custom-ffmpeg';
 import FolderManagement from '../../settings/folder-management';
 import LanguageSelect from '../../settings/language-select';
 import LauncherIntegration from '../../settings/launcher-integration';
@@ -17,6 +18,7 @@ import LoudnessNormalization from '../../settings/loudness-normalization';
 import MeasureLoudness from '../../settings/measure-loudness';
 import NotifyLibraryChanges from '../../settings/notify-library-changes';
 import OutputDevice from '../../settings/output-device';
+import MissingDecodersNotice from '../missing-decoders-notice';
 import PowerSaving from '../../settings/power-saving';
 import ReduceMotion from '../../settings/reduce-motion';
 import RemoteAccess from '../../settings/remote-access';
@@ -84,6 +86,11 @@ vi.mock('../../settings/artist-photos', () => ({
     return null;
   },
 }));
+vi.mock('../../settings/custom-ffmpeg', () => ({
+  default: function CustomFfmpeg() {
+    return null;
+  },
+}));
 vi.mock('../../settings/folder-management', () => ({
   default: function FolderManagement() {
     return null;
@@ -116,6 +123,11 @@ vi.mock('../../settings/notify-library-changes', () => ({
 }));
 vi.mock('../../settings/output-device', () => ({
   default: function OutputDevice() {
+    return null;
+  },
+}));
+vi.mock('../missing-decoders-notice', () => ({
+  default: function MissingDecodersNotice() {
     return null;
   },
 }));
@@ -178,6 +190,7 @@ describe('the container of PlayerTabs', () => {
       equalizer: <Equalizer />,
     });
     expect(propsOf(View).overlay).toEqual(<AlbumDetails />);
+    expect(propsOf(View).notice).toEqual(<MissingDecodersNotice />);
   });
 
   it('lists the settings in their order', () => {
@@ -186,9 +199,10 @@ describe('the container of PlayerTabs', () => {
     expect(propsOf(View).settings).toEqual(
       <>
         <About />
+        <FolderManagement />
+        <CustomFfmpeg />
         <ThemeSelect />
         <LanguageSelect />
-        <FolderManagement />
         <OutputDevice />
         <LoudnessNormalization />
         <MeasureLoudness />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 import { detectedFfmpegSchema, ffmpegStatusSchema, type DetectedFfmpeg, type FfmpegStatus } from '@shared/ffmpeg/schema';
 import { getBackend } from '../backend/backend';
@@ -37,11 +37,15 @@ export const useFfmpegStatus = () => {
     };
   }, []);
 
+  const detect = useCallback(() => getBackend().send('FFMPEG_DETECT'), []);
+
   return {
     status,
     detected,
-    detect: () => getBackend().send('FFMPEG_DETECT'),
+    detect,
     chooseDetected: (index: number) => getBackend().send('FFMPEG_CHOOSE_DETECTED', index),
+    openDownload: () => getBackend().send('FFMPEG_OPEN_DOWNLOAD'),
+    copyCommand: () => getBackend().send('FFMPEG_COPY_HOST_COMMAND'),
     choose: () => getBackend().send('FFMPEG_CHOOSE'),
     reset: () => getBackend().send('FFMPEG_RESET'),
     clearRecords: () => getBackend().send('FFMPEG_CLEAR_RECORDS'),

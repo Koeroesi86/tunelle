@@ -8,10 +8,6 @@ const spawner = 'flatpak-spawn';
 export const launch = (program: string, args: string[], host: boolean): [string, string[]] =>
   host ? [spawner, ['--host', '--watch-bus', program, ...args]] : [program, args];
 
-/** The command that lets the app run host programs: the permission is the user's to give, nothing is added to the manifest */
-export const hostPermissionCommand = () =>
-  `flatpak override --user --talk-name=org.freedesktop.Flatpak ${process.env.FLATPAK_ID ?? 'io.github.koeroesi86.Tunelle'}`;
-
 /** Whether a program of the host can be run: false outside a Flatpak and without the permission */
 export const canRunOnHost = (): Promise<boolean> =>
   isFlatpak()

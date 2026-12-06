@@ -1,0 +1,153 @@
+@use '../../../styles/settings-tile' as *;
+
+.customFfmpeg {
+  @include tile;
+  grid-column: 1 / -1;
+
+  .sectionTitle {
+    @include tile-title;
+  }
+
+  .description,
+  .line {
+    @include tile-hint;
+  }
+
+  // a block of the tile, set off from the rest by a thin line
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--overlay);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .rowTitle {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .path {
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .ok {
+    @include tile-hint;
+    color: var(--accent);
+  }
+
+  .problem {
+    @include tile-hint;
+    color: var(--text);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: var(--overlay);
+  }
+
+  .itemBody {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .itemText {
+    @include tile-hint;
+    overflow-wrap: anywhere;
+  }
+
+  // the decoders it adds: the count, and the names as chips when it is opened
+  .decoders {
+    @include tile-hint;
+
+    summary {
+      width: fit-content;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+      }
+    }
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 160px;
+    margin: 8px 0 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+
+    li {
+      padding: 2px 8px;
+      font-size: 11px;
+      border-radius: 10px;
+      background-color: var(--overlay);
+    }
+  }
+
+  .action {
+    @include tile-button;
+    flex: none;
+  }
+
+  // the offer of a found program: set off from the tile by the accent
+  .suggestion {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 10px;
+    background-color: var(--overlay);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .primary {
+    @include tile-button;
+    color: var(--accent-contrast);
+    font-weight: 600;
+    background-color: var(--accent);
+
+    &:hover:not(:disabled) {
+      background-color: var(--accent);
+      filter: brightness(1.1);
+    }
+  }
+
+  .quiet {
+    @include tile-quiet-button;
+  }
+}

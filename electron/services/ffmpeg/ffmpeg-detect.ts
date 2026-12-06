@@ -26,9 +26,12 @@ const existing = async (file: string) => {
 /** The paths of the last search: the page chooses one by its number and never sends a path. See docs/app/custom-ffmpeg.md */
 let found: string[] = [];
 
+/** `TUNELLE_FFMPEG_DETECT=none` finds nothing, to see the page that tells how to install one (`npm run dev`). See docs/app/custom-ffmpeg.md */
+const simulatesNone = () => process.env.TUNELLE_FFMPEG_DETECT === 'none';
+
 /** The ffmpeg programs of `PATH` and of the usual folders, probed like a chosen one. Nothing found is used until the user chooses it; the sandbox of a Flatpak does not see the host, so it finds none there */
 export const detectFfmpegs = async (): Promise<DetectedFfmpeg[]> => {
-  if (isFlatpak()) return [];
+  if (isFlatpak() || simulatesNone()) return [];
   const folders = [...(process.env.PATH ?? '').split(delimiter), ...usualFolders()].filter(Boolean);
   const files = await Promise.all(folders.map((folder) => existing(join(folder, programName()))));
   const own = await Promise.all([bundledDecoder().ffmpeg, customFfmpegPath()].map((file) => (file ? existing(file) : undefined)));

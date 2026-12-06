@@ -14,11 +14,13 @@ interface PlayerTabsProps {
   settings: ReactNode;
   /** What opens over the pages: the details of an album */
   overlay?: ReactNode;
+  /** A notice over the bottom of the pages, which the settings do not show */
+  notice?: ReactNode;
 }
 
 const laterPages: Page[] = ['now-playing', 'overview', 'online-sources', 'favourites', 'playlist', 'equalizer'];
 
-function PlayerTabs({ tab = 'home', addFiles = () => {}, pages, renderLocal, settings, overlay }: PlayerTabsProps) {
+function PlayerTabs({ tab = 'home', addFiles = () => {}, pages, renderLocal, settings, overlay, notice }: PlayerTabsProps) {
   const shown = (name: Tab, content: ReactNode) => (
     <div key={name} className={classNames(style.tab, { [style.active]: tab === name })}>
       {content}
@@ -31,6 +33,7 @@ function PlayerTabs({ tab = 'home', addFiles = () => {}, pages, renderLocal, set
       {shown('local', renderLocal(addFiles))}
       {laterPages.map((name) => shown(name, pages[name]))}
       {shown('settings', <div className={style.settings}>{settings}</div>)}
+      {tab !== 'settings' && notice}
       {overlay}
     </div>
   );

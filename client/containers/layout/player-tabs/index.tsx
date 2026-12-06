@@ -12,6 +12,7 @@ import NowPlaying from '../../pages/now-playing';
 import OnlineSources from '../../pages/online-sources';
 import PlaylistView from '../../pages/playlist-view';
 import ArtistPhotos from '../../settings/artist-photos';
+import CustomFfmpeg from '../../settings/custom-ffmpeg';
 import FolderManagement from '../../settings/folder-management';
 import LanguageSelect from '../../settings/language-select';
 import LauncherIntegration from '../../settings/launcher-integration';
@@ -25,6 +26,7 @@ import RemoteAccess from '../../settings/remote-access';
 import ThemeSelect from '../../settings/theme-select';
 import WatchFolders from '../../settings/watch-folders';
 import WindowBlur from '../../settings/window-blur';
+import MissingDecodersNotice from '../missing-decoders-notice';
 import RadioSources from '../../../components/settings/radio-sources';
 
 const pages = {
@@ -40,9 +42,10 @@ const renderLocal = (addFiles: (files: FileList) => void) => <LocalCollection ad
 const settings = (
   <>
     <About />
+    <FolderManagement />
+    <CustomFfmpeg />
     <ThemeSelect />
     <LanguageSelect />
-    <FolderManagement />
     <OutputDevice />
     <LoudnessNormalization />
     <MeasureLoudness />
@@ -58,6 +61,7 @@ const settings = (
   </>
 );
 const overlay = <AlbumDetails />;
+const notice = <MissingDecodersNotice />;
 
 const mapState = (state: RootState) => ({
   tab: state.uiState.tab,
@@ -70,4 +74,5 @@ export default connect(mapState, undefined, (state, _dispatch, { addFiles }: { a
   renderLocal,
   settings,
   overlay,
+  notice,
 }))(PlayerTabs);

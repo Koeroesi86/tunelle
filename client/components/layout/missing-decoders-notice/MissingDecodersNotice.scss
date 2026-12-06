@@ -1,0 +1,46 @@
+@use '../../../styles/settings-tile' as *;
+@use '../../../styles/breakpoints' as *;
+
+// over the bottom of the pages, which the player bar of the window sits under
+.notice {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  left: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  font-size: 12px;
+  border-radius: 12px;
+  background-color: var(--panel-solid);
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    0 4px 16px var(--shadow-soft);
+
+  @include compact {
+    right: 8px;
+    left: 8px;
+  }
+
+  .message {
+    flex: 1 1 240px;
+    min-width: 0;
+    line-height: 1.4;
+  }
+
+  .action {
+    @include tile-button;
+    color: var(--accent-contrast);
+    font-weight: 600;
+    background-color: var(--accent);
+  }
+
+  .quiet {
+    @include tile-quiet-button;
+  }
+}

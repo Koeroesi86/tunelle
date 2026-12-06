@@ -1,10 +1,8 @@
-import type { ComponentProps } from 'react';
 import { connect } from 'react-redux';
 import type { Dispatch } from 'redux';
 import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import About from '../../../components/pages/about/About';
-import FfmpegSettingsContainer from './ffmpeg-settings';
 
 const mapState = ({ update, uiState: { isPlaying } }: RootState) => ({ update, isPlaying });
 
@@ -20,6 +18,4 @@ const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
   openSponsorPage: () => dispatch({ type: 'OPEN_SPONSOR_PAGE' }),
 });
 
-const AboutPage = (props: Omit<ComponentProps<typeof About>, 'ffmpegSettings'>) => <About {...props} ffmpegSettings={<FfmpegSettingsContainer />} />;
-
-export default connect(mapState, mapDispatch)(AboutPage);
+export default connect(mapState, mapDispatch)(About);

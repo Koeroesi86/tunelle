@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { DetectedFfmpeg, FfmpegStatus } from '@shared/ffmpeg/schema';
-import FfmpegSettings from './FfmpegSettings';
+import CustomFfmpeg from './CustomFfmpeg';
 
 const choose = vi.fn();
 const reset = vi.fn();
@@ -9,10 +9,12 @@ const clearRecords = vi.fn();
 const setRuntime = vi.fn();
 const detect = vi.fn();
 const chooseDetected = vi.fn();
+const openDownload = vi.fn();
+const copyCommand = vi.fn();
 
 const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
   render(
-    <FfmpegSettings
+    <CustomFfmpeg
       status={status}
       detected={detected}
       detect={detect}
@@ -21,12 +23,14 @@ const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
       reset={reset}
       clearRecords={clearRecords}
       setRuntime={setRuntime}
+      openDownload={openDownload}
+      copyCommand={copyCommand}
     />
   );
 
 const base: FfmpegStatus = { usable: true, added: [], records: [], fromEnvironment: false };
 
-describe('FfmpegSettings', () => {
+describe('CustomFfmpeg', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('shows nothing until the main process has sent the status', () => {
@@ -63,6 +67,7 @@ describe('FfmpegSettings', () => {
     fireEvent.click(screen.getByText('Look for installed ffmpeg'));
     expect(detect).toHaveBeenCalled();
     expect(screen.getByText(/Program: \/old\/ffmpeg · Not used: ffmpeg 6.1 or newer is needed/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Not now'));
     expect(screen.getAllByText('Use')).toHaveLength(1);
     fireEvent.click(screen.getByLabelText('Use the ffmpeg at /usr/bin/ffmpeg'));
     expect(chooseDetected).toHaveBeenCalledWith(0);
@@ -120,5 +125,103 @@ describe('FfmpegSettings', () => {
     expect(screen.getByText(/WMA: 1 times no decoder could decode it/)).toBeTruthy();
     fireEvent.click(screen.getByText('Clear this list'));
     expect(clearRecords).toHaveBeenCalled();
+  });
+
+  it('looks for installed programs by itself when none is chosen and no search has run', () => {
+    show(base);
+
+    expect(detect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not search again when a program is chosen or a search has answered', () => {
+    show({ ...base, path: '/u/ffmpeg' });
+    show(base, []);
+
+    expect(detect).not.toHaveBeenCalled();
+  });
+
+  it('folds a long list of decoders behind their count, and shows a short one in a line', () => {
+    const many = Array.from({ length: 12 }, (_, index) => `codec${index}`);
+    show({ ...base, path: '/u/ffmpeg', added: many });
+
+    expect(screen.getByText(/It adds 12 decoders to the bundled ffmpeg/)).toBeTruthy();
+    expect(screen.getByText('codec11')).toBeTruthy();
+    expect(screen.queryByText(/Decoders it adds to the bundled ffmpeg/)).toBeNull();
+  });
+
+  it('offers the first usable program that adds a decoder, and uses it by its number', () => {
+    show(base, [
+      { path: '/old/ffmpeg', usable: false, reason: 'tooOld', added: [] },
+      { path: '/usr/bin/ffmpeg', version: '9.0', usable: true, added: ['aac'] },
+    ]);
+
+    expect(screen.getByText(/\/usr\/bin\/ffmpeg can decode formats/)).toBeTruthy();
+    expect(screen.queryByText('Use')).toBeNull();
+    fireEvent.click(screen.getByText('Use it'));
+    expect(chooseDetected).toHaveBeenCalledWith(1);
+  });
+
+  it('offers nothing when a program is chosen, when none adds a decoder, or after Not now', () => {
+    show({ ...base, path: '/u/ffmpeg' }, [{ path: '/usr/bin/ffmpeg', usable: true, added: ['aac'] }]);
+    expect(screen.queryByText('An ffmpeg was found on this computer')).toBeNull();
+
+    show(base, [{ path: '/usr/bin/plain', usable: true, added: [] }]);
+    expect(screen.queryByText('An ffmpeg was found on this computer')).toBeNull();
+  });
+
+  it('leaves the chosen program out of the list of found ones, and keeps the numbers of the others', () => {
+    show({ ...base, path: '/usr/bin/ffmpeg', version: '9.0' }, [
+      { path: '/usr/bin/ffmpeg', usable: true, added: ['aac'] },
+      { path: '/opt/ffmpeg', usable: true, added: [] },
+    ]);
+
+    expect(screen.queryByLabelText('Use the ffmpeg at /usr/bin/ffmpeg')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use the ffmpeg at /opt/ffmpeg'));
+    expect(chooseDetected).toHaveBeenCalledWith(1);
+  });
+
+  it.each([
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', /winget install Gyan\.FFmpeg/],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', /brew install ffmpeg/],
+    ['Mozilla/5.0 (X11; Linux x86_64)', /sudo apt install ffmpeg/],
+  ])('tells how to install an ffmpeg on %s when none is found, with the download page', (userAgent, command) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    show(base, []);
+
+    expect(screen.getByText(command)).toBeTruthy();
+    fireEvent.click(screen.getByText('Open the ffmpeg download page'));
+    expect(openDownload).toHaveBeenCalled();
+  });
+
+  it('tells the sandbox steps instead of the package manager in a Flatpak', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+    show({ ...base, runtime: { enabled: true, usable: false, reason: 'missing', added: [] } }, []);
+
+    expect(screen.getByText(/flatpak override --user --talk-name=org\.freedesktop\.Flatpak/)).toBeTruthy();
+    expect(screen.queryByText(/sudo apt install ffmpeg/)).toBeNull();
+  });
+
+  it('asks the main process to copy the permission command in a Flatpak, and says so', () => {
+    show({ ...base, runtime: { enabled: true, usable: false, reason: 'missing', added: [] } }, []);
+
+    fireEvent.click(screen.getByText('Copy the command'));
+
+    expect(copyCommand).toHaveBeenCalledOnce();
+    expect(screen.getByText('Copied')).toBeTruthy();
+  });
+
+  it('offers the copy when the host permission is missing', () => {
+    show({ ...base, path: '/usr/bin/ffmpeg', usable: false, reason: 'noHostAccess', detail: 'flatpak override --user x y' });
+
+    fireEvent.click(screen.getByText('Copy the command'));
+
+    expect(copyCommand).toHaveBeenCalledOnce();
+  });
+
+  it('gives no install steps while a program is chosen or before the search has answered', () => {
+    show({ ...base, path: '/u/ffmpeg' }, []);
+    show(base, undefined);
+
+    expect(screen.queryByText('How to get an ffmpeg')).toBeNull();
   });
 });

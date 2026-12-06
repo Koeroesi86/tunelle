@@ -38,4 +38,12 @@ describe('PlayerTabs', () => {
 
     expect(addFiles).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the notice over the pages, and not on the settings', () => {
+    const { rerender } = render(<PlayerTabs tab="home" {...slots} notice={<div>ffmpeg notice</div>} />);
+    expect(screen.getByText('ffmpeg notice')).toBeTruthy();
+
+    rerender(<PlayerTabs tab="settings" {...slots} notice={<div>ffmpeg notice</div>} />);
+    expect(screen.queryByText('ffmpeg notice')).toBeNull();
+  });
 });

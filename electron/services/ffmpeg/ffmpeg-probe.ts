@@ -5,7 +5,8 @@ import type { FfmpegReason } from '@shared/ffmpeg/schema';
 import { sampleFlac, sampleSamples } from './ffmpeg-sample';
 import { isNewEnough, parseInputProtocols, parseNames, parseVersion } from './ffmpeg-parse';
 import { inputSafety } from './ffmpeg-safety';
-import { canRunOnHost, hostPermissionCommand, launch } from './host-launch';
+import { hostPermissionCommand } from '@shared/ffmpeg/host-permission';
+import { canRunOnHost, launch } from './host-launch';
 
 /** The time that a listing and the sample decode may take; `-version` of a program that is not ffmpeg answers at once or never */
 const probeTimeoutMs = 20_000;
@@ -109,7 +110,7 @@ const failure = (error: unknown) => {
 
 /** A program of the host is not seen by `stat`: it needs the permission, and a missing file shows as a program that does not answer */
 const probeOnHost = async (ffmpeg: string): Promise<FfmpegProbe> =>
-  (await canRunOnHost()) ? inspect(ffmpeg, true).catch(failure) : unusable('noHostAccess', hostPermissionCommand());
+  (await canRunOnHost()) ? inspect(ffmpeg, true).catch(failure) : unusable('noHostAccess', hostPermissionCommand(process.env.FLATPAK_ID));
 
 const probeUncached = async (ffmpeg: string, host: boolean): Promise<FfmpegProbe> =>
   host ? probeOnHost(ffmpeg) : ((await checkFile(ffmpeg)) ?? inspect(ffmpeg, false).catch(failure));
