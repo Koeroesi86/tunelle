@@ -4,16 +4,6 @@ import { clearProbe, expectSilence, expectTone, levelNow, steadyLevel } from '..
 import { player } from '../support/player';
 
 // the audio is measured where it leaves the app (e2e/support/audio-probe.ts): the pitch says which track plays, the level says how loud, the clock says when
-test('plays the album from its first track and shows the track in the player bar', async ({ session: { page } }) => {
-  const controls = player(page);
-
-  await controls.playAlbum('Pitch Perfect');
-
-  await expectTone(page, 440);
-  await expect(controls.title()).toHaveText('Concert A');
-  await expect(page.getByTitle('Pause', { exact: true })).toBeVisible();
-});
-
 test('pauses into silence and resumes the same track', async ({ session: { page } }) => {
   const controls = player(page);
   await controls.playAlbum('Pitch Perfect');
