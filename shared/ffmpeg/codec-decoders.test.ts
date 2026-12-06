@@ -15,6 +15,7 @@ describe('missingDecoders', () => {
     expect(missing.AAC).toEqual(['aac', 'aac_fixed']);
     expect(missing['E-AC-3']).toEqual(['eac3']);
     expect(missing.IMA4).toEqual(['adpcm_ima_qt']);
+    expect(missing['WMA-VOICE']).toEqual(['wmavoice']);
   });
 
   it('is empty when every decoder is there', () => {

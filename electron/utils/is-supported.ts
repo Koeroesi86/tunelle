@@ -36,7 +36,7 @@ export const unassociatedFormats = ['ac3', 'eac3'];
 const isSupported = (filePath: string) => supportedFormats.includes(path.extname(filePath).replace('.', '').toLowerCase());
 
 /** Codecs that sit in a container that plays, which Chromium does not decode. See docs/app/decoded-formats.md */
-const unsupportedCodecs = ['SPEEX', 'THEORA', 'WMA-VOICE'];
+const unsupportedCodecs = ['SPEEX', 'THEORA'];
 
 /** Codecs that Chromium does not decode and that ffmpeg decodes before the track is served. See docs/app/decoder-proxy.md */
 const decodedCodecs = [
@@ -65,6 +65,7 @@ const decodedCodecs = [
   'SHORTEN',
   'AAC',
   'IMA4',
+  'WMA-VOICE',
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */
@@ -78,7 +79,7 @@ const dsdCodecs = ['DSD', 'DST'];
 export const isDsdCodec = (codec: string | null | undefined) => dsdCodecs.includes(codec ?? '');
 
 /** Lossy and float codecs, whose samples can go over full scale */
-const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'AAC', 'IEEE_FLOAT'];
+const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'WMA-VOICE', 'AAC', 'IEEE_FLOAT'];
 
 export const isFloatCodec = (codec: string | null | undefined) => floatCodecs.includes(codec ?? '');
 

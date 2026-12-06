@@ -63,7 +63,7 @@ describe('isSupportedCodec', () => {
     expect(isSupportedCodec(codec)).toBe(true);
   });
 
-  it.each(['MATROSKA-DTS', 'CAF-MPEG-1 LAYER I', 'SPEEX', 'THEORA', 'WMA-VOICE'])('rejects %s, which ffmpeg does not decode here', (codec) => {
+  it.each(['MATROSKA-DTS', 'CAF-MPEG-1 LAYER I', 'SPEEX', 'THEORA'])('rejects %s, which ffmpeg does not decode here', (codec) => {
     expect(isSupportedCodec(codec)).toBe(false);
   });
 });
@@ -97,13 +97,20 @@ describe('isDecodedCodec', () => {
         'AAC',
         'IMA4',
         'E-AC-3',
+        'WMA-VOICE',
       ].map(isDecodedCodec)
-    ).toEqual(Array(25).fill(true));
+    ).toEqual(Array(26).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 
   it('decodes AAC to floats, as it is lossy', () => {
     expect([isFloatCodec('AAC'), isProgressiveCodec('AAC')]).toEqual([true, false]);
+  });
+});
+
+describe('WMA-VOICE', () => {
+  it('is decoded to floats and not served while it is decoded', () => {
+    expect([isFloatCodec('WMA-VOICE'), isProgressiveCodec('WMA-VOICE'), isSupportedCodec('WMA-VOICE')]).toEqual([true, false, true]);
   });
 });
 
