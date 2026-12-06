@@ -71,6 +71,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 let windowedTrack: typeof import('./windowed-track').windowedTrack;
 let addCutShortListener: typeof import('./windowed-track').addCutShortListener;
+let dropWindows: typeof import('./windowed-track').dropWindows;
 let isHeld: typeof import('./held-files').isHeld;
 let counter = 0;
 
@@ -120,7 +121,7 @@ describe('windowedTrack', () => {
     vi.mocked(probeAudio).mockResolvedValue(layout);
     spawnFake.mockImplementation(fakeSpawn);
     vi.resetModules();
-    ({ windowedTrack, addCutShortListener } = await import('./windowed-track'));
+    ({ windowedTrack, addCutShortListener, dropWindows } = await import('./windowed-track'));
     ({ isHeld } = await import('./held-files'));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
@@ -250,6 +251,16 @@ describe('windowedTrack', () => {
     expect(Buffer.concat([first as Buffer, buffered as Buffer, await readAll(reader)]).equals(fileFrom(wavHeaderSize))).toBe(true);
     expect(held % 4).toBe(3);
     expect(decodes.map(({ from }) => from)).toEqual([0, held - 3]);
+  });
+
+  it('stops ffmpeg of every window when the app quits', async () => {
+    const { track } = await openTrack();
+    await readAll(track.read(wavHeaderSize, wavHeaderSize + 999, new AbortController().signal));
+    await settle();
+
+    dropWindows();
+
+    expect(decodes[0].kill).toHaveBeenCalled();
   });
 
   it('stops ffmpeg of a window without a reader, and answers a re-read from it without a decode', async () => {
