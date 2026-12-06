@@ -56,6 +56,8 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
   /** The decoders in the order they are tried, and the one that fills the window now: each is tried once */
   let available: Decoder[] | undefined;
   let attempt = 0;
+  /** Whether a read took bytes from the window: what it took came from one binary, and no other may give the rest */
+  let served = false;
   const cursors = new Set<Cursor>();
   const events = new EventEmitter();
   events.setMaxListeners(0);
@@ -188,10 +190,13 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
     const error = mismatch ? `another number of bytes than the ${total} that the file said` : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`;
     // an exit with an error after the last byte took nothing away, and the whole decode would fail on it
     if (!mismatch && end === total) return finish('done');
-    // the next decoder goes on from the byte that is held; more bytes than the file said are no reason to ask another
-    if (!excess && attempt < available.length - 1) {
+    // the next decoder starts again from the first byte of the window, so no response joins the output of two binaries; more bytes than the file said are no reason to ask another
+    if (!excess && !served && attempt < available.length - 1) {
       noteFallback({ codec, track: source }, decoder, error);
       attempt += 1;
+      chunks.length = 0;
+      start = from;
+      end = from;
       return decode();
     }
     noteFailure({ codec, track: source }, available, error);
@@ -270,6 +275,7 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
       if (signal.aborted || state === 'dropped' || cursor.position >= end) return undefined;
       const bytes = copyAt(cursor.position, length);
       cursor.position += bytes?.length ?? 0;
+      served ||= bytes !== undefined;
       moved();
       return bytes;
     },
