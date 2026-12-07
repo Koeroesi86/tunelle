@@ -135,7 +135,7 @@ export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: D
   };
 
   /** The decoders of the codec, the one of the ffprobe first, so the frame count and the samples come from one pair */
-  const inOrder = async () => (await decodersFor(codec)).sort((a, b) => Number(b.kind === probedBy) - Number(a.kind === probedBy));
+  const inOrder = async () => (await decodersFor(codec, source)).sort((a, b) => Number(b.kind === probedBy) - Number(a.kind === probedBy));
 
   /** Runs ffmpeg from the frame of the first byte that is not held, and takes what it gives from that byte on */
   const decode = async () => {

@@ -44,6 +44,6 @@ const tryEach = async (
  * `attempt` gives undefined when it worked and the error text when it did not.
  */
 export const decodeWithFallback = async (subject: DecodeSubject, attempt: (decoder: Decoder) => Promise<string | undefined>, cancelled: () => boolean) => {
-  const available = await decodersFor(subject.codec);
+  const available = await decodersFor(subject.codec, subject.track);
   return tryEach(subject, available, available, attempt, cancelled);
 };
