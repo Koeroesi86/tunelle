@@ -75,6 +75,7 @@ describe('readAudioFormat', () => {
     [{ codec: 'PCM', container: 'AIFF' }, 'AIFF'],
     [{ codec: 'PCM (byte swapped)', container: 'AIFF-C' }, 'AIFF-C'],
     [{ codec: 'AAC LC', container: 'M4A' }, 'AAC'],
+    [{ codec: 'MPEG-4/AAC', container: 'M4A/isom/iso2' }, 'AAC'],
     [{ codec: '<ec-3>', container: 'isom/dby1/iso2/mp41' }, 'E-AC-3'],
     [{ codec: 'ALAC', container: 'M4A/isom' }, 'ALAC'],
     [{ codec: "Monkey's Audio", container: "Monkey's Audio" }, "MONKEY'S"],
