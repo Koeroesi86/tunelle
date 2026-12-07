@@ -18,6 +18,14 @@ With `FLATPAK_ID` empty and `TUNELLE_FFMPEG=/usr/bin/ffmpeg`, the integration te
 
 **Symptom to know:** those tests also pass when the binary of the user fails, as the bundled one then decodes the track (a `fallback` record in `custom-ffmpeg.json` shows it). The direct decoding above is what shows the binary itself.
 
+## The WAV header of a float output
+
+**Symptom:** with the ffmpeg of Ubuntu 24.04, `decoded-loudness`, `decoded-track` and `stream-decode` failed: 32 bit output was not float (`[4, false]`), the tone share was about 0.81 and the loudness about -6 instead of -21.75.
+
+**Cause (inferred from the failures):** a float WAV can have the extensible format `0xFFFE` instead of `3`, with the `3` in the subformat, and `electron/test-wav.ts` read only the first, so it took the samples for integers. The 8.1.4 build writes `0xFFFE` at 96 kHz and `3` at 44.1 kHz.
+
+**Check:** the format tag is the two bytes at the start of the `fmt ` chunk, the subformat those 24 bytes further.
+
 ## Not checked
 
 - Musepack, TAK and WMA voice have no encoder, so no sample is committed; the decoders `mpc7`, `mpc8`, `tak` and `wmavoice` are in the 8.1.4 build, and nothing decoded with them here.
