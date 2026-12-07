@@ -1,4 +1,4 @@
-// Needs a real ffmpeg with network protocols and a real HTTP server: that the whitelists keep a binary of the user from opening a URL that a crafted file names, which the bundled build (no network) can not show
+// Needs the real ffmpeg with network protocols and a real HTTP server: that the whitelists keep a binary of the user from opening a URL that a crafted file names, which the bundled build (no network) can not show
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'child_process';
 import fs from 'fs';
