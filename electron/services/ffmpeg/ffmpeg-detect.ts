@@ -14,7 +14,7 @@ const usualFolders = (): string[] => {
   if (process.platform === 'win32')
     return ['C:\\ffmpeg\\bin', 'C:\\Program Files\\ffmpeg\\bin', 'C:\\ProgramData\\chocolatey\\bin', join(home, 'scoop', 'shims')];
   if (process.platform === 'darwin') return ['/opt/homebrew/bin', '/usr/local/bin', '/opt/local/bin'];
-  return ['/usr/bin', '/usr/local/bin', '/snap/bin', join(home, '.local', 'bin'), '/home/linuxbrew/.linuxbrew/bin'];
+  return ['/usr/bin', '/usr/local/bin', '/snap/bin', posix.join(home, '.local', 'bin'), '/home/linuxbrew/.linuxbrew/bin'];
 };
 
 const programName = () => (process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
