@@ -1,11 +1,13 @@
+import { execFile } from 'child_process';
 import { realpath, stat } from 'fs/promises';
 import { delimiter, join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { customFfmpegPath } from '../../protocols/ffmpeg-program';
-import { detectedFfmpegPath, detectFfmpegs } from './ffmpeg-detect';
+import { detectedFfmpeg, detectFfmpegs } from './ffmpeg-detect';
 import { probeFfmpeg } from './ffmpeg-probe';
 import { isFlatpak } from './is-flatpak';
 
+vi.mock('child_process', () => ({ execFile: vi.fn() }));
 vi.mock('fs/promises', () => ({ realpath: vi.fn(), stat: vi.fn() }));
 vi.mock('os', () => ({ homedir: () => '/home/user' }));
 vi.mock('../../protocols/ffmpeg-program', () => ({ customFfmpegPath: vi.fn(), bundledDecoder: () => ({ ffmpeg: '/app/ffmpeg' }) }));
@@ -53,7 +55,11 @@ describe('detectFfmpegs', () => {
       { path: '/opt/real/ffmpeg', version: '7.1', usable: true, reason: undefined, added: ['aac'] },
       { path: '/usr/local/real', version: '7.1', usable: true, reason: undefined, added: ['aac'] },
     ]);
-    expect([detectedFfmpegPath(0), detectedFfmpegPath(1), detectedFfmpegPath(2)]).toEqual(['/opt/real/ffmpeg', '/usr/local/real', undefined]);
+    expect([detectedFfmpeg(0), detectedFfmpeg(1), detectedFfmpeg(2)]).toEqual([
+      { path: '/opt/real/ffmpeg', host: false },
+      { path: '/usr/local/real', host: false },
+      undefined,
+    ]);
   });
 
   it('leaves out the bundled program and the chosen one', async () => {
@@ -89,11 +95,29 @@ describe('detectFfmpegs', () => {
     expect(probeFfmpeg).not.toHaveBeenCalled();
   });
 
-  it('finds nothing in a Flatpak, which does not see the host', async () => {
+  const hostAnswers = (error: Error | null, stdout: string) =>
+    vi
+      .mocked(execFile)
+      .mockImplementation(((_command: string, _args: string[], _options: unknown, callback: (error: Error | null, stdout: string) => void) =>
+        callback(error, stdout)) as unknown as typeof execFile);
+
+  it('finds the programs of the host in a Flatpak, once each and without the chosen one', async () => {
     vi.mocked(isFlatpak).mockReturnValue(true);
-    there.set(join('/usr/bin', 'ffmpeg'), '/usr/bin/ffmpeg');
+    vi.mocked(customFfmpegPath).mockReturnValue('/opt/chosen/ffmpeg');
+    hostAnswers(null, '/usr/bin/ffmpeg\n/usr/bin/ffmpeg\n/opt/chosen/ffmpeg\n');
+
+    expect(await detectFfmpegs()).toMatchObject([{ path: '/usr/bin/ffmpeg', added: ['aac'] }]);
+    expect(probeFfmpeg).toHaveBeenCalledWith('/usr/bin/ffmpeg', true);
+    expect(detectedFfmpeg(0)).toEqual({ path: '/usr/bin/ffmpeg', host: true });
+    const [command, args] = vi.mocked(execFile).mock.calls[0];
+    expect(command).toBe('flatpak-spawn');
+    expect(args).toEqual(expect.arrayContaining(['--host', 'sh', '/usr/bin/ffmpeg', '/home/user/.local/bin/ffmpeg']));
+  });
+
+  it('finds nothing in a Flatpak without the permission to run on the host', async () => {
+    vi.mocked(isFlatpak).mockReturnValue(true);
+    hostAnswers(new Error('not allowed'), '');
 
     expect(await detectFfmpegs()).toEqual([]);
-    expect(probeFfmpeg).not.toHaveBeenCalled();
   });
 });

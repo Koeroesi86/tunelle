@@ -135,7 +135,7 @@ describe('decodeTrack', () => {
 
     await decodeTrack(source, { codec, bitDepth: 32 }, signal());
 
-    expect(probeFormat).toHaveBeenCalledWith(source);
+    expect(probeFormat).toHaveBeenCalledWith(source, codec);
     expect(vi.mocked(spawn).mock.calls[0][1]).toContain('pcm_f32le');
   });
 

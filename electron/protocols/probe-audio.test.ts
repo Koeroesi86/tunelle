@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFile } from 'child_process';
 import { probeAudio, probeFormat, probeTrack } from './probe-audio';
 import { logError } from '../utils/log-error';
+import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
+import { recordFfmpegEvent } from '../services/ffmpeg/ffmpeg-state';
 
 vi.mock('child_process', () => ({ execFile: vi.fn() }));
 vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app/dist', isPackaged: false } }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
+vi.mock('../services/ffmpeg/ffmpeg-probe', () => ({ probeFfmpeg: vi.fn(), siblingFfprobe: () => '/user/ffprobe' }));
+vi.mock('../services/ffmpeg/ffmpeg-state', () => ({ readFfmpegState: () => ({ useRuntime: false }), recordFfmpegEvent: vi.fn() }));
 
 const answer = (error: Error | null, stdout: string) =>
   vi
@@ -23,11 +27,36 @@ describe('probeAudio', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('FLATPAK_ID', '');
+    vi.stubEnv('TUNELLE_FFMPEG', '');
+    vi.mocked(probeFfmpeg).mockImplementation(async (ffmpeg) => ({
+      usable: true,
+      version: '7',
+      demuxers: [],
+      decoders: ffmpeg === '/user/ffmpeg' ? ['flac'] : ['alac'],
+    }));
+  });
+
+  it('does not start the ffprobe of a binary that can not play the codec of the track', async () => {
+    vi.stubEnv('TUNELLE_FFMPEG', '/user/ffmpeg');
+    answer(null, stream());
+
+    await expect(probeAudio('/music/a.m4a', 'ALAC')).resolves.toMatchObject({ probedBy: 'bundled' });
+    expect(vi.mocked(execFile).mock.calls.map(([program]) => program)).not.toContain('/user/ffprobe');
+    expect(recordFfmpegEvent).not.toHaveBeenCalled();
+  });
+
+  it('names the decoder whose ffprobe answered after another one gave no answer', async () => {
+    vi.stubEnv('TUNELLE_FFMPEG', '/user/ffmpeg');
+    answer(new Error('crashed'), '');
+    answer(null, stream());
+
+    await expect(probeAudio('/music/a.m4a', null)).resolves.toMatchObject({ probedBy: 'bundled' });
+    expect(vi.mocked(execFile).mock.calls[0][0]).toBe('/user/ffprobe');
   });
 
   it('returns the channels, the rate and the frames of a stream whose time base is one frame', async () => {
     answer(null, stream());
-    await expect(probeAudio('/music/a.m4a')).resolves.toEqual({ channels: 2, sampleRate: 44100, frames: 441000 });
+    await expect(probeAudio('/music/a.m4a', null)).resolves.toEqual({ probedBy: 'bundled', channels: 2, sampleRate: 44100, frames: 441000 });
     expect(vi.mocked(execFile).mock.calls[0][0]).toMatch(/ffprobe(\.exe)?$/);
   });
 
@@ -38,7 +67,7 @@ describe('probeAudio', () => {
     ['a stream without a length', stream({ duration_ts: undefined })],
   ])('returns false for %s', async (_name, stdout) => {
     answer(null, stdout);
-    await expect(probeAudio('/music/a.m4a')).resolves.toBe(false);
+    await expect(probeAudio('/music/a.m4a', null)).resolves.toBe(false);
   });
 
   it.each([
@@ -48,19 +77,19 @@ describe('probeAudio', () => {
     ['an answer without a stream', JSON.stringify({ streams: [] })],
   ])('returns undefined for %s', async (_name, stdout) => {
     answer(null, stdout);
-    await expect(probeAudio('/music/a.m4a')).resolves.toBeUndefined();
+    await expect(probeAudio('/music/a.m4a', null)).resolves.toBeUndefined();
   });
 
   it('returns the length of PCM in CAF', async () => {
     answer(null, stream({ codec_name: 'pcm_s16be' }, 'caf'));
 
-    await expect(probeAudio('/music/a.caf')).resolves.toMatchObject({ frames: 441000 });
+    await expect(probeAudio('/music/a.caf', null)).resolves.toMatchObject({ frames: 441000 });
   });
 
   it('logs and returns undefined when ffprobe fails', async () => {
     const error = new Error('gone');
     answer(error, '');
-    await expect(probeAudio('/music/a.m4a')).resolves.toBeUndefined();
+    await expect(probeAudio('/music/a.m4a', null)).resolves.toBeUndefined();
     expect(logError).toHaveBeenCalledWith(error);
   });
 });
@@ -89,13 +118,13 @@ describe('probeFormat', () => {
   ])('names %s in %s as the library does', async (codec, container, sampleFormat, stored, raw, expected) => {
     answer(null, probed({ codec_name: codec, sample_fmt: sampleFormat, bits_per_sample: stored, bits_per_raw_sample: raw }, container));
 
-    await expect(probeFormat('/temp/a.src')).resolves.toEqual(expected);
+    await expect(probeFormat('/temp/a.src', null)).resolves.toEqual(expected);
   });
 
   it('returns undefined for a file that ffprobe can not read', async () => {
     answer(new Error('unknown'), '');
 
-    await expect(probeFormat('/temp/a.src')).resolves.toBeUndefined();
+    await expect(probeFormat('/temp/a.src', null)).resolves.toBeUndefined();
   });
 });
 

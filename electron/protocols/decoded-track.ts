@@ -6,7 +6,8 @@ import { isDecodedCodec, isMixedCodec } from '../utils/is-supported';
 import { logError } from '../utils/log-error';
 import { cacheFolder, makeCacheFolder } from './cache-folder';
 import { cacheLimit, decodeLimitMs } from './decode-policy';
-import { decoderIdentity, decoders, type Decoder } from './ffmpeg-program';
+import { decoderIdentity, type Decoder } from './ffmpeg-program';
+import { decodersFor } from './decoders-for-codec';
 import { decodeWithFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { launch } from '../services/ffmpeg/host-launch';
@@ -204,7 +205,7 @@ const needsProbe = ({ codec, bitDepth }: Format) => (isMixedCodec(codec) && (bit
 
 const askFile = async (source: string, version: string, format: Format) => {
   if (!needsProbe(format)) return undefined;
-  const found = probedFiles.get(version) ?? (await probeFormat(source));
+  const found = probedFiles.get(version) ?? (await probeFormat(source, format.codec));
   if (found) probedFiles.set(version, found);
   // the oldest answer goes first: the map would grow with every file that is played
   if (probedFiles.size > maxProbed) probedFiles.delete(probedFiles.keys().next().value ?? '');
@@ -220,7 +221,7 @@ export const prepareDecode = async (
   if (!stats?.isFile()) return undefined;
 
   // a copy that another binary made is not the copy of this one, and neither is what its ffprobe said
-  const [first] = await decoders();
+  const [first] = await decodersFor(format.codec);
   const version = `${source}\0${stats.size}\0${stats.mtimeMs}\0${await decoderIdentity(first)}`;
   const file = await askFile(source, version, format);
   const encoder = toEncoder({ ...format, bitDepth: format.bitDepth ?? file?.bitDepth ?? null }, file?.float);

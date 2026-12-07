@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import path from 'path';
 import { memoryFs } from '../test-memory-fs';
+import type { Decoder } from './ffmpeg-program';
 import { cacheFolder } from './cache-folder';
 import { behindBytes, decodeLimitMs, idleStopMs, maxWindows, restAfterMs, windowMemoryLimit, windowReach, type SourceSpeed } from './decode-policy';
 import { probeAudio } from './probe-audio';
@@ -32,7 +33,7 @@ vi.mock('./ffmpeg-program', async (importOriginal) => {
       return lookup.second
         ? [
             { ...found[0], ffmpeg: 'first-ffmpeg' },
-            { ...found[0], ffmpeg: 'second-ffmpeg' },
+            { ...found[0], kind: 'runtime' as const, ffmpeg: 'second-ffmpeg' },
           ]
         : found;
     },
@@ -40,7 +41,7 @@ vi.mock('./ffmpeg-program', async (importOriginal) => {
 });
 
 // 2000 bytes per second: a window of a fast source reaches 10000 bytes ahead, of a slow one 20000, and the track is 200000 bytes of samples
-const layout: WavLayout = { channels: 1, sampleRate: 500, bytesPerSample: 4, frames: 50_000 };
+const layout: WavLayout & { probedBy: Decoder['kind'] } = { probedBy: 'bundled', channels: 1, sampleRate: 500, bytesPerSample: 4, frames: 50_000 };
 const wavHeaderSize = 44;
 const samples = 200_000;
 const size = wavHeaderSize + samples;
@@ -263,7 +264,7 @@ describe('windowedTrack', () => {
   });
 
   it('answers a request that goes back by what Chromium had not received from the window, and one that goes further with a new decode', async () => {
-    const long: WavLayout = { ...layout, frames: 4 * 1024 ** 2 };
+    const long = { ...layout, frames: 4 * 1024 ** 2 };
     const chunk = 64 * 1024;
     vi.mocked(probeAudio).mockResolvedValue(long);
     Object.assign(ffmpeg, { chunk, length: long.frames * ffmpeg.frameSize });
@@ -416,7 +417,7 @@ describe('windowedTrack', () => {
   });
 
   it('holds the windows of the largest rate under the memory limit', async () => {
-    const large: WavLayout = { channels: 2, sampleRate: 768_000, bytesPerSample: 4, frames: 76_800_000 };
+    const large = { ...layout, channels: 2, sampleRate: 768_000, bytesPerSample: 4, frames: 76_800_000 };
     const frameSize = 8;
     const chunk = 1024 ** 2;
     vi.mocked(probeAudio).mockResolvedValue(large);
@@ -493,6 +494,16 @@ describe('windowedTrack', () => {
     expect(bytes).toEqual(pattern(0, 3000));
     expect(decodes).toHaveLength(1);
     expect(await again()).toBeUndefined();
+  });
+
+  it('decodes with the ffmpeg of the pair whose ffprobe gave the frames first', async () => {
+    lookup.second = true;
+    vi.mocked(probeAudio).mockResolvedValue({ ...layout, probedBy: 'runtime' });
+    const { track } = await openTrack();
+
+    await next(track.read(wavHeaderSize, size - 1, new AbortController().signal));
+
+    expect(programs).toEqual(['second-ffmpeg']);
   });
 
   it('starts the next decoder again from the first byte when the first gave nothing that a read took', async () => {

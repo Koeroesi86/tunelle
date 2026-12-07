@@ -3,10 +3,12 @@ import { decodeWithFallback } from './decode-fallback';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { recordFfmpegEvent } from '../services/ffmpeg/ffmpeg-state';
 import { logError } from '../utils/log-error';
+import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
 
 vi.mock('./ffmpeg-program', () => ({ decoders: vi.fn() }));
 vi.mock('../services/ffmpeg/ffmpeg-state', () => ({ recordFfmpegEvent: vi.fn() }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
+vi.mock('../services/ffmpeg/ffmpeg-probe', () => ({ probeFfmpeg: vi.fn() }));
 
 const custom: Decoder = { kind: 'custom', ffmpeg: '/c/ffmpeg', ffprobe: '/c/ffprobe', host: false };
 const bundled: Decoder = { kind: 'bundled', ffmpeg: '/b/ffmpeg', ffprobe: '/b/ffprobe', host: false };
@@ -17,6 +19,24 @@ describe('decodeWithFallback', () => {
     vi.mocked(decoders).mockReset();
     vi.mocked(recordFfmpegEvent).mockReset();
     vi.mocked(logError).mockReset();
+    vi.mocked(probeFfmpeg)
+      .mockReset()
+      .mockResolvedValue({ usable: true, version: '7', demuxers: [], decoders: ['aac'] });
+  });
+
+  it('does not start a binary that can not play the codec, and records nothing of it', async () => {
+    vi.mocked(decoders).mockResolvedValue([custom, bundled]);
+    vi.mocked(probeFfmpeg).mockImplementation(async (ffmpeg) => ({
+      usable: true,
+      version: '7',
+      demuxers: [],
+      decoders: ffmpeg === custom.ffmpeg ? ['flac'] : ['aac'],
+    }));
+    const attempt = vi.fn().mockResolvedValue('exit 1');
+
+    expect(await decodeWithFallback(subject, attempt, () => false)).toBe(false);
+    expect(attempt.mock.calls.map(([decoder]) => decoder)).toEqual([bundled]);
+    expect(recordFfmpegEvent).not.toHaveBeenCalled();
   });
 
   it('uses the first decoder and records nothing when it works', async () => {

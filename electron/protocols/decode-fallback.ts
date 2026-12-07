@@ -1,6 +1,7 @@
 import { logError } from '../utils/log-error';
 import { recordFfmpegEvent } from '../services/ffmpeg/ffmpeg-state';
-import { decoders, type Decoder } from './ffmpeg-program';
+import { type Decoder } from './ffmpeg-program';
+import { decodersFor } from './decoders-for-codec';
 
 /** What a decode names for the records of the settings: the codec and the file, or the radio station */
 export interface DecodeSubject {
@@ -43,6 +44,6 @@ const tryEach = async (
  * `attempt` gives undefined when it worked and the error text when it did not.
  */
 export const decodeWithFallback = async (subject: DecodeSubject, attempt: (decoder: Decoder) => Promise<string | undefined>, cancelled: () => boolean) => {
-  const available = await decoders();
+  const available = await decodersFor(subject.codec);
   return tryEach(subject, available, available, attempt, cancelled);
 };

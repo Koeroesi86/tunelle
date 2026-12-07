@@ -25,7 +25,7 @@ export const downloadedFormat = async (path: string): Promise<Format> => {
   if (known) return known;
   if (!stats || Date.now() - (unreadable.get(key) ?? -retryAfterMs) < retryAfterMs) return { codec: null, bitDepth: null };
 
-  const found = await probeFormat(path);
+  const found = await probeFormat(path, null);
   if (!found) remember(unreadable, key, Date.now());
   if (!found) return { codec: null, bitDepth: null };
   const format = { codec: found.codec, bitDepth: found.bitDepth };
