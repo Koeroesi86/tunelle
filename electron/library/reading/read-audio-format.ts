@@ -17,6 +17,7 @@ const matroskaAliases: Record<string, string | undefined> = {
   EAC3: 'E-AC-3',
   DTS: 'DTS',
   TRUEHD: 'TRUEHD',
+  MLP: 'MLP',
   'PCM/INT/LIT': 'WAV',
   'PCM/INT/BIG': 'WAV',
   'PCM/FLOAT/IEEE': 'IEEE_FLOAT',
@@ -28,7 +29,7 @@ const toDsdName = ({ codec, container }: ReadFormat) => {
   return /^(dsf|dsdiff)/i.test(container ?? '') && (!codec || /^dsd/i.test(codec)) ? 'DSD' : undefined;
 };
 
-/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3, E-AC-3, DTS, TrueHD and PCM are decoded from Matroska and WebM; another codec in them is named by its container, as Chromium does not play `.mka` either. See docs/app/decoded-formats.md */
+/** Only AAC, FLAC, Opus, Vorbis, MP3, MP2, AC-3, E-AC-3, DTS, TrueHD, MLP and PCM are decoded from Matroska and WebM; another codec in them is named by its container, so it is not taken for one that is decoded. See docs/app/decoded-formats.md */
 const toMatroskaName = ({ codec, container }: ReadFormat) => {
   if (!codec || !/matroska|webm/i.test(container ?? '')) return undefined;
   const name = (codec ?? '').replace(/\s.*/, '').toUpperCase();

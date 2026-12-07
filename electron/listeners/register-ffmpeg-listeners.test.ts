@@ -88,7 +88,7 @@ describe('registerFfmpegListeners', () => {
 
   it('sends what the search found, and keeps the one that is chosen by its number', async () => {
     const detected = [{ path: '/usr/bin/ffmpeg', usable: true, added: [] }];
-    vi.mocked(detectFfmpegs).mockResolvedValue(detected);
+    vi.mocked(detectFfmpegs).mockResolvedValue({ detected });
     await run('FFMPEG_DETECT');
     expect(send).toHaveBeenCalledWith('FFMPEG_DETECTED', { detected });
 

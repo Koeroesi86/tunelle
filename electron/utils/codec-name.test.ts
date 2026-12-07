@@ -31,6 +31,7 @@ describe('toCodecName', () => {
     ['amr_wb', 'AMR-WB'],
     ['dts', 'DTS'],
     ['truehd', 'TRUEHD'],
+    ['mlp', 'MLP'],
     ['ogg', 'OGG'],
     ['mp4', 'M4A'],
     ['mov,mp4,m4a,3gp,3g2,mj2', 'M4A'],

@@ -16,7 +16,7 @@ describe('missingDecoders', () => {
     expect(missing['E-AC-3']).toEqual(['eac3']);
     expect(missing.IMA4).toEqual(['adpcm_ima_qt']);
     expect(missing['WMA-VOICE']).toEqual(['wmavoice']);
-    expect([missing.DTS, missing.TRUEHD, missing['AMR-NB'], missing['AMR-WB']]).toEqual([['dca'], ['truehd'], ['amrnb'], ['amrwb']]);
+    expect([missing.DTS, missing.TRUEHD, missing.MLP, missing['AMR-NB'], missing['AMR-WB']]).toEqual([['dca'], ['truehd'], ['mlp'], ['amrnb'], ['amrwb']]);
     expect([missing.TTA, missing.TAK, missing.MUSEPACK]).toEqual([['tta'], ['tak'], ['mpc7', 'mpc8']]);
   });
 

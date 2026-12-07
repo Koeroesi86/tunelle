@@ -46,16 +46,14 @@ const formatSchema = z.object({
 });
 
 const trackSchema = z.object({
-  streams: z
-    .array(
-      z.object({
-        codec_name: z.string(),
-        sample_rate: z.coerce.number(),
-        bit_rate: z.coerce.number().optional().catch(undefined),
-        bits_per_raw_sample: z.coerce.number().optional().catch(undefined),
-      })
-    )
-    .min(1),
+  streams: z.array(
+    z.object({
+      codec_name: z.string(),
+      sample_rate: z.coerce.number(),
+      bit_rate: z.coerce.number().optional().catch(undefined),
+      bits_per_raw_sample: z.coerce.number().optional().catch(undefined),
+    })
+  ),
   format: z.object({
     duration: z.coerce.number().optional().catch(undefined),
     tags: z.record(z.string(), z.coerce.string()).optional().catch(undefined),
@@ -126,7 +124,8 @@ export const probeFormat = async (source: string, libraryCodec: string | null) =
 export const probeTrack = async (source: string) => {
   // the codec is what is asked here, so every decoder is one to ask
   const found = (await probe(source, null, 'stream=codec_name,sample_rate,bit_rate,bits_per_raw_sample:format=duration:format_tags', trackSchema))?.answer;
-  if (!found) return undefined;
+  // no audio stream (a video clip) is an answer: no other ffprobe is asked and nothing is recorded as a failure
+  if (!found?.streams.length) return undefined;
   const [{ codec_name: codec, sample_rate: sampleRate, bit_rate: bitrate, bits_per_raw_sample: bitsPerSample }] = found.streams;
   const tags = Object.fromEntries(Object.entries(found.format.tags ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
   return { codec: toCodecName(codec), sampleRate, bitrate, bitsPerSample: bitsPerSample || undefined, duration: found.format.duration, tags };

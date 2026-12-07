@@ -19,6 +19,7 @@ export const codecDecoders: Record<string, string[]> = {
   'WMA-VOICE': ['wmavoice'],
   DTS: ['dca'],
   TRUEHD: ['truehd'],
+  MLP: ['mlp'],
   'AMR-NB': ['amrnb'],
   'AMR-WB': ['amrwb'],
   TTA: ['tta'],

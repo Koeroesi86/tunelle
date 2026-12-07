@@ -43,7 +43,7 @@ export const ffmpegStatusSchema = z.object({
 });
 
 /** An ffmpeg that the search found on the system and probed; the user chooses one by its number */
-export const detectedFfmpegSchema = z.object({
+const detectedFfmpegSchema = z.object({
   path: z.string(),
   version: z.string().optional(),
   usable: z.boolean(),
@@ -51,7 +51,14 @@ export const detectedFfmpegSchema = z.object({
   added: z.array(z.string()),
 });
 
+/** What a search answers: the programs, or in a Flatpak that may not run host programs the command that allows it */
+export const ffmpegDetectionSchema = z.object({
+  detected: z.array(detectedFfmpegSchema),
+  hostCommand: z.string().optional(),
+});
+
 export type DetectedFfmpeg = z.infer<typeof detectedFfmpegSchema>;
+export type FfmpegDetection = z.infer<typeof ffmpegDetectionSchema>;
 export type FfmpegRecord = z.infer<typeof ffmpegRecordSchema>;
 export type FfmpegReason = z.infer<typeof ffmpegReasonSchema>;
 export type FfmpegStatus = z.infer<typeof ffmpegStatusSchema>;

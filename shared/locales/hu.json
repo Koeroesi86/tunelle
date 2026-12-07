@@ -637,6 +637,7 @@
   "ffmpeg.chooseTitle": "Válaszd ki az ffmpeg programot",
   "ffmpeg.detect": "Telepített ffmpeg keresése",
   "ffmpeg.detectedNone": "Nem találtunk másik ffmpeg-et a PATH-ban és a szokásos mappákban.",
+  "ffmpeg.hostNotSearched": "A Tunelle még nem tud ffmpeget keresni a számítógépeden, mert nem futtathat gazdagépes programokat. Ez az engedély lehetővé teszi, hogy a Tunelle bármilyen parancsot futtasson a számítógépeden, ezért csak akkor add meg, ha megbízol az alkalmazásban. Megadáshoz futtasd le egyszer ezt egy terminálban, majd indítsd újra a Tunelle-t: {command}",
   "ffmpeg.install.title": "Honnan szerezhetsz ffmpeg-et",
   "ffmpeg.install.windows": "Tölts le egy buildet az ffmpeg oldaláról, csomagold ki, és válaszd ki a bin mappában lévő ffmpeg.exe-t. Vagy terminálban: winget install Gyan.FFmpeg",
   "ffmpeg.install.mac": "Terminálban, Homebrew-val: brew install ffmpeg",

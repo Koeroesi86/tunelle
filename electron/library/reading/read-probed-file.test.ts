@@ -52,6 +52,17 @@ describe('readProbedFile', () => {
     await expect(readProbedFile('/a.tta')).resolves.toMatchObject({ common: { year: undefined, track: { no: null, of: null } } });
   });
 
+  it('reads AMR and AAC of a `.3gp`, and fails on a codec that is not decoded, so the file is not stored', async () => {
+    vi.mocked(probeTrack)
+      .mockResolvedValueOnce({ ...probed, codec: 'AMR-NB' })
+      .mockResolvedValueOnce({ ...probed, codec: 'AAC' })
+      .mockResolvedValueOnce({ ...probed, codec: 'QCELP' });
+
+    await expect(readProbedFile('/a.3gp')).resolves.toMatchObject({ format: { codec: 'AMR-NB', lossless: false } });
+    await expect(readProbedFile('/a.3gp')).resolves.toMatchObject({ format: { codec: 'AAC', lossless: false } });
+    await expect(readProbedFile('/a.3gp')).rejects.toThrow('QCELP of /a.3gp is not decoded');
+  });
+
   it('fails when no ffprobe reads the file', async () => {
     vi.mocked(probeTrack).mockResolvedValue(undefined);
 

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { z } from 'zod';
-import { detectedFfmpegSchema, ffmpegStatusSchema, type DetectedFfmpeg, type FfmpegStatus } from '@shared/ffmpeg/schema';
+import { ffmpegDetectionSchema, ffmpegStatusSchema, type FfmpegDetection, type FfmpegStatus } from '@shared/ffmpeg/schema';
 import { getBackend } from '../backend/backend';
 
 const listeners = new Set<(status: FfmpegStatus) => void>();
-const detectedListeners = new Set<(detected: DetectedFfmpeg[]) => void>();
+const detectedListeners = new Set<(detection: FfmpegDetection) => void>();
 let listening = false;
 
 /** The backend has no way to stop listening, so the channel is listened to once and the components subscribe here */
@@ -16,24 +15,24 @@ const listen = () => {
     if (status.success) listeners.forEach((listener) => listener(status.data));
   });
   getBackend().on('FFMPEG_DETECTED', (payload) => {
-    const found = z.object({ detected: z.array(detectedFfmpegSchema) }).safeParse(payload);
-    if (found.success) detectedListeners.forEach((listener) => listener(found.data.detected));
+    const detection = ffmpegDetectionSchema.safeParse(payload);
+    if (detection.success) detectedListeners.forEach((listener) => listener(detection.data));
   });
 };
 
 /** The status of the custom ffmpeg of the main process, and what the page can ask of it: the page never sends a path, the main process opens the dialog */
 export const useFfmpegStatus = () => {
   const [status, setStatus] = useState<FfmpegStatus | undefined>(undefined);
-  const [detected, setDetected] = useState<DetectedFfmpeg[] | undefined>(undefined);
+  const [detection, setDetection] = useState<FfmpegDetection | undefined>(undefined);
 
   useEffect(() => {
     listen();
     listeners.add(setStatus);
-    detectedListeners.add(setDetected);
+    detectedListeners.add(setDetection);
     getBackend().send('FFMPEG_GET_STATUS');
     return () => {
       listeners.delete(setStatus);
-      detectedListeners.delete(setDetected);
+      detectedListeners.delete(setDetection);
     };
   }, []);
 
@@ -41,7 +40,8 @@ export const useFfmpegStatus = () => {
 
   return {
     status,
-    detected,
+    detected: detection?.detected,
+    hostCommand: detection?.hostCommand,
     detect,
     chooseDetected: (index: number) => getBackend().send('FFMPEG_CHOOSE_DETECTED', index),
     openDownload: () => getBackend().send('FFMPEG_OPEN_DOWNLOAD'),
