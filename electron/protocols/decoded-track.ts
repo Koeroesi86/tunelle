@@ -221,7 +221,7 @@ export const prepareDecode = async (
   if (!stats?.isFile()) return undefined;
 
   // a copy that another binary made is not the copy of this one, and neither is what its ffprobe said
-  const [first] = await decodersFor(format.codec);
+  const [first] = await decodersFor(format.codec, source);
   const version = `${source}\0${stats.size}\0${stats.mtimeMs}\0${await decoderIdentity(first)}`;
   const file = await askFile(source, version, format);
   const encoder = toEncoder({ ...format, bitDepth: format.bitDepth ?? file?.bitDepth ?? null }, file?.float);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodersFor } from './decoders-for-codec';
+import { supportedFormats } from '../utils/is-supported';
+import { decodersFor, extensionDemuxers } from './decoders-for-codec';
 import { decoders, type Decoder } from './ffmpeg-program';
 import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
 
@@ -30,5 +31,29 @@ describe('decodersFor', () => {
 
   it('keeps all of them when none has the decoder, so ffmpeg gives the error', async () => {
     expect(await decodersFor('TAK')).toEqual([custom, bundled]);
+  });
+
+  const demuxers = (custom: string[], bundled: string[]) =>
+    vi
+      .mocked(probeFfmpeg)
+      .mockImplementation(async (ffmpeg) => ({ usable: true, version: '7', decoders: ['flac'], demuxers: ffmpeg === 'custom' ? custom : bundled }));
+
+  it('keeps only the binaries that read the container of the file, whatever the case of its extension', async () => {
+    demuxers(['flac'], ['flac', 'ogg']);
+
+    expect(await decodersFor('FLAC', '/music/a.OGG')).toEqual([bundled]);
+    expect(await decodersFor(null, '/music/a.ogg')).toEqual([bundled]);
+    expect(await decodersFor('FLAC', '/music/a.flac')).toEqual([custom, bundled]);
+  });
+
+  it('filters nothing by the container when none reads it, or the file has no known extension', async () => {
+    demuxers(['flac'], ['flac']);
+
+    expect(await decodersFor('FLAC', '/music/a.ogg')).toEqual([custom, bundled]);
+    expect(await decodersFor('FLAC', '/cache/a.src')).toEqual([custom, bundled]);
+  });
+
+  it('names a demuxer for every format of the library', () => {
+    expect(supportedFormats.filter((format) => !extensionDemuxers[format])).toEqual([]);
   });
 });

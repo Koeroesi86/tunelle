@@ -94,7 +94,7 @@ const probeEach = async <Schema extends z.ZodType>(
 
 /** The answer of the first ffprobe that gives one, of the decoders that play the codec. See docs/app/custom-ffmpeg.md */
 const probe = async <Schema extends z.ZodType>(source: string, codec: string | null, entries: string, schema: Schema) => {
-  const available = await decodersFor(codec);
+  const available = await decodersFor(codec, source);
   return probeEach(source, available, available, entries, schema);
 };
 
