@@ -43,5 +43,14 @@ The Windows App Certification Kit (the tests that Partner Center runs on a packa
 
 ## The custom ffmpeg (#656)
 
-The settings (Custom ffmpeg) let the user choose an ffmpeg of their own, also in this build. Our reading of policy 7.20 is that nothing forbids it: the app does not offer to download or install ffmpeg (10.2.3: the status of the settings has `store` from `process.windowsStore`, and then the page shows no install steps and no download button, and the main process opens no page for `FFMPEG_OPEN_DOWNLOAD`; the search for installed programs stays), works without it (the bundled decoder plays everything but AAC), and says that the chosen program is run on the user's files. The Store listing and the certification notes must describe the option; **not done yet**, it is a step before the release. See [the custom ffmpeg](../app/custom-ffmpeg.md).
+The settings (Custom ffmpeg) let the user choose an ffmpeg of their own, also in this build. Our reading of policy 7.20 is that nothing forbids it: the app does not offer to download or install ffmpeg (10.2.3: the status of the settings has `store` from `process.windowsStore`, and then the page shows no install steps and no download button, and the main process opens no page for `FFMPEG_OPEN_DOWNLOAD`; the search for installed programs stays), works without it, and says that the chosen program is run on the user's files. The bundled decoder has no AAC, E-AC-3, DTS, TrueHD, MLP, AMR, WMA voice or IMA4 (in CAF) (`decoders` of `scripts/ffmpeg/ffmpeg-source.json`). See [the custom ffmpeg](../app/custom-ffmpeg.md).
 
+The Store listing and the certification notes must describe the option. The texts are below; **pasting them into Partner Center is a manual step** (`store.yml` changes only the release notes and the packages), done before a submission with `commit`, as a change in Partner Center ends the use of a draft by the API.
+
+Add to the description of the listing:
+
+> Tunelle plays FLAC, ALAC, WAV, MP3, Opus, Ogg Vorbis, DSD, WMA and more with its built-in decoder. AAC, E-AC-3, DTS, TrueHD, MLP, AMR, WMA Voice and IMA4 are not built in: to play them, you can choose an ffmpeg program that is already on your computer in Settings, under Custom ffmpeg. This is optional, and everything else works without it.
+
+Certification notes:
+
+> Settings has an optional "Custom ffmpeg" option. The user can choose an ffmpeg program that is already installed on their computer, either with a file dialog or from a list of the ones found in PATH and the usual folders. The app does not download, install or offer to download ffmpeg or any other program in the Store build. The app works without this option, with its built-in decoder. A chosen program is run by the app to decode the user's own audio files and radio streams, and the settings say so. Without it, formats that are not built in (such as AAC) are shown as unplayable.

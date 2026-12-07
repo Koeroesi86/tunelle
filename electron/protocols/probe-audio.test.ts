@@ -175,6 +175,13 @@ describe('probeTrack', () => {
     await expect(probeTrack('/music/a.ac3')).resolves.toMatchObject({ bitrate: undefined, duration: undefined });
   });
 
+  it('gives nothing for a video with no sound, which is no failure of a decoder', async () => {
+    answer(null, JSON.stringify({ streams: [], format: { duration: '1.000000' } }));
+
+    await expect(probeTrack('/music/clip.3gp')).resolves.toBeUndefined();
+    expect(logError).not.toHaveBeenCalled();
+  });
+
   it('returns undefined for a file that ffprobe can not read', async () => {
     answer(new Error('Invalid data'), '');
 

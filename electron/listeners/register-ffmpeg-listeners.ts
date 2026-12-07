@@ -55,7 +55,7 @@ const registerFfmpegListeners = () => {
 
   ipcMain.on('FFMPEG_DETECT', (event) => {
     detectFfmpegs()
-      .then((detected) => sendIfAlive(event.sender, 'FFMPEG_DETECTED', { detected }))
+      .then((detection) => sendIfAlive(event.sender, 'FFMPEG_DETECTED', detection))
       .catch(logError);
   });
 

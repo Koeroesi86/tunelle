@@ -12,11 +12,12 @@ const chooseDetected = vi.fn();
 const openDownload = vi.fn();
 const copyCommand = vi.fn();
 
-const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[]) =>
+const show = (status: FfmpegStatus | undefined, detected?: DetectedFfmpeg[], hostCommand?: string) =>
   render(
     <CustomFfmpeg
       status={status}
       detected={detected}
+      hostCommand={hostCommand}
       detect={detect}
       chooseDetected={chooseDetected}
       choose={choose}
@@ -224,6 +225,25 @@ describe('CustomFfmpeg', () => {
     fireEvent.click(screen.getByText('Copy the command'));
 
     expect(copyCommand).toHaveBeenCalledOnce();
+  });
+
+  it('says how to allow the host search in a Flatpak that may not run host programs, not how to install', () => {
+    show({ ...base, runtime: { enabled: true, usable: false, reason: 'missing', added: [] } }, [], 'flatpak override --user x y');
+
+    expect(screen.getByText(/can not look for ffmpeg on your computer yet.*flatpak override --user x y/)).toBeTruthy();
+    expect(screen.queryByText('How to get an ffmpeg')).toBeNull();
+    expect(screen.queryByText(/No other ffmpeg was found/)).toBeNull();
+    fireEvent.click(screen.getByText('Copy the command'));
+    expect(copyCommand).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('Look for installed ffmpeg'));
+    expect(detect).toHaveBeenCalledOnce();
+  });
+
+  it('says it once when the chosen program is one of the host', () => {
+    show({ ...base, path: '/usr/bin/ffmpeg', usable: false, reason: 'noHostAccess', detail: 'flatpak override x' }, [], 'flatpak override x');
+
+    expect(screen.getAllByText(/may not run host programs yet/)).toHaveLength(1);
+    expect(screen.getAllByText('Copy the command')).toHaveLength(1);
   });
 
   it('gives no install steps while a program is chosen or before the search has answered', () => {

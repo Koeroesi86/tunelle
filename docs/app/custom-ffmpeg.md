@@ -1,11 +1,11 @@
 # The custom ffmpeg
 
-The user can choose their own `ffmpeg` in the settings (its own Custom ffmpeg tile). It is tried before the bundled one and decodes what that one can not. Issue [#656](https://github.com/Koeroesi86/tunelle/issues/656); this page is the first pull request of it (setting, probe, selection, fallback and records for the formats supported today). More: [the decoder proxy](decoder-proxy.md), [the ffmpeg build](../development/ffmpeg-build.md).
+The user can choose their own `ffmpeg` in the settings (its own Custom ffmpeg tile). It is tried before the bundled one and decodes what that one can not. Issue [#656](https://github.com/Koeroesi86/tunelle/issues/656). More: [the decoder proxy](decoder-proxy.md), [the ffmpeg build](../development/ffmpeg-build.md).
 
 ## The setting
 
 - The main process owns `custom-ffmpeg.json` in the app data folder (`electron/services/ffmpeg/ffmpeg-state.ts`, a Zod schema, a file that is not valid reads as the defaults). It is not part of the settings that the page saves.
-- The page asks for the status (`FFMPEG_GET_STATUS`) and the actions (`FFMPEG_CHOOSE`, `FFMPEG_RESET`, `FFMPEG_CLEAR_RECORDS`) carry no path. `FFMPEG_CHOOSE` opens a file dialog in the main process, the same in every build.
+- The page asks for the status (`FFMPEG_GET_STATUS`) and the actions (`FFMPEG_CHOOSE`, `FFMPEG_RESET`, `FFMPEG_CLEAR_RECORDS`, `FFMPEG_COPY_HOST_COMMAND`, for which the main process writes the [Flatpak permission command](custom-ffmpeg-flatpak.md) itself) carry no path. `FFMPEG_CHOOSE` opens a file dialog in the main process, the same in every build.
 - `ffprobe` is the one in the folder of the chosen `ffmpeg`; a folder without it is not used.
 - `TUNELLE_FFMPEG` is for tests and counts only when no path is set.
 - The settings show the path, the version, the status and why a binary is not used, the decoders it adds to the bundled one, and the records. They say that the program is run on the user's files and radio streams.
@@ -18,13 +18,13 @@ The search for installed ffmpeg and the offer of the settings are in [custom-ffm
 
 `probeFfmpeg` (`ffmpeg-probe.ts`) runs when a binary is first used and again when its path, size or modification time changed. It checks, in order: the file exists and can be run, `ffprobe` is next to it, `-version` reads as ffmpeg and libavcodec is 60.31 or newer (FFmpeg 6.1, read from the library so nightly builds count), `-decoders`, `-demuxers`, `-muxers`, `-encoders` and `-protocols` list the `wav` and raw PCM muxers, the PCM encoders, the `file` and `pipe` protocols and the `flac` decoder, and a FLAC sample of 64 samples (`ffmpeg-sample.ts`, made with the reference encoder `flac -0`) decodes to the expected samples and resamples with `-ar`. Each command has a limit of 20 s. A binary that fails one is **not used at all**; the bundled one takes the formats, and the settings name the reason.
 
-The bundled build is not probed before use, and `ffmpeg-probe.integration.test.ts` checks that it passes the probe.
+The bundled build does not have to pass the probe: `decoders()` always has it. `ffmpeg-probe.integration.test.ts` checks that it passes.
 
 ## Selection and fallback
 
 `decoders()` (`electron/protocols/ffmpeg-program.ts`) gives the order: the user's binary when it passes the probe, then the bundled one. Each `ffmpeg` is used with the `ffprobe` of its folder.
 
-`decodersFor` (`decoders-for-codec.ts`) keeps those whose probe lists an ffmpeg decoder for the codec of the track or station, and of these the ones with a demuxer for the extension of the file (`extensionDemuxers`), so a binary that can not play it is not started and leaves no record. Either part filters nothing when it is not known (the codec in a scan, the extension of a download or a station) or no binary has it. ffmpeg itself reads the container from the content, so a binary without the demuxer of a wrongly named file's real container can be the one that is kept.
+`decodersFor` (`decoders-for-codec.ts`) keeps those whose probe lists an ffmpeg decoder for the codec of the track or station, and of these the ones with a demuxer for the extension of the file (`extensionDemuxers`), so a binary that can not play it is not started and leaves no record. A bundled binary whose probe failed (its lists are then empty) is never left out by either part. Either part filters nothing when it is not known (the codec in a scan, the extension of a download or a station) or no binary has it. ffmpeg itself reads the container from the content, so a binary without the demuxer of a wrongly named file's real container can be the one that is kept.
 
 - `probe-audio.ts` and the whole decode (`decoded-track.ts`) try each decoder once through `decode-fallback.ts`. A cancelled request starts no fallback. A window decodes first with the `ffmpeg` of the pair whose `ffprobe` gave its frame count.
 - The windowed decode (`decode-window.ts`) starts the next decoder again from the first byte of the window when the first fails, as long as no read took bytes from the window: the output of two binaries is never joined. After a read took bytes, a failure ends the window and the track goes to the whole decode, which tries every decoder from the start. More bytes than the file said (`excess`) asks no other decoder, on purpose: the total of the window is fixed from the probe, so another binary would get the same total, and the window ends and the track goes to the whole decode, which tries every decoder in order and checks only the exit code, not a byte count. A binary that is a few samples over (encoder delay and padding differ between builds) therefore plays, as the whole decode of the first binary that exits cleanly. Fewer bytes do start the next decoder, as that looks like a binary that ended early. `windowed-track.test.ts` covers both.

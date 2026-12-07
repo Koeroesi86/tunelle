@@ -638,6 +638,7 @@
   "ffmpeg.chooseTitle": "Choose the ffmpeg program",
   "ffmpeg.detect": "Look for installed ffmpeg",
   "ffmpeg.detectedNone": "No other ffmpeg was found in PATH or the usual folders.",
+  "ffmpeg.hostNotSearched": "Tunelle can not look for ffmpeg on your computer yet, as it may not run host programs. This permission lets Tunelle run any command on your computer, so give it only if you trust this app. To give it, run this once in a terminal and restart Tunelle: {command}",
   "ffmpeg.install.title": "How to get an ffmpeg",
   "ffmpeg.install.windows": "Download a build from the ffmpeg site and unpack it, then choose ffmpeg.exe in its bin folder. Or in a terminal: winget install Gyan.FFmpeg",
   "ffmpeg.install.mac": "In a terminal, with Homebrew: brew install ffmpeg",

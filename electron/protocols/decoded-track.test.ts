@@ -8,6 +8,7 @@ import { arrivalOf, decodeTrack, playableFile, prepareDecode, stopDecodes } from
 import { logError } from '../utils/log-error';
 import { probeFormat } from './probe-audio';
 import { decodeLimitMs } from './decode-policy';
+import { probeFfmpeg } from '../services/ffmpeg/ffmpeg-probe';
 
 // a binary of the user in front of the bundled one, while `program.custom` is set
 const program = vi.hoisted(() => ({ custom: undefined as string | undefined }));
@@ -37,6 +38,10 @@ vi.mock('fs/promises', async () => ({
   },
 }));
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
+vi.mock('../services/ffmpeg/ffmpeg-probe', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/ffmpeg/ffmpeg-probe')>()),
+  probeFfmpeg: vi.fn(),
+}));
 vi.mock('./probe-audio', () => ({ probeFormat: vi.fn() }));
 vi.mock('electron', () => ({ app: { getPath: () => '/temp', getAppPath: () => '/app', isPackaged: false } }));
 vi.mock('../utils/log-error', () => ({ logError: vi.fn() }));
@@ -76,6 +81,8 @@ describe('decodeTrack', () => {
     sizes.clear();
     vi.mocked(spawn).mockReset();
     program.custom = undefined;
+    // no binary says what it has, so none is left out
+    vi.mocked(probeFfmpeg).mockResolvedValue({ usable: false, decoders: [], demuxers: [] });
   });
 
   it('writes the track as a wav into the cache and gives its path', async () => {
@@ -181,6 +188,20 @@ describe('decodeTrack', () => {
       expect(again?.key).toBe(first?.key);
       expect(changed?.key).not.toBe(first?.key);
       expect(bundled?.key).not.toBe(first?.key);
+    });
+
+    it('names the copy by the first decoder that has the codec, not by a custom binary that lacks it', async () => {
+      vi.mocked(probeFfmpeg).mockImplementation(async (ffmpeg) => ({ usable: true, decoders: ffmpeg === '/user/ffmpeg' ? ['aac'] : ['flac'], demuxers: [] }));
+      const flac = { codec: 'FLAC', bitDepth: 16 };
+
+      const first = await prepareDecode(source, flac);
+      memoryFs.sync.writeFileSync('/user/ffmpeg', 'another binary');
+      const changed = await prepareDecode(source, flac);
+      program.custom = undefined;
+      const bundled = await prepareDecode(source, flac);
+
+      expect(changed?.key).toBe(first?.key);
+      expect(bundled?.key).toBe(first?.key);
     });
 
     it('asks ffprobe again about a file when the binary changed', async () => {

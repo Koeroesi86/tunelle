@@ -53,6 +53,18 @@ describe('decodersFor', () => {
     expect(await decodersFor('FLAC', '/cache/a.src')).toEqual([custom, bundled]);
   });
 
+  it('keeps the bundled one when its probe failed, as it is used without it', async () => {
+    vi.mocked(probeFfmpeg).mockImplementation(async (ffmpeg) =>
+      ffmpeg === 'custom'
+        ? { usable: true, version: '7', decoders: ['aac'], demuxers: ['mov'] }
+        : { usable: false, reason: 'timeout', decoders: [], demuxers: [] }
+    );
+
+    expect(await decodersFor('AAC')).toEqual([custom, bundled]);
+    expect(await decodersFor(null, '/music/a.m4a')).toEqual([custom, bundled]);
+    expect(await decodersFor('AAC', '/music/a.m4a')).toEqual([custom, bundled]);
+  });
+
   it('names a demuxer for every format of the library', () => {
     expect(supportedFormats.filter((format) => !extensionDemuxers[format])).toEqual([]);
   });

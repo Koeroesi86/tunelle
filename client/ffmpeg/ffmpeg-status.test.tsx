@@ -39,12 +39,13 @@ describe('useFfmpegStatus', () => {
   it('asks for a search, holds what is found and chooses by number', () => {
     const detected = [{ path: '/usr/bin/ffmpeg', usable: true, added: [] }];
     const { result } = renderHook(() => useFfmpegStatus());
-    act(() => heard[1]?.({ detected }));
+    act(() => heard[1]?.({ detected, hostCommand: 'flatpak override x' }));
     act(() => heard[1]?.({ detected: 'no' }));
     result.current.detect();
     result.current.chooseDetected(0);
 
     expect(result.current.detected).toEqual(detected);
+    expect(result.current.hostCommand).toBe('flatpak override x');
     expect(send.mock.calls.slice(1)).toEqual([['FFMPEG_DETECT'], ['FFMPEG_CHOOSE_DETECTED', 0]]);
   });
 

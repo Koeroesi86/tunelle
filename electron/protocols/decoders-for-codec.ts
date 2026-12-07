@@ -36,6 +36,7 @@ export const extensionDemuxers: Record<string, string[]> = {
   tta: ['tta'],
   tak: ['tak'],
   mpc: ['mpc', 'mpc8'],
+  '3gp': ['mov'],
 };
 
 interface Probed {
@@ -43,10 +44,13 @@ interface Probed {
   probe: FfmpegProbe;
 }
 
-/** Those that have one of the names, or all of them when no name is needed or none has one */
+/**
+ * Those that have one of the names, or all of them when no name is needed or none has one.
+ * One whose probe failed stays: only the bundled one gets here, and it is used without passing the probe
+ */
 const having = (all: Probed[], list: 'decoders' | 'demuxers', names: string[] | undefined) => {
-  const found = names ? all.filter(({ probe }) => probe[list].some((name) => names.includes(name))) : [];
-  return found.length > 0 ? found : all;
+  const has = ({ probe }: Probed) => probe[list].some((name) => names?.includes(name));
+  return all.some(has) ? all.filter((one) => !one.probe.usable || has(one)) : all;
 };
 
 /**

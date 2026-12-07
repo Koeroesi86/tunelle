@@ -26,12 +26,13 @@ describe('isSupported', () => {
     'a.caf',
     'a.ac3',
     'a.eac3',
+    'a.3gp',
     'C:/Music/b.flac',
   ])('accepts %s', (name) => {
     expect(isSupported(name)).toBe(true);
   });
 
-  it.each(['a.wmv', 'a.m2a', 'a.m4p', 'a.mp4', 'a.m4v', 'a.3gp', 'a.ogv', 'a.ogx', 'a.shn', 'a.txt', 'a'])(
+  it.each(['a.wmv', 'a.m2a', 'a.m4p', 'a.mp4', 'a.m4v', 'a.3g2', 'a.ogv', 'a.ogx', 'a.shn', 'a.txt', 'a'])(
     'rejects %s, which the player cannot play',
     (name) => {
       expect(isSupported(name)).toBe(false);
@@ -100,13 +101,14 @@ describe('isDecodedCodec', () => {
         'WMA-VOICE',
         'DTS',
         'TRUEHD',
+        'MLP',
         'AMR-NB',
         'AMR-WB',
         'TTA',
         'TAK',
         'MUSEPACK',
       ].map(isDecodedCodec)
-    ).toEqual(Array(33).fill(true));
+    ).toEqual(Array(34).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 
@@ -116,11 +118,12 @@ describe('isDecodedCodec', () => {
 });
 
 describe('DTS, TrueHD and AMR', () => {
-  it('decodes DTS and AMR to floats and TrueHD to integers, none while it is decoded', () => {
-    expect(['DTS', 'AMR-NB', 'AMR-WB', 'TRUEHD'].map((codec) => [isFloatCodec(codec), isProgressiveCodec(codec)])).toEqual([
+  it('decodes DTS and AMR to floats and TrueHD and MLP to integers, none while it is decoded', () => {
+    expect(['DTS', 'AMR-NB', 'AMR-WB', 'TRUEHD', 'MLP'].map((codec) => [isFloatCodec(codec), isProgressiveCodec(codec)])).toEqual([
       [true, false],
       [true, false],
       [true, false],
+      [false, false],
       [false, false],
     ]);
   });

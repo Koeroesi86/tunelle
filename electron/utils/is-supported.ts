@@ -1,6 +1,6 @@
 import path from 'path';
 
-/** The formats the library scan keeps: the ones Chromium decodes and the ones ffmpeg decodes before they are served. See docs/app/supported-formats.md */
+/** The formats the library scan keeps, each decoded by an ffmpeg before it is served. See docs/app/supported-formats.md */
 export const supportedFormats = [
   'flac',
   'm4a',
@@ -33,17 +33,18 @@ export const supportedFormats = [
   'tta',
   'tak',
   'mpc',
+  '3gp',
 ];
 
 /** Formats that the player reads when a decoder is there, and that the installers do not claim: the user associates them in the system. See docs/app/decoded-formats.md */
-export const unassociatedFormats = ['ac3', 'eac3', 'dts', 'amr', 'tta', 'tak', 'mpc'];
+export const unassociatedFormats = ['ac3', 'eac3', 'dts', 'amr', 'tta', 'tak', 'mpc', '3gp'];
 
 const isSupported = (filePath: string) => supportedFormats.includes(path.extname(filePath).replace('.', '').toLowerCase());
 
-/** Codecs that sit in a container that plays, which Chromium does not decode. See docs/app/decoded-formats.md */
+/** Codecs that no ffmpeg of the app decodes, though they sit in a container that it reads. See docs/app/decoded-formats.md */
 const unsupportedCodecs = ['SPEEX', 'THEORA'];
 
-/** Codecs that Chromium does not decode and that ffmpeg decodes before the track is served. See docs/app/decoder-proxy.md */
+/** Codecs that ffmpeg decodes before the track is served. See docs/app/decoder-proxy.md */
 const decodedCodecs = [
   'FLAC',
   'VORBIS',
@@ -73,6 +74,7 @@ const decodedCodecs = [
   'WMA-VOICE',
   'DTS',
   'TRUEHD',
+  'MLP',
   'AMR-NB',
   'AMR-WB',
   'TTA',

@@ -9,6 +9,8 @@ import style from './CustomFfmpeg.scss';
 export interface CustomFfmpegProps {
   status: FfmpegStatus | undefined;
   detected: DetectedFfmpeg[] | undefined;
+  /** The search could not look at the host: the command that allows it */
+  hostCommand?: string;
   detect: () => void;
   chooseDetected: (index: number) => void;
   choose: () => void;
@@ -30,7 +32,19 @@ const installKey = (flatpak: boolean) => {
 /** More decoders than this are folded behind their count */
 const inlineDecoders = 8;
 
-const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset, clearRecords, setRuntime, openDownload, copyCommand }: CustomFfmpegProps) => {
+const CustomFfmpeg = ({
+  status,
+  detected,
+  hostCommand,
+  detect,
+  chooseDetected,
+  choose,
+  reset,
+  clearRecords,
+  setRuntime,
+  openDownload,
+  copyCommand,
+}: CustomFfmpegProps) => {
   const { t } = useTranslation();
   const [dismissed, setDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -80,6 +94,9 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
   );
   const unusableText = (why: NonNullable<FfmpegStatus['reason']>, whyDetail = '') =>
     t('ffmpeg.unusable', { reason: t(`ffmpeg.reason.${why}`, { detail: whyDetail }) });
+  const nothingFound = !hostCommand && detected?.length === 0;
+  // a chosen program of the host already says it above
+  const hostNotSearched = path && reason === 'noHostAccess' ? undefined : hostCommand;
 
   return (
     <section id={customFfmpegId} className={style.customFfmpeg} aria-label={t('ffmpeg.title')}>
@@ -127,8 +144,14 @@ const CustomFfmpeg = ({ status, detected, detect, chooseDetected, choose, reset,
         )}
       </div>
 
-      {detected && detected.length === 0 && <div className={style.line}>{t('ffmpeg.detectedNone')}</div>}
-      {detected && detected.length === 0 && !path && !store && (
+      {nothingFound && <div className={style.line}>{t('ffmpeg.detectedNone')}</div>}
+      {hostNotSearched && (
+        <div className={style.group}>
+          <div className={style.problem}>{t('ffmpeg.hostNotSearched', { command: hostNotSearched })}</div>
+          {copyButton()}
+        </div>
+      )}
+      {nothingFound && !path && !store && (
         <div className={style.suggestion}>
           <div className={style.rowTitle}>{t('ffmpeg.install.title')}</div>
           <div className={style.itemText}>{t(installKey(runtime !== undefined))}</div>

@@ -8,7 +8,7 @@ What is checked of a binary of the user, and what is not. How the binary is chos
 | --- | --- | --- |
 | Bundled build (`npm run ffmpeg`) | 9.0.2 | all tests; the reference of the samples |
 | `ffmpeg` of Fedora 45, as `TUNELLE_FFMPEG` | 8.1.4 | below, 2026-12-06 |
-| Ubuntu 24.04 `ffmpeg` (the minimum) | 6.1 | the `distro-ffmpeg` job of `test.yml` ([ci.md](../development/ci.md)); it first ran in the pull request that added it, and a result is not recorded here |
+| Ubuntu 24.04 `ffmpeg` (the minimum) | 6.1 | the `distro-ffmpeg` job of `test.yml` ([ci.md](../development/ci.md)); passed on `master` (the job `Custom ffmpeg of Ubuntu 24.04`, commits `188663f6` and `3b5467ea`, 2026-12-07) |
 | Flatpak runtime `ffmpeg` | 7.1 | not yet, no real Flatpak run |
 | macOS and Windows builds of ffmpeg | none | not yet |
 
