@@ -8,7 +8,7 @@ What is checked of a binary of the user, and what is not. How the binary is chos
 | --- | --- | --- |
 | Bundled build (`npm run ffmpeg`) | 9.0.2 | all tests; the reference of the samples |
 | `ffmpeg` of Fedora 45, as `TUNELLE_FFMPEG` | 8.1.4 | below, 2026-12-06 |
-| Ubuntu 24.04 `ffmpeg` (the minimum) | 6.1 | not yet: the CI job of [#656](https://github.com/Koeroesi86/tunelle/issues/656) is to run it |
+| Ubuntu 24.04 `ffmpeg` (the minimum) | 6.1 | the `distro-ffmpeg` job of `test.yml` ([ci.md](../development/ci.md)); it first ran in the pull request that added it, and a result is not recorded here |
 | Flatpak runtime `ffmpeg` | 7.1 | not yet, no real Flatpak run |
 | macOS and Windows builds of ffmpeg | none | not yet |
 
@@ -17,6 +17,14 @@ What is checked of a binary of the user, and what is not. How the binary is chos
 With `FLATPAK_ID` empty and `TUNELLE_FFMPEG=/usr/bin/ffmpeg`, the integration tests `decoded-track` (27), `bit-exact` (34) and `stream-decode` (29) pass. The decoding of the 55 files of `e2e/fixtures/` (without `noise/`) with `-f null` by that binary alone ends with no error: FLAC, ALAC, Vorbis, Opus, MP3, MP2, AC-3, AAC, WAV (also float, ADPCM, IMA, RF64 and Wave64), CAF, AIFF, APE, WavPack (also DSD), DSD (DSF and DFF), DST, WMA, Matroska FLAC and Shorten.
 
 **Symptom to know:** those tests also pass when the binary of the user fails, as the bundled one then decodes the track (a `fallback` record in `custom-ffmpeg.json` shows it). The direct decoding above is what shows the binary itself.
+
+## The WAV header of a float output
+
+**Symptom:** with the ffmpeg of Ubuntu 24.04, `decoded-loudness`, `decoded-track` and `stream-decode` failed: 32 bit output was not float (`[4, false]`), the tone share was about 0.81 and the loudness about -6 instead of -21.75.
+
+**Cause (inferred from the failures):** a float WAV can have the extensible format `0xFFFE` instead of `3`, with the `3` in the subformat, and `electron/test-wav.ts` read only the first, so it took the samples for integers. The 8.1.4 build writes `0xFFFE` at 96 kHz and `3` at 44.1 kHz.
+
+**Check:** the format tag is the two bytes at the start of the `fmt ` chunk, the subformat those 24 bytes further.
 
 ## Not checked
 

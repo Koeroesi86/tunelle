@@ -14,6 +14,8 @@ How pull requests are rebased and released is in [releases.md](../release/releas
 
 More: [CI runners that are slow or missing](ci-runners.md).
 
+The `distro-ffmpeg` job of `test.yml` installs the ffmpeg of Ubuntu 24.04 (6.1, checked to be 6.1), decodes the fixtures of `e2e/fixtures/` with it alone, and runs the integration tests of `electron/protocols` and `electron/services/ffmpeg` with it as `TUNELLE_FFMPEG` and `TUNELLE_NETWORK_FFMPEG`, so the whitelist test runs there ([custom-ffmpeg-tested.md](../app/custom-ffmpeg-tested.md)). The tests alone would pass when that binary failed and the bundled one took over, which is why the decode with it alone comes first.
+
 ## Systems on a pull request
 
 A pull request runs one system of each kind: `ubuntu-latest`, `macos-15` (arm64) and `windows-2025` in `test.yml`, and the Flatpak on `ubuntu-latest`, `macos-15` and `windows-2025` in `dist.yml`. `master`, `release.yml` and a pull request with the `full-ci` label run all eight systems. The `plan` job of each workflow lists the systems as JSON with a `pr` flag, and drops the ones without it when the `full` input is `false`; `pr-checks.yml` passes `full` from the label, and starts again when a label is added or removed (a run in progress is cancelled by the concurrency group, so add the label before the checks matter). The Store package of arm64 (`certification-arm64`) is skipped without `full`, as its package is not built.
