@@ -112,7 +112,7 @@ describe('scanning and decoding the formats that Chromium does not play', () => 
     const download = path.join(temp, `${name}.src`);
     fs.copyFileSync(path.join(root, 'e2e', 'fixtures', 'shorten', `${name}.shn`), download);
 
-    const format = await probeFormat(download);
+    const format = await probeFormat(download, null);
     const wav = await playableFile({ path: download, codec: format?.codec ?? null, bitDepth: format?.bitDepth ?? null }, new AbortController().signal);
     const { channels, sampleRate, bytes, float, pcm } = readWav(wav ?? 'missing');
 

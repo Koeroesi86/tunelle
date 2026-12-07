@@ -2,7 +2,8 @@ import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { logError } from '../utils/log-error';
 import { decodeLimitMs, idleStopMs, restAfterMs, type Reach } from './decode-policy';
-import { decoders, type Decoder } from './ffmpeg-program';
+import { type Decoder } from './ffmpeg-program';
+import { decodersFor } from './decoders-for-codec';
 import { noteFailure, noteFallback } from './decode-fallback';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { launch } from '../services/ffmpeg/host-launch';
@@ -18,6 +19,8 @@ export interface Decoding {
   source: string;
   /** The codec, for the records of the settings */
   codec: string | null;
+  /** The decoder whose ffprobe gave the layout */
+  probedBy: Decoder['kind'];
   encoder: string[];
   layout: WavLayout;
 }
@@ -37,7 +40,7 @@ interface Listeners {
 export type DecodeWindow = ReturnType<typeof openDecodeWindow>;
 
 /** The decoded bytes around the reads that use it, from the frame of `position`, and the ffmpeg that adds to them. See docs/app/decoder-windowed.md */
-export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, position: number, reach: Reach, { onFailure, onClose }: Listeners) => {
+export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: Decoding, position: number, reach: Reach, { onFailure, onClose }: Listeners) => {
   const frameSize = layout.channels * layout.bytesPerSample;
   const total = wavDataSize(layout);
   const from = position - (position % frameSize);
@@ -131,6 +134,9 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
     await holdBack(child);
   };
 
+  /** The decoders of the codec, the one of the ffprobe first, so the frame count and the samples come from one pair */
+  const inOrder = async () => (await decodersFor(codec)).sort((a, b) => Number(b.kind === probedBy) - Number(a.kind === probedBy));
+
   /** Runs ffmpeg from the frame of the first byte that is not held, and takes what it gives from that byte on */
   const decode = async () => {
     const run = runs;
@@ -139,7 +145,7 @@ export const openDecodeWindow = ({ source, codec, encoder, layout }: Decoding, p
     const first = end - held;
     // the time of a frame: exact for every progressive codec, see docs/app/decoder-windowed.md
     const seek = first > 0 ? ['-ss', (first / frameSize / layout.sampleRate).toFixed(9)] : [];
-    available ??= await decoders();
+    available ??= await inOrder();
     // a window that was dropped or stopped while it waited has no ffmpeg to start, and one that started again is run by that start
     if (run !== runs || state !== 'running') return;
     const decoder = available[attempt];

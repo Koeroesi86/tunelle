@@ -1,7 +1,8 @@
 import { execFile } from 'child_process';
 import { z } from 'zod';
 import { logError } from '../utils/log-error';
-import { decoders, type Decoder } from './ffmpeg-program';
+import { type Decoder } from './ffmpeg-program';
+import { decodersFor } from './decoders-for-codec';
 import { inputSafety } from '../services/ffmpeg/ffmpeg-safety';
 import { launch } from '../services/ffmpeg/host-launch';
 import { noteFailure, noteFallback } from './decode-fallback';
@@ -23,6 +24,8 @@ const probeSchema = z.object({
 });
 
 interface AudioLength {
+  /** The decoder whose ffprobe gave the frames: its ffmpeg decodes them first */
+  probedBy: Decoder['kind'];
   channels: number;
   sampleRate: number;
   frames: number;
@@ -79,19 +82,19 @@ const probeEach = async <Schema extends z.ZodType>(
   untried: Decoder[],
   entries: string,
   schema: Schema
-): Promise<z.output<Schema> | undefined> => {
+): Promise<{ answer: z.output<Schema>; kind: Decoder['kind'] } | undefined> => {
   const [decoder, ...rest] = untried;
   const found = await probeWith(decoder, source, entries, schema);
-  if (found) return found;
+  if (found) return { answer: found, kind: decoder.kind };
   if (rest.length === 0) noteFailure({ codec: null, track: source }, all, 'ffprobe gave no answer');
   if (rest.length === 0) return undefined;
   noteFallback({ codec: null, track: source }, decoder, 'ffprobe gave no answer');
   return probeEach(source, all, rest, entries, schema);
 };
 
-/** The answer of the first ffprobe that gives one: the binary of the user, then the bundled one. See docs/app/custom-ffmpeg.md */
-const probe = async <Schema extends z.ZodType>(source: string, entries: string, schema: Schema) => {
-  const available = await decoders();
+/** The answer of the first ffprobe that gives one, of the decoders that play the codec. See docs/app/custom-ffmpeg.md */
+const probe = async <Schema extends z.ZodType>(source: string, codec: string | null, entries: string, schema: Schema) => {
+  const available = await decodersFor(codec);
   return probeEach(source, available, available, entries, schema);
 };
 
@@ -99,18 +102,20 @@ const probe = async <Schema extends z.ZodType>(source: string, entries: string, 
  * The channels, the rate and the exact number of frames of the first audio stream: false when they are not exact (a time base that is not one frame, or
  * ALAC in CAF, which says more frames than it has), undefined when ffprobe gave no answer. See docs/app/decoder-windowed.md
  */
-export const probeAudio = async (source: string): Promise<AudioLength | false | undefined> => {
-  const found = await probe(source, 'stream=codec_name,sample_rate,channels,time_base,duration_ts:format=format_name', probeSchema);
-  if (!found) return undefined;
-  const [{ codec_name: codec, sample_rate: rate, channels, time_base: timeBase, duration_ts: frames = 0 }] = found.streams;
+export const probeAudio = async (source: string, codec: string | null): Promise<AudioLength | false | undefined> => {
+  const probed = await probe(source, codec, 'stream=codec_name,sample_rate,channels,time_base,duration_ts:format=format_name', probeSchema);
+  if (!probed) return undefined;
+  const { answer: found, kind: probedBy } = probed;
+  const [{ codec_name: streamCodec, sample_rate: rate, channels, time_base: timeBase, duration_ts: frames = 0 }] = found.streams;
   const sampleRate = Number(rate);
-  const exact = timeBase === `1/${sampleRate}` && frames > 0 && !(codec === 'alac' && found.format.format_name === 'caf');
-  return exact && { channels, sampleRate, frames };
+  const exact = timeBase === `1/${sampleRate}` && frames > 0 && !(streamCodec === 'alac' && found.format.format_name === 'caf');
+  return exact && { probedBy, channels, sampleRate, frames };
 };
 
 /** The codec and the depth of the first audio stream as the library names them, and whether its samples are float */
-export const probeFormat = async (source: string) => {
-  const found = await probe(source, 'stream=codec_name,sample_fmt,bits_per_sample,bits_per_raw_sample:format=format_name', formatSchema);
+export const probeFormat = async (source: string, libraryCodec: string | null) => {
+  const found = (await probe(source, libraryCodec, 'stream=codec_name,sample_fmt,bits_per_sample,bits_per_raw_sample:format=format_name', formatSchema))
+    ?.answer;
   if (!found) return undefined;
   const [{ codec_name: codec, sample_fmt: sampleFormat = '', bits_per_sample: stored, bits_per_raw_sample: raw }] = found.streams;
   const format = toProbedFormat({ codec, container: found.format.format_name, sampleFormat, bits: raw || stored || null });
@@ -119,7 +124,8 @@ export const probeFormat = async (source: string) => {
 
 /** The codec, the rate, the bit rate, the depth, the length and the tags (names in lower case) of a file that `music-metadata` can not read, as the library names the codec; undefined when ffprobe gave no answer. See docs/app/decoded-formats.md */
 export const probeTrack = async (source: string) => {
-  const found = await probe(source, 'stream=codec_name,sample_rate,bit_rate,bits_per_raw_sample:format=duration:format_tags', trackSchema);
+  // the codec is what is asked here, so every decoder is one to ask
+  const found = (await probe(source, null, 'stream=codec_name,sample_rate,bit_rate,bits_per_raw_sample:format=duration:format_tags', trackSchema))?.answer;
   if (!found) return undefined;
   const [{ codec_name: codec, sample_rate: sampleRate, bit_rate: bitrate, bits_per_raw_sample: bitsPerSample }] = found.streams;
   const tags = Object.fromEntries(Object.entries(found.format.tags ?? {}).map(([name, value]) => [name.toLowerCase(), value]));

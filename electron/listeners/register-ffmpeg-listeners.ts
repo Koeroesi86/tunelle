@@ -3,7 +3,7 @@ import { hostPermissionCommand } from '@shared/ffmpeg/host-permission';
 import type { OpenDialogOptions, WebContents } from 'electron';
 import { z } from 'zod';
 import { clearFfmpegRecords, chooseFfmpegPath, resetFfmpegPath, setUseRuntime } from '../services/ffmpeg/ffmpeg-state';
-import { detectedFfmpegPath, detectFfmpegs } from '../services/ffmpeg/ffmpeg-detect';
+import { detectedFfmpeg, detectFfmpegs } from '../services/ffmpeg/ffmpeg-detect';
 import { chosenFfmpeg } from '../services/ffmpeg/host-path';
 import { ffmpegStatus } from '../services/ffmpeg/ffmpeg-status';
 import { missingCodecDecoders } from '../services/ffmpeg/missing-decoders';
@@ -73,8 +73,8 @@ const registerFfmpegListeners = () => {
 
   ipcMain.on('FFMPEG_CHOOSE_DETECTED', (event, index: unknown) => {
     const parsed = z.number().int().nonnegative().safeParse(index);
-    const path = parsed.success ? detectedFfmpegPath(parsed.data) : undefined;
-    applyChange(event.sender, () => (path ? chooseFfmpegPath(path) : undefined)).catch(logError);
+    const program = parsed.success ? detectedFfmpeg(parsed.data) : undefined;
+    applyChange(event.sender, () => (program ? chooseFfmpegPath(program.path, program.host) : undefined)).catch(logError);
   });
 
   ipcMain.on('FFMPEG_RESET', (event) => {

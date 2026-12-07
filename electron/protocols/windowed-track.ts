@@ -6,7 +6,7 @@ import type { Format } from './pcm-encoder';
 import { openDecodeWindow, rawFormats, type Cursor, type Decoding, type DecodeWindow } from './decode-window';
 import { probeAudio } from './probe-audio';
 import { sourceSpeed } from './source-speed';
-import { wavHeader, wavHeaderSize, wavSize, type WavLayout } from './wav-header';
+import { wavHeader, wavHeaderSize, wavSize } from './wav-header';
 
 // See docs/app/decoder-windowed.md: a WAV of the size of the whole file, decoded into windows in memory where it is read
 export interface WindowedTrack {
@@ -22,7 +22,7 @@ interface Source extends Decoding {
 
 /** The open windows and the track of each, the one that was used longest ago first */
 const windows = new Map<DecodeWindow, string>();
-const layouts = new Map<string, WavLayout>();
+const layouts = new Map<string, Pick<Decoding, 'layout' | 'probedBy'>>();
 const wholeOnly = new Set<string>();
 const cutShortListeners = new Set<(path: string) => void>();
 
@@ -111,11 +111,12 @@ async function* readTrack(source: Source, start: number, end: number, signal: Ab
 }
 
 /** The layout of the WAV of the windows: false when the track can not be decoded in them, undefined when ffprobe gave no answer */
-const probeLayout = async (path: string, encoder: string[]): Promise<WavLayout | false | undefined> => {
+const probeLayout = async (path: string, codec: string | null, encoder: string[]) => {
   const raw = rawFormats[encoder[encoder.length - 1]];
-  const length = await probeAudio(path);
+  const length = await probeAudio(path, codec);
   if (!length) return length;
-  return raw && length.channels <= 2 ? { ...length, bytesPerSample: raw.bytesPerSample, float: raw.float } : false;
+  const { probedBy, ...frames } = length;
+  return raw && frames.channels <= 2 ? { probedBy, layout: { ...frames, bytesPerSample: raw.bytesPerSample, float: raw.float } } : false;
 };
 
 /**
@@ -128,14 +129,15 @@ export const windowedTrack = async ({ path, ...format }: PlayableTrack, signal: 
   if (!prepared || wholeOnly.has(prepared.key)) return undefined;
 
   const { key, encoder, volume } = prepared;
-  const layout = layouts.get(key) ?? (await probeLayout(path, encoder));
+  const probed = layouts.get(key) ?? (await probeLayout(path, format.codec, encoder));
   // an answer that rules the windows out is kept, so the next range does not probe again; a probe that failed is tried again
-  if (layout === false) wholeOnly.add(key);
-  if (!layout) return undefined;
-  layouts.set(key, layout);
+  if (probed === false) wholeOnly.add(key);
+  if (!probed) return undefined;
+  layouts.set(key, probed);
+  const { layout, probedBy } = probed;
 
   const speed = await sourceSpeed(path, volume);
   const reach = windowReach(speed, layout.sampleRate * layout.channels * layout.bytesPerSample);
-  const source = { key, source: path, codec: format.codec, encoder, layout, reach };
+  const source = { key, source: path, codec: format.codec, probedBy, encoder, layout, reach };
   return { size: wavSize(layout), read: (start, end, signal) => readTrack(source, start, end, signal) };
 };

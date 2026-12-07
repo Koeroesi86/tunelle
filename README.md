@@ -42,6 +42,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The client backend (what the page asks of its host)](docs/app/client-backend.md)
 - [The decoder proxy](docs/app/decoder-proxy.md)
 - [The custom ffmpeg](docs/app/custom-ffmpeg.md)
+- [Detected ffmpeg installations](docs/app/custom-ffmpeg-detect.md)
 - [The custom ffmpeg in a Flatpak](docs/app/custom-ffmpeg-flatpak.md)
 - [What the custom ffmpeg was tested with](docs/app/custom-ffmpeg-tested.md)
 - [The windowed decode and its speed](docs/app/decoder-windowed.md)
