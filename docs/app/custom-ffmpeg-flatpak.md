@@ -9,7 +9,11 @@ Options B and C of section 7 of issue [#656](https://github.com/Koeroesi86/tunel
 - A portal older than version 5, or no answer, gives no host path; there is no typed path. The `user.document-portal.host-path` attribute of the file, the other way that issue #656 names, was left out: Node reads no extended attributes itself.
 - The page never sends a path, as in every build.
 
-**Not verified:** no real Flatpak run. The reply of `GetHostPaths` is read as `a{ayay}` from the portal's documentation, the test sends that shape. Whether a binary can be run from the portal's folder, and a dynamic build with its libraries, need a real sandbox.
+`GetHostPaths` takes document ids (`as`, the `<id>` of the dialog's path) and answers `a{say}`. Until this was fixed the app sent the paths as `aay`, the call failed and every chosen file kept the portal's path, so the probe said `noFfprobe` whatever the permissions. To check the signature: `gdbus introspect --session --dest org.freedesktop.portal.Documents --object-path /org/freedesktop/portal/documents`.
+
+Flatpak reserves `/usr`: `--filesystem=/usr/bin` is ignored, a program there needs option C.
+
+**Not verified:** no real Flatpak run. Whether a binary can be run from the portal's folder, and a dynamic build with its libraries, need a real sandbox.
 
 ## Option C: a program of the host with `flatpak-spawn --host`
 

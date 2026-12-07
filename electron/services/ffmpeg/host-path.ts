@@ -3,24 +3,23 @@ import { sessionBus } from '@homebridge/dbus-native';
 import { isFlatpak } from './is-flatpak';
 
 /** Where the document portal puts the files that a dialog of the sandbox returned: `/run/user/<uid>/doc/<id>/<name>` */
-const portalPath = /^\/run\/user\/\d+\/doc\/[^/]+\//;
-
-const nulTerminated = (path: string) => Buffer.from(`${path}\0`);
+const portalPath = /^\/run\/user\/\d+\/doc\/([^/]+)\//;
 
 const fromBytes = (bytes: unknown) => (Buffer.isBuffer(bytes) ? bytes.toString('utf8').replace(/\0+$/, '') : undefined);
 
-/** `GetHostPaths` answers `a{ayay}`: the portal path of each file and its path on the host */
-const hostPathIn = (reply: unknown, path: string) =>
+/** `GetHostPaths` answers `a{say}`: the id of each document and its path on the host */
+const hostPathIn = (reply: unknown, id: string) =>
   Array.isArray(reply)
     ? reply
         .filter((entry): entry is unknown[] => Array.isArray(entry))
-        .map(([key, value]) => (fromBytes(key) === path ? fromBytes(value) : undefined))
+        .map(([key, value]) => (key === id ? fromBytes(value) : undefined))
         .find((host) => host)
     : undefined;
 
 /** The path on the host of a file that the dialog of a Flatpak returned (`GetHostPaths` of `org.freedesktop.portal.Documents`, version 5 of the portal). `undefined` outside a Flatpak, for a path that is not the portal's, and when the portal is older or does not answer. See docs/app/custom-ffmpeg-flatpak.md */
 export const hostPathOf = (path: string): Promise<string | undefined> => {
-  if (!isFlatpak() || !portalPath.test(path)) return Promise.resolve(undefined);
+  const id = portalPath.exec(path)?.[1];
+  if (!isFlatpak() || !id) return Promise.resolve(undefined);
   return new Promise((resolve) => {
     try {
       sessionBus().invoke(
@@ -29,10 +28,10 @@ export const hostPathOf = (path: string): Promise<string | undefined> => {
           destination: 'org.freedesktop.portal.Documents',
           interface: 'org.freedesktop.portal.Documents',
           member: 'GetHostPaths',
-          signature: 'aay',
-          body: [[nulTerminated(path)]],
+          signature: 'as',
+          body: [[id]],
         },
-        (error, reply) => resolve(error ? undefined : hostPathIn(reply, path))
+        (error, reply) => resolve(error ? undefined : hostPathIn(reply, id))
       );
     } catch {
       resolve(undefined);
