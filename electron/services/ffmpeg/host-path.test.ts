@@ -63,6 +63,21 @@ describe('chosenFfmpeg', () => {
     await expect(chosenFfmpeg(portal)).resolves.toEqual({ path: '/home/user/bin/ffmpeg', host: true });
   });
 
+  it.each(['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/bin/ffmpeg'])(
+    'is a program of the host for %s, where the sandbox has a file of its own',
+    async (path) => {
+      stat.mockResolvedValue({ isFile: () => true });
+      answer([[Buffer.from(`${portal}\0`), Buffer.from(`${path}\0`)]]);
+      await expect(chosenFfmpeg(portal)).resolves.toEqual({ path, host: true });
+      await expect(chosenFfmpeg(path)).resolves.toEqual({ path, host: true });
+    }
+  );
+
+  it('is a path like any other outside a Flatpak', async () => {
+    vi.stubEnv('FLATPAK_ID', '');
+    await expect(chosenFfmpeg('/usr/bin/ffmpeg')).resolves.toEqual({ path: '/usr/bin/ffmpeg', host: false });
+  });
+
   it('is the path of the dialog when the portal gives no host path, and outside the portal', async () => {
     answer(undefined, { name: 'x', message: 'old portal' });
     await expect(chosenFfmpeg(portal)).resolves.toEqual({ path: portal, host: false });

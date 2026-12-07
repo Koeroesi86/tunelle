@@ -70,6 +70,8 @@ describe('registerFfmpegListeners', () => {
   });
 
   it('keeps the file that the dialog of this process gives, and ignores a payload of the page', async () => {
+    // in a Flatpak a file of `/usr` is one of the host
+    vi.stubEnv('FLATPAK_ID', '');
     showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/usr/bin/ffmpeg'] });
     await run('FFMPEG_CHOOSE');
 

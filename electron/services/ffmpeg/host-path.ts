@@ -40,9 +40,14 @@ export const hostPathOf = (path: string): Promise<string | undefined> => {
   });
 };
 
+/** Folders where the sandbox has files of its own under the paths of the host: what is there is not the file that the user chose */
+const sandboxFolders = /^\/(usr|bin|sbin|app)\//;
+
 /** The program to store for a chosen file: its host path when the sandbox sees that file too (a folder given with `--filesystem`), so `ffprobe` beside it is found; a host path that the sandbox does not see, run with `flatpak-spawn --host` (option C); else the path of the dialog */
 export const chosenFfmpeg = async (file: string): Promise<{ path: string; host: boolean }> => {
   const host = await hostPathOf(file);
+  const chosen = host ?? file;
+  if (isFlatpak() && sandboxFolders.test(chosen)) return { path: chosen, host: true };
   const visible = host ? await stat(host).catch(() => undefined) : undefined;
   if (host && visible?.isFile()) return { path: host, host: false };
   return host ? { path: host, host: true } : { path: file, host: false };
