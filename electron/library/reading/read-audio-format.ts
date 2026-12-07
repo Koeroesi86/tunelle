@@ -4,7 +4,8 @@ import { isDsdCodec } from '../../utils/is-supported';
 
 export type ReadFormat = Partial<Pick<IFormat, 'codec' | 'container' | 'codecProfile' | 'lossless' | 'bitsPerSample' | 'sampleRate' | 'bitrate'>>;
 
-const containerCodecs: Record<string, string> = { WAVE: 'WAV' };
+/** Names of `music-metadata` that the library knows by another one: `MPEG-4/AAC` is what it says of every `mp4a` track, see docs/app/decoder-formats.md */
+const containerCodecs: Record<string, string> = { WAVE: 'WAV', 'MPEG-4/AAC': 'AAC' };
 
 const matroskaCodecs = ['AAC', 'FLAC', 'OPUS', 'VORBIS'];
 
