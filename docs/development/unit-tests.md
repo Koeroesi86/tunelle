@@ -75,6 +75,10 @@ Symptom (`master`, 25 November, `Test (macos-15-intel)`): two tests of `electron
 
 A few KB add up in a property test: a FLAC case of `slicers.property.test.ts` compared its bytes with `toEqual` in each of 300 runs, took 6.3 to 6.8 s on that runner (28 November), and takes 33 ms instead of 1.3 s (developer machine, with coverage) with `Buffer.compare`, which a `Uint8Array` can be given to.
 
+### A stream in tiny chunks
+
+Symptom (7 December, `Test (macos-15-intel)`): `client/loudness/wav-stream.test.ts` timed out at 5 s. Cause: 2 s of sound read in 7-byte chunks, 27 000 reads with coverage. Use a size that still splits what must be split (41 bytes) and no more sound than the check needs.
+
 ## What the move found (#388)
 
 Of the 66 tests that the guard listed, 4 were mocked and stay where they were (`read-track-file`, `missing-tracks`, `radio-browser`, `register-loudness-listeners`), 9 only had the text `sqlite3` as a type and use `fakeDatabase()`, and the rest were split: the logic is a unit test with the memory file system, the repositories or the module that reads and writes mocked, and what needs SQLite or real files went to [integration-tests.md](integration-tests.md). Unit tests only, `npm run test:coverage` is at 87 % of the lines and 85 % of the branches, with the entry points (`index.ts`, `scripts/checks/smoke.js`, the screenshot fixtures) included; the thresholds in `vitest.config.ts` are just below that.

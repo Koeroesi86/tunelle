@@ -35,14 +35,14 @@ const tone = (seconds: number, rate: number) =>
 
 describe('measureWav', () => {
   it.each([[48000], [44100]])('measures a sine at its own rate of %i Hz, whatever the chunks are', async (rate) => {
-    const bytes = concat(header(1, rate, 16), tone(2, rate));
+    const bytes = concat(header(1, rate, 16), tone(1, rate));
     const whole = await measureWav(answer(bytes, bytes.length), vi.fn());
-    const pieced = await measureWav(answer(bytes, 7), vi.fn());
+    const pieced = await measureWav(answer(bytes, 41), vi.fn());
 
     expect(whole).toMatchObject({ channels: 1, sampleRate: rate, peak: 0.5 });
     expect(pieced).toEqual(whole);
-    // 400 ms blocks every 100 ms of 2 s
-    expect(whole).toHaveProperty('energies.length', 17);
+    // 400 ms blocks every 100 ms of 1 s
+    expect(whole).toHaveProperty('energies.length', 7);
   });
 
   it('tells the progress for every chunk', async () => {
