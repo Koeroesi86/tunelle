@@ -18,10 +18,10 @@ describe('hostPathOf', () => {
     vi.stubEnv('FLATPAK_ID', 'org.example.App');
   });
 
-  it('asks the portal with the NUL terminated path and reads the host path', async () => {
-    answer([[Buffer.from(`${portal}\0`), Buffer.from('/home/user/bin/ffmpeg\0')]]);
+  it('asks the portal with the document id and reads the host path', async () => {
+    answer([['abc123', Buffer.from('/home/user/bin/ffmpeg\0')]]);
     await expect(hostPathOf(portal)).resolves.toBe('/home/user/bin/ffmpeg');
-    expect(bus.invoke.mock.calls[0]?.[0]).toMatchObject({ member: 'GetHostPaths', signature: 'aay', body: [[Buffer.from(`${portal}\0`)]] });
+    expect(bus.invoke.mock.calls[0]?.[0]).toMatchObject({ member: 'GetHostPaths', signature: 'as', body: [['abc123']] });
   });
 
   it('asks nothing outside a Flatpak or for a path that is not the portal`s', async () => {
@@ -34,7 +34,7 @@ describe('hostPathOf', () => {
   it('has no host path when the portal is older, fails or sends something else', async () => {
     answer(undefined, { name: 'org.freedesktop.DBus.Error.UnknownMethod', message: 'no' });
     await expect(hostPathOf(portal)).resolves.toBeUndefined();
-    answer([[Buffer.from('/run/user/1000/doc/other/x\0'), Buffer.from('/x\0')]]);
+    answer([['other', Buffer.from('/x\0')]]);
     await expect(hostPathOf(portal)).resolves.toBeUndefined();
     answer('nothing');
     await expect(hostPathOf(portal)).resolves.toBeUndefined();
@@ -50,7 +50,7 @@ describe('chosenFfmpeg', () => {
     bus.invoke.mockReset();
     stat.mockReset();
     vi.stubEnv('FLATPAK_ID', 'org.example.App');
-    answer([[Buffer.from(`${portal}\0`), Buffer.from('/home/user/bin/ffmpeg\0')]]);
+    answer([['abc123', Buffer.from('/home/user/bin/ffmpeg\0')]]);
   });
 
   it('is the host path when the sandbox sees that file, so ffprobe beside it is found', async () => {
@@ -67,7 +67,7 @@ describe('chosenFfmpeg', () => {
     'is a program of the host for %s, where the sandbox has a file of its own',
     async (path) => {
       stat.mockResolvedValue({ isFile: () => true });
-      answer([[Buffer.from(`${portal}\0`), Buffer.from(`${path}\0`)]]);
+      answer([['abc123', Buffer.from(`${path}\0`)]]);
       await expect(chosenFfmpeg(portal)).resolves.toEqual({ path, host: true });
       await expect(chosenFfmpeg(path)).resolves.toEqual({ path, host: true });
     }
