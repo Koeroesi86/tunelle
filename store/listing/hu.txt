@@ -1,0 +1,16 @@
+A Tunelle ingyenes, nyílt forráskódú lejátszó a saját zenédhez. Mutass rá a mappáidra, és a veszteségmentes fájlokat a hang érintése nélkül játssza le.
+
+• Veszteségmentes, és látod is: minden szám és állomás kiírja a formátumát, például FLAC 16/44.1, FLAC 24/96 vagy MP3 320.
+• Lejátssza, amid van: FLAC, ALAC, APE, WavPack, AIFF, DSD, TTA, TAK, Musepack, WMA, MP3, MP2, AC-3, Ogg Vorbis, Opus, Matroska és WebM hang, CAF és WAV, a címkék és a borító kiolvasásával a fájlokból.
+• Ugyanaz a hangerő, minden számnál: a ReplayGain címkéket használja, a könyvtár többi részét pedig a háttérben méri meg számonként vagy albumonként, így egy halk album után nem jön a hangos.
+• A kimeneted, és ami eljut hozzá: válaszd ki az eszközt, amelyre a hang megy, például egy DAC-ot, és a lejátszó követi a mintavételi frekvenciáját. Ha egy számot át kell mintavételezni, kiírja, és azt is, miről mire.
+• Beépített internetes rádió: több ezer állomás a nyílt radio-browser.info címtárból, logóval, szűrőkkel és az éppen szóló számmal.
+• Ingyenes zene az Internet Archive-ról: keress az archive.org Live Music Archive gyűjteményében és közkincs hanganyagai között, fiók nélkül, és szűrd a veszteségmentes felvételekre.
+• A saját szervered is: adj hozzá Subsonic kompatibilis szervert, például Navidrome-ot, vagy Jellyfin szervert, böngészd, keress benne, és játszd le úgy, mint a könyvtáradat.
+• Lejátszási listák fájlból és fájlba: a mappáidban lévő M3U, M3U8, PLS és XSPF fájlokból lejátszási lista lesz, és bármelyik lista exportálható fájlba.
+• Mappák, amelyek a tieid maradnak: a könyvtár másodperceken belül követi a mappáidat, és semmi sem változik a lemezen.
+• Hallgass együtt egy másik Tunelle-lel: kapcsold be a Remote listening beállítást, és egy másik Tunelle ugyanazon a hálózaton hallgathatja, amit a tiéd játszik. Amíg nem kapcsolod be, ki van kapcsolva, és minden eszközt te hagysz jóvá.
+• Billentyűzetre és mindenkinek készült: a navigáció, a listák és a párbeszédablakok billentyűzettel is működnek, a vezérlők képernyőolvasónak is meg vannak nevezve, és követi az erőltetett színeket, a nagy kontrasztot és a mozgás csökkentését.
+• Ingyenes és privát: nincs ár, nincs fiók, nincs követés. Az előadók fotói a Deezerről jönnek, amely megkapja az előadóid nevét, és ezt a Beállításokban kikapcsolhatod.
+
+A Tunelle a beépített dekóderével játssza le a FLAC, ALAC, WAV, MP3, Opus, Ogg Vorbis, DSD, WMA és más formátumokat. Az AAC, E-AC-3, DTS, TrueHD, MLP, AMR, WMA Voice és IMA4 nincs beépítve: a lejátszásukhoz a Beállításokban, a Saját ffmpeg alatt kiválaszthatsz egy ffmpeg programot, amely már a számítógépeden van. Ez nem kötelező, és minden más nélküle is működik.

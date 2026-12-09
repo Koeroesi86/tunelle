@@ -15,7 +15,7 @@ A draft is left to be looked at in Partner Center, not changed there: a submissi
 
 ## The package
 
-Both packages of the release (x64 and arm64) are put in one bundle, as the Store developer CLI (`msstore`) takes `.msix`, `.msixbundle` and `.msixupload` and not the `.appx` of the release. The Store signs the package itself, so the bundle needs no signature. The release notes of the draft are the summary of the release followed by a link to the releases (`RELEASE_LINK` of the workflow, and one for each other language of the listing, `RELEASE_LINK_HU`), the generic text without a summary, see [release-notes.md](release-notes.md), and with `commit` it is then submitted.
+Both packages of the release (x64 and arm64) are put in one bundle, as the Store developer CLI (`msstore`) takes `.msix`, `.msixbundle` and `.msixupload` and not the `.appx` of the release. The Store signs the package itself, so the bundle needs no signature. The release notes of the draft are the summary of the release followed by a link to the releases (`RELEASE_LINK` of the workflow, and one for each other language of the listing, `RELEASE_LINK_HU`), the generic text without a summary, see [release-notes.md](release-notes.md), and the description of each listing is `store/listing/<language>.txt` (see `listing` below), and with `commit` it is then submitted.
 
 ## Secrets
 
@@ -24,6 +24,7 @@ The secrets of the Microsoft Entra application (Manager role in Partner Center) 
 ## `scripts/release/store-submission.js`
 
 - `notes <file> <result> <notes> [<language>=<notes>]...` writes the submission in `<file>` to `<result>` with the release notes of its listings set to `<notes>` and the packages of the earlier submission marked for deletion (all but the one pending upload), or to the notes of the language of the listing (`hu` for `hu-hu`), for `msstore submission updateMetadata`.
+- `listing <file> <result> <folder>` writes the submission in `<file>` to `<result>` with the description of every listing replaced by the text of `<folder>/<language>.txt` (`store/listing/`: `en.txt`, `hu.txt`; `hu` for `hu-hu`). A listing without a file keeps its text, a file that no listing takes, or a text over 10,000 characters (the limit of the Store), fails. The repository owns the description: a change made in Partner Center is overwritten by the next release, so edit the file, not the listing.
 - `decide <status file> <submission file> <tag> <automatic>` says whether the release is submitted now (`submit=true` or `false` and the reason, also to `$GITHUB_OUTPUT`).
 - `status <file>` fails unless the last submission in the output of `msstore submission status` is published.
 - `started <status file>` prints `starting` while the committed submission is in `CommitStarted` or `PreProcessing`, `started` once it is in certification or beyond, and fails in any other state (`CommitFailed`, `PreProcessingFailed`: the Store did not take it and it shows as a draft again).
@@ -45,9 +46,9 @@ The Windows App Certification Kit (the tests that Partner Center runs on a packa
 
 The settings (Custom ffmpeg) let the user choose an ffmpeg of their own, also in this build. Our reading of policy 7.20 is that nothing forbids it: the app does not offer to download or install ffmpeg (10.2.3: the status of the settings has `store` from `process.windowsStore`, and then the page shows no install steps and no download button, and the main process opens no page for `FFMPEG_OPEN_DOWNLOAD`; the search for installed programs stays), works without it, and says that the chosen program is run on the user's files. The bundled decoder has no AAC, E-AC-3, DTS, TrueHD, MLP, AMR, WMA voice or IMA4 (in CAF) (`decoders` of `scripts/ffmpeg/ffmpeg-source.json`). See [the custom ffmpeg](../app/custom-ffmpeg.md).
 
-The Store listing and the certification notes must describe the option. The texts are below; **pasting them into Partner Center is a manual step** (`store.yml` changes only the release notes and the packages), done before a submission with `commit`, as a change in Partner Center ends the use of a draft by the API.
+The Store listing and the certification notes must describe the option. The texts are below; **pasting them into Partner Center is a manual step** (`store.yml` puts the description of `store/listing/` and the release notes into the draft, never the certification notes), done before a submission with `commit`, as a change in Partner Center ends the use of a draft by the API.
 
-Add to the description of the listing:
+The last paragraph of `store/listing/en.txt` and `hu.txt` is this text, so it goes out with every submission:
 
 > Tunelle plays FLAC, ALAC, WAV, MP3, Opus, Ogg Vorbis, DSD, WMA and more with its built-in decoder. AAC, E-AC-3, DTS, TrueHD, MLP, AMR, WMA Voice and IMA4 are not built in: to play them, you can choose an ffmpeg program that is already on your computer in Settings, under Custom ffmpeg. This is optional, and everything else works without it.
 

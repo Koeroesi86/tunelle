@@ -1,0 +1,16 @@
+Tunelle is a free, open-source player for the music you own. Point it at your folders and it plays lossless files without touching the sound.
+
+• Lossless, and you can see it: every track and station shows its format, such as FLAC 16/44.1, FLAC 24/96 or MP3 320.
+• Plays what you have: FLAC, ALAC, APE, WavPack, AIFF, DSD, TTA, TAK, Musepack, WMA, MP3, MP2, AC-3, Ogg Vorbis, Opus, Matroska and WebM audio, CAF and WAV, with the tags and the cover read from the files.
+• The same volume, every track: ReplayGain tags are used, and the rest of your library is measured in the background, per track or per album, so a quiet album no longer follows a loud one.
+• Your output, and what reaches it: pick the device the sound goes to, such as a DAC, and the player follows its sample rate. When a track has to be resampled, it says so, and from what to what.
+• Internet radio built in: thousands of stations from the open radio-browser.info directory, with their logos, filters and the song that is on right now.
+• Free music from the Internet Archive: search the Live Music Archive and the public-domain audio of archive.org with no account, and filter it to lossless recordings.
+• Your own server, too: add a Subsonic compatible server such as Navidrome, or a Jellyfin server, browse it, search it and play it like your library.
+• Playlist files, both ways: M3U, M3U8, PLS and XSPF files in your folders become playlists, and any playlist can be exported to one.
+• Folders that stay yours: the library follows your folders within seconds, and nothing on disk is ever touched.
+• Listen along on another Tunelle: turn on Remote listening in Settings and a second Tunelle on the same network can listen to what yours plays. It is off until you turn it on, and you approve each device.
+• Made for the keyboard, and for everyone: navigation, lists and dialogs work with the keyboard, controls are named for screen readers, and forced colours, high contrast and reduced motion are followed.
+• Free and private: no price, no account, no tracking. Artist photos come from Deezer, which is sent the names of your artists, and you can turn that off in Settings.
+
+Tunelle plays FLAC, ALAC, WAV, MP3, Opus, Ogg Vorbis, DSD, WMA and more with its built-in decoder. AAC, E-AC-3, DTS, TrueHD, MLP, AMR, WMA Voice and IMA4 are not built in: to play them, you can choose an ffmpeg program that is already on your computer in Settings, under Custom ffmpeg. This is optional, and everything else works without it.
