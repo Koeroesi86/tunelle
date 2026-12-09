@@ -1,7 +1,7 @@
-import type { IAudioMetadata } from 'music-metadata';
+import type { IAudioMetadata, ICommonTagsResult } from 'music-metadata';
 import type { Loudness } from '@shared/types/library';
 
-type ReadTags = { common: Partial<IAudioMetadata['common']>; native: IAudioMetadata['native'] };
+type ReadTags = { common: Partial<ICommonTagsResult>; native: IAudioMetadata['native'] };
 
 /** The ReplayGain 2 reference level is -18 LUFS, the one of R128 is -23 LUFS */
 const r128Offset = 5;
@@ -28,13 +28,13 @@ const r128Of = (native: ReadTags['native'], id: string) =>
  * What is not a number counts as absent. The ReplayGain tags win over the R128 ones.
  */
 const readLoudness = (
-  { replaygain_track_gain, replaygain_album_gain, replaygain_track_peak, replaygain_album_peak }: ReadTags['common'],
+  { replayGainTrackGain, replayGainAlbumGain, replayGainTrackPeak, replayGainAlbumPeak }: ReadTags['common'],
   native: ReadTags['native']
 ): Loudness => ({
-  trackGain: [replaygain_track_gain?.dB, r128Of(native, 'R128_TRACK_GAIN')].find(isNumber) ?? null,
-  albumGain: [replaygain_album_gain?.dB, r128Of(native, 'R128_ALBUM_GAIN')].find(isNumber) ?? null,
-  trackPeak: toPeak(replaygain_track_peak?.ratio),
-  albumPeak: toPeak(replaygain_album_peak?.ratio),
+  trackGain: [replayGainTrackGain?.dB, r128Of(native, 'R128_TRACK_GAIN')].find(isNumber) ?? null,
+  albumGain: [replayGainAlbumGain?.dB, r128Of(native, 'R128_ALBUM_GAIN')].find(isNumber) ?? null,
+  trackPeak: toPeak(replayGainTrackPeak?.ratio),
+  albumPeak: toPeak(replayGainAlbumPeak?.ratio),
 });
 
 export default readLoudness;

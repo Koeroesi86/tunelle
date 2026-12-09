@@ -1,10 +1,10 @@
 import fs from 'fs';
-import type { IAudioMetadata } from 'music-metadata';
+import type { ICommonTagsResult } from 'music-metadata';
 import { readBytes as read } from './read-bytes';
 
 /** What the scan keeps of a Wave64 or RF64 file: `music-metadata` reads neither. See docs/app/decoded-formats.md */
 export interface LargeWave {
-  common: Partial<IAudioMetadata['common']>;
+  common: Partial<ICommonTagsResult>;
   format: {
     codec: string;
     container: string;
@@ -71,7 +71,7 @@ const maxHeaderBytes = 1 << 20;
 
 const toText = (body: Buffer) => body.toString('utf8').replace(/\0.*$/s, '').trim();
 
-const toInfo = (body: Buffer): Partial<IAudioMetadata['common']> => {
+const toInfo = (body: Buffer): Partial<ICommonTagsResult> => {
   const entries: [string, string][] = [];
   let at = 4;
   while (at + 8 <= body.length) {
@@ -86,9 +86,9 @@ const toInfo = (body: Buffer): Partial<IAudioMetadata['common']> => {
     artist: tags.artist,
     title: tags.title,
     album: tags.album,
-    genre: tags.genre ? [tags.genre] : undefined,
+    genres: tags.genre ? [tags.genre] : undefined,
     year: Number.isNaN(year) ? undefined : year,
-    track: { no: Number.isNaN(track) ? null : track, of: null },
+    trackNumber: Number.isNaN(track) ? undefined : track,
   };
 };
 

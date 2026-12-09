@@ -62,7 +62,7 @@ describe('readLargeWave', () => {
     const wave = await readLargeWave('/music/a.wav');
 
     expect(wave?.format).toEqual({ codec: 'PCM', container: 'WAVE', lossless: true, bitsPerSample: 16, sampleRate: 44100, bitrate: 705600, duration: 2 });
-    expect(wave?.common).toEqual({ title: 'Concert A', artist: 'The Sine Waves', album: 'Album', year: 2020, genre: ['Test'], track: { no: 3, of: null } });
+    expect(wave?.common).toEqual({ title: 'Concert A', artist: 'The Sine Waves', album: 'Album', year: 2020, genres: ['Test'], trackNumber: 3 });
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -72,7 +72,7 @@ describe('readLargeWave', () => {
     const wave = await readLargeWave('/music/a.w64');
 
     expect(wave?.format).toMatchObject({ codec: 'IEEE_FLOAT', lossless: true, duration: 1 });
-    expect(wave?.common).toEqual({ track: { no: null, of: null } });
+    expect(wave?.common).toEqual({});
   });
 
   it.each([

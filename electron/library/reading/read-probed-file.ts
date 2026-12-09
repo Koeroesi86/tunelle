@@ -1,4 +1,4 @@
-import type { IAudioMetadata } from 'music-metadata';
+import type { ICommonTagsResult } from 'music-metadata';
 import { probeTrack } from '../../protocols/probe-audio';
 import { isDecodedCodec } from '../../utils/is-supported';
 import type { ReadFormat } from './read-audio-format';
@@ -10,12 +10,12 @@ export const probedExtensions = ['.ac3', '.eac3', '.dts', '.amr', '.tta', '.tak'
 const losslessCodecs = ['TTA', 'TAK', 'ALAC'];
 
 /** The tags and the format of a file that ffprobe read */
-export type ProbedFile = { common: Partial<IAudioMetadata['common']>; format: ReadFormat & { duration?: number } };
+export type ProbedFile = { common: Partial<ICommonTagsResult>; format: ReadFormat & { duration?: number } };
 
 /** `3/12` is track 3 of 12; a tag that is no number is left out */
 const toPosition = (tag: string | undefined) => {
-  const [no, of] = (tag ?? '').split('/').map((part) => Number.parseInt(part, 10));
-  return { no: Number.isNaN(no ?? Number.NaN) ? null : no, of: Number.isNaN(of ?? Number.NaN) ? null : of };
+  const no = Number.parseInt((tag ?? '').split('/')[0] ?? '', 10);
+  return Number.isNaN(no) ? undefined : no;
 };
 
 const toYear = (tag: string | undefined) => {
@@ -34,12 +34,12 @@ export const readProbedFile = async (fileName: string): Promise<ProbedFile> => {
     common: {
       title: tags.title,
       artist: tags.artist,
-      albumartist: tags.album_artist ?? tags.albumartist,
+      albumArtist: tags.album_artist ?? tags.albumartist,
       album: tags.album,
       year: toYear(tags.date ?? tags.year),
-      track: toPosition(tags.track),
-      disk: toPosition(tags.disc ?? tags.disk),
-      genre: tags.genre ? [tags.genre] : undefined,
+      trackNumber: toPosition(tags.track),
+      discNumber: toPosition(tags.disc ?? tags.disk),
+      genres: tags.genre ? [tags.genre] : undefined,
     },
     format: {
       codec: probed.codec ?? undefined,

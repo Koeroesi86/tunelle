@@ -38,7 +38,7 @@ describe('scanFolder album artist and genre', () => {
   });
 
   it('stores the album artist and the genre of a file with the keys the library is browsed by', async () => {
-    parsed.mockResolvedValue(meta({ albumartist: 'Björk ', genre: ['Électro', 'Pop'] }) as never);
+    parsed.mockResolvedValue(meta({ albumArtist: 'Björk ', genres: ['Électro', 'Pop'] }) as never);
 
     await scanFolder(root, sender);
 
@@ -58,7 +58,7 @@ describe('scanFolder album artist and genre', () => {
       query: `INSERT INTO library (path, artist, album, title, year, track, disk, genre, duration) VALUES (?, 'Artist', 'Album', 'Title', '', '', '', '', 60)`,
       variables: [path.join(root, 'a.flac').replace(/\\/g, '/')],
     });
-    parsed.mockResolvedValue(meta({ albumartist: 'Various' }) as never);
+    parsed.mockResolvedValue(meta({ albumArtist: 'Various' }) as never);
 
     await scanFolder(root, sender);
 

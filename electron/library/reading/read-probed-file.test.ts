@@ -36,12 +36,12 @@ describe('readProbedFile', () => {
       common: {
         title: 'Tone',
         artist: 'Gen',
-        albumartist: 'Band',
+        albumArtist: 'Band',
         album: 'Alb',
         year: 2020,
-        track: { no: 3, of: 12 },
-        disk: { no: 1, of: null },
-        genre: ['Test'],
+        trackNumber: 3,
+        discNumber: 1,
+        genres: ['Test'],
       },
     });
   });
@@ -49,7 +49,7 @@ describe('readProbedFile', () => {
   it('leaves out a year and a track that are no numbers', async () => {
     vi.mocked(probeTrack).mockResolvedValue({ ...probed, tags: { date: 'unknown', track: 'x' } });
 
-    await expect(readProbedFile('/a.tta')).resolves.toMatchObject({ common: { year: undefined, track: { no: null, of: null } } });
+    await expect(readProbedFile('/a.tta')).resolves.toMatchObject({ common: { year: undefined, trackNumber: undefined } });
   });
 
   it('reads AMR and AAC of a `.3gp`, and fails on a codec that is not decoded, so the file is not stored', async () => {

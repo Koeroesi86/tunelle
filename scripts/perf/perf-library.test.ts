@@ -120,7 +120,7 @@ describe('writeMp3', () => {
       { mimeType: 'audio/mpeg' }
     );
 
-    expect(common).toMatchObject({ title: 'Kék Szél', artist: 'A', album: 'B', track: { no: 3 }, disk: { no: 2 } });
+    expect(common).toMatchObject({ title: 'Kék Szél', artist: 'A', album: 'B', trackNumber: 3, discNumber: 2 });
     expect(Buffer.from(common.picture?.[0].data ?? [])).toEqual(cover);
     expect(format.duration).toBeCloseTo(5, 0);
   });
