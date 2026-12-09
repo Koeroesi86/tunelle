@@ -155,7 +155,8 @@ const setNormalization = (node: HTMLAudioElement, factor: number) => {
 /** Replaces the context by one that runs at the rate of its device: the elements, the gains and the analyser belong to a context and are made again */
 const replaceContext = (next: AudioContext) => {
   const previous = audioContext;
-  const resume = { position: audioNode?.currentTime ?? currentTime, wasPlaying: audioNode ? !audioNode.paused : false };
+  // during a handoff the element that ends may be paused already while the one that takes over plays, and the listener still wants the sound back
+  const resume = { position: audioNode?.currentTime ?? currentTime, wasPlaying: [...wrappedElements].some((node) => !node.paused) };
   // no longer the element of the player, so the pause of the old elements is no pause of the listener
   audioNode = null;
   wrappedElements.forEach((node) => node.pause());

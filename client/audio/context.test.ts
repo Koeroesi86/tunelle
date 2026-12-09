@@ -154,6 +154,24 @@ describe('audio context', () => {
         expect(gains[1]).toMatchObject({ channelCount: 2, channelCountMode: 'explicit' });
       });
 
+      it('tells the player that it played when the element that took over plays during a handoff, as the one that ends is paused', async () => {
+        const { audio } = await setup();
+        const [ending, standby] = [document.createElement('audio'), document.createElement('audio')];
+        Object.defineProperty(ending, 'paused', { value: true });
+        Object.defineProperty(ending, 'currentTime', { value: 180 });
+        Object.defineProperty(standby, 'paused', { value: false });
+        ending.pause = vi.fn();
+        standby.pause = vi.fn();
+        const listener = vi.fn();
+        audio.addOutputChangeListener(listener);
+        audio.connectNode(ending);
+        audio.connectStandbyNode(standby);
+
+        await audio.setOutputDevice('dac');
+
+        expect(listener).toHaveBeenCalledExactlyOnceWith({ position: 180, wasPlaying: true });
+      });
+
       it('tells the player where the track was and whether it played, with the old elements paused and silent for the status of the player', async () => {
         const { audio } = await setup();
         const node = document.createElement('audio');
