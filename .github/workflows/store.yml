@@ -141,8 +141,8 @@ jobs:
           $bundle = (Get-ChildItem bundle/*.msixbundle).FullName
           msstore publish $bundle --appId $env:PRODUCT_ID --noCommit
           if ($LASTEXITCODE -ne 0) { throw "msstore publish failed with $LASTEXITCODE" }
-      # the draft is a copy of the last published submission, with its "What's new" text; updateMetadata replaces the whole submission, so the draft is read and sent back with the notes changed
-      - name: Set the release notes of the draft
+      # the draft is a copy of the last published submission, with its "What's new" text; updateMetadata replaces the whole submission, so the draft is read and sent back with the notes and the description (store/listing/<language>.txt) changed
+      - name: Set the release notes and the description of the draft
         if: steps.decide.outputs.submit == 'true'
         shell: pwsh
         run: |
@@ -152,6 +152,8 @@ jobs:
           $notesHu = "$(node scripts/release/release-summary.js text hu) $env:RELEASE_LINK_HU"
           node scripts/release/store-submission.js notes draft.json metadata.json $notes "hu=$notesHu"
           if ($LASTEXITCODE -ne 0) { throw 'The release notes could not be put into the draft' }
+          node scripts/release/store-submission.js listing metadata.json metadata.json store/listing
+          if ($LASTEXITCODE -ne 0) { throw 'The description could not be put into the draft' }
           msstore submission updateMetadata $env:PRODUCT_ID metadata.json
           if ($LASTEXITCODE -ne 0) { throw "msstore submission updateMetadata failed with $LASTEXITCODE" }
       - name: Submit the draft for certification

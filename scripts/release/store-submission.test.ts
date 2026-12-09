@@ -9,6 +9,7 @@ import {
   readStoreVersion,
   releaseVersion,
   submissionStarted,
+  withDescriptions,
   withReleaseNotes,
 } from './store-submission';
 
@@ -180,6 +181,45 @@ describe('withReleaseNotes', () => {
   });
 });
 
+describe('withDescriptions', () => {
+  const listing = (Description: string) => ({ BaseListing: { Description, ReleaseNotes: 'Notes' }, Platform: 'Windows10' });
+  const output = (Listings: Record<string, object>) => `Retrieving Submission\n${JSON.stringify({ Id: '1', Listings }, undefined, 2)}\n`;
+
+  it('replaces the description of the listings of a language and keeps the rest', () => {
+    const result = JSON.parse(withDescriptions(output({ 'en-us': listing('old'), 'hu-hu': listing('régi') }), { en: 'New', hu: 'Új' }));
+
+    expect(result.Listings['en-us'].BaseListing).toEqual({ Description: 'New', ReleaseNotes: 'Notes' });
+    expect(result.Listings['hu-hu'].BaseListing).toEqual({ Description: 'Új', ReleaseNotes: 'Notes' });
+    expect(result.Listings['hu-hu'].Platform).toBe('Windows10');
+    expect(result.Id).toBe('1');
+  });
+
+  it('keeps the description of a listing that has no text', () => {
+    const result = JSON.parse(withDescriptions(output({ 'en-us': listing('old'), 'de-de': listing('alt') }), { en: 'New' }));
+
+    expect(result.Listings['de-de'].BaseListing.Description).toBe('alt');
+  });
+
+  it('fails for a text that no listing takes, instead of dropping it', () => {
+    expect(() => withDescriptions(output({ 'en-us': listing('old') }), { hu: 'Új' })).toThrow('No listing has the language of hu');
+  });
+
+  it('fails for a text over the limit of the Store', () => {
+    expect(() => withDescriptions(output({ 'en-us': listing('old') }), { en: 'x'.repeat(10001) })).toThrow('longer than 10000');
+  });
+
+  it('fails without a listing', () => {
+    expect(() => withDescriptions(output({}), { en: 'New' })).toThrow('no listing');
+  });
+
+  it('has a text in the repository for the languages of the listings, inside the limit of the Store', () => {
+    const files = fs.readdirSync('store/listing').filter((name) => name.endsWith('.txt'));
+
+    expect(files.sort()).toEqual(['en.txt', 'hu.txt']);
+    files.forEach((name) => expect(fs.readFileSync(`store/listing/${name}`, 'utf8').trim().length).toBeLessThanOrEqual(10000));
+  });
+});
+
 describe('decide', () => {
   const status = (value: string) => `Submission Status = ${value}\n`;
 
@@ -259,6 +299,23 @@ describe('run', () => {
 
     const { Listings } = JSON.parse(memoryFs.sync.readFileSync(result, 'utf8') as string);
     expect([Listings['en-us'].BaseListing.ReleaseNotes, Listings['hu-hu'].BaseListing.ReleaseNotes]).toEqual(['Fixes.', 'Javítások.']);
+  });
+
+  it('writes the submission with the descriptions of the files of a folder', () => {
+    const file = write(
+      'draft.json',
+      JSON.stringify({ Listings: { 'en-us': { BaseListing: { Description: 'old' } }, 'hu-hu': { BaseListing: { Description: 'régi' } } } })
+    );
+    memoryFs.sync.mkdirSync(`${folder}/listing`);
+    write('listing/en.txt', 'New\n');
+    write('listing/hu.txt', 'Új\n');
+    write('listing/README.md', 'not a text');
+    write('listing/de.txt', '\n');
+
+    run(['listing', file, file, `${folder}/listing`], {});
+
+    const { Listings } = JSON.parse(memoryFs.sync.readFileSync(file, 'utf8') as string);
+    expect([Listings['en-us'].BaseListing.Description, Listings['hu-hu'].BaseListing.Description]).toEqual(['New', 'Új']);
   });
 
   it('writes the decision to the output file of the step', () => {

@@ -1,8 +1,9 @@
-const { appendFileSync, readFileSync, writeFileSync } = require('fs')
+const { appendFileSync, readdirSync, readFileSync, writeFileSync } = require('fs')
+const { basename, extname, join } = require('path')
 const { compareVersions } = require('./version')
 
 // usage: node scripts/release/store-submission.js notes <file> <result> <notes> [<language>=<notes>]...
-//        node scripts/release/store-submission.js decide <status file> <submission file> <tag> <automatic>
+//        node scripts/release/store-submission.js listing <file> <result> <folder> | decide <status file> <submission file> <tag> <automatic>
 //        node scripts/release/store-submission.js started <status file>
 //        node scripts/release/store-submission.js status <file> | check <tag> <file> <package version>...   (see docs/release/microsoft-store.md)
 const tagPattern = /^v(\d{2}\.(?:[1-9]|1[0-2])\.\d{1,5})$/
@@ -49,6 +50,40 @@ const withReleaseNotes = (output, notes, translations = {}) => {
   const packages = field(submission, 'applicationpackages')?.map((applicationPackage) => (field(applicationPackage, 'filestatus') === 'PendingUpload' ? applicationPackage : { ...applicationPackage, FileStatus: 'PendingDelete' }))
   return JSON.stringify({ ...submission, Listings: listings, ...(packages && { ApplicationPackages: packages }) }, undefined, 2)
 }
+
+// the description of a listing is owned by the repository: `store/listing/<language>.txt` (`hu` for `hu-hu`) replaces it in every listing of that language, a listing without a
+// file keeps its own text. A file that no listing takes is a mistake (a wrong language), and a text over the limit of the Store would be refused by it only after the upload
+const maxDescription = 10000
+
+const languageOf = (listing) => listing.split('-')[0].toLowerCase()
+
+const withDescriptions = (output, descriptions) => {
+  const submission = parseSubmission(output)
+  const languages = Object.keys(submission.Listings ?? {}).map(languageOf)
+  if (languages.length === 0) throw new Error('The submission has no listing, so there is nowhere to put the description')
+
+  const unused = Object.keys(descriptions).filter((language) => !languages.includes(language))
+  if (unused.length > 0) throw new Error(`No listing has the language of ${unused.join(', ')}, the listings are ${Object.keys(submission.Listings).join(', ')}`)
+
+  const tooLong = Object.entries(descriptions).filter(([, text]) => text.length > maxDescription)
+  if (tooLong.length > 0) throw new Error(`The description of ${tooLong.map(([language]) => language).join(', ')} is longer than ${maxDescription} characters, the Store refuses it`)
+
+  const listings = Object.fromEntries(
+    Object.entries(submission.Listings).map(([language, listing]) => {
+      const description = descriptions[languageOf(language)]
+      return [language, description ? { ...listing, BaseListing: { ...listing.BaseListing, Description: description } } : listing]
+    })
+  )
+  return JSON.stringify({ ...submission, Listings: listings }, undefined, 2)
+}
+
+const readDescriptions = (folder) =>
+  Object.fromEntries(
+    readdirSync(folder)
+      .filter((name) => extname(name) === '.txt')
+      .map((name) => [basename(name, '.txt').toLowerCase(), readFileSync(join(folder, name), 'utf8').trim()])
+      .filter(([, text]) => text)
+  )
 
 // the states of a submission that is on its way (committed, not published yet): an automatic run waits for it. A draft (PendingCommit) or a failed submission that
 // is still there needs somebody, so it stops every run
@@ -99,6 +134,9 @@ const run = ([command, ...args], env) => {
     const [file, result, notes, ...translations] = args
     const byLanguage = Object.fromEntries(translations.map((translation) => [translation.slice(0, translation.indexOf('=')).toLowerCase(), translation.slice(translation.indexOf('=') + 1)]))
     writeFileSync(result, withReleaseNotes(read(file), notes, byLanguage))
+  } else if (command === 'listing') {
+    const [file, result, folder] = args
+    writeFileSync(result, withDescriptions(read(file), readDescriptions(folder)))
   } else if (command === 'decide') {
     const [statusFile, submissionFile, tag, automatic] = args
     const { submit, reason } = decide(read(statusFile), read(submissionFile), tag, automatic?.toLowerCase() === 'true')
@@ -111,9 +149,9 @@ const run = ([command, ...args], env) => {
     const storeVersion = readStoreVersion(read(file))
     assertSubmittable(tag, storeVersion, packageVersions)
     console.log(`${tag} is greater than ${storeVersion} of the last submission`)
-  } else throw new Error('usage: store-submission.js status <file> | started <status file> | check <tag> <file> <package version>... | decide <status file> <submission file> <tag> <automatic> | notes <file> <result> <notes> [<language>=<notes>]...')
+  } else throw new Error('usage: store-submission.js status <file> | started <status file> | check <tag> <file> <package version>... | decide <status file> <submission file> <tag> <automatic> | notes <file> <result> <notes> [<language>=<notes>]... | listing <file> <result> <folder>')
 }
 
 if (require.main === module) run(process.argv.slice(2), process.env)
 
-module.exports = { assertPublished, assertSubmittable, decide, readStoreVersion, readStatus, releaseVersion, run, submissionStarted, withReleaseNotes }
+module.exports = { assertPublished, assertSubmittable, decide, readStoreVersion, readStatus, releaseVersion, run, submissionStarted, withDescriptions, withReleaseNotes }
