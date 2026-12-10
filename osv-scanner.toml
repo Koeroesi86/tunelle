@@ -1,5 +1,5 @@
 # picomatch (vitest, vite, sass, webpack-dev-server): GHSA-fc5q-39xc-vjpf has no fixed version yet.
-# Findings left in dev-time tooling that does not ship in the app: electron-icon-maker (svg2png, phantomjs), @doyensec/electronegativity (tar 6),
+# Findings left in dev-time tooling that does not ship in the app: electron-icon-maker (svg2png, phantomjs), @doyensec/electronegativity (tar 6, css-what 6),
 # webpack-dev-server (braces), and minimatch 3, 5 and 9 under electronegativity, electron-builder (ejs, @electron/universal): the only fixed minimatch is 11, which is no longer a function, so those parents have to move first. Remove an entry once its parent is replaced or fixed upstream; the entries expire so they get reviewed.
 
 [[IgnoredVulns]]
@@ -166,6 +166,21 @@ reason = "picomatch 2.3.2 and 4.0.7 of dev-only tooling (vitest, vite, sass, web
 id = "GHSA-c6wh-w8c3-cv3g"
 ignoreUntil = 2027-01-18
 reason = "glob 7.2.3 of dev-only tooling (electronegativity, rimraf 3, read-package-json), not in the packaged app; the fix is glob 14, which is no longer a function for those callers"
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-01-18
+reason = "css-what 6 of dev-only tooling (electronegativity > cheerio > cheerio-select), not in the packaged app; the fix is 8.1.0, outside the ^6 range cheerio-select asks for"
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-01-18
+reason = "css-what 6 of dev-only tooling (electronegativity > cheerio > cheerio-select), not in the packaged app; the fix is 8.1.0, outside the ^6 range cheerio-select asks for"
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-01-18
+reason = "css-what 6 of dev-only tooling (electronegativity > cheerio > cheerio-select), not in the packaged app; the fix is 8.1.0, outside the ^6 range cheerio-select asks for"
 
 # node-gyp (sqlite3 build) 12.4.0 and 13.1.0 call tar 7 only: tar 8 fails `npm ci` with "extract needs input or file". See docs/development/ci.md.
 [[PackageOverrides]]
