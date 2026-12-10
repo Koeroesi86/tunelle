@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { analysisVersion } from '@shared/constants/loudness';
 import { findLoudnessAnalysis } from '../repositories/loudness-repository';
 import { findTrackFormat, getAlbumPage, getAlbumTrackList, getGroupCover, getGroupPage, getTrackList, getTrackPage } from '../repositories/library-repository';

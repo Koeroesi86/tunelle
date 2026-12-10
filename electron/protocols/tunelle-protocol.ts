@@ -1,6 +1,6 @@
 import path from 'path';
 import { protocol, session } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { resolveAlbumArt } from '../library/art/album-art';
 import { getCoverAccent } from '../library/art/album-art-accents';
 import { libraryRoutes } from './library-routes';

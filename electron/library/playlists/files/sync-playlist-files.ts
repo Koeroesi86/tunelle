@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { WebContents } from 'electron';
 import { removeVanishedPlaylists } from '../import-export/imported-playlists';
 import { importPlaylistFiles } from '../import-export/import-playlist-files';

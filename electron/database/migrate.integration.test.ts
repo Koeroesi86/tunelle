@@ -2,29 +2,24 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import sqlite3 from 'sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import executeQuery from './execute-query';
 import { migrate, NewerLibraryError } from './migrate';
 
-const openDatabase = () =>
-  new Promise<sqlite3.Database>((done, fail) => {
-    const database = new sqlite3.Database(':memory:', (err) => (err ? fail(err) : done(database)));
-  });
-
-const query = <T>(database: sqlite3.Database, sql: string) => executeQuery<T>(database, { query: sql, variables: [] });
-const getVersion = (database: sqlite3.Database) => query<{ user_version: number }>(database, 'PRAGMA user_version').then(([{ user_version }]) => user_version);
-const getColumns = (database: sqlite3.Database, table: string) =>
+const query = <T>(database: DatabaseSync, sql: string) => executeQuery<T>(database, { query: sql, variables: [] });
+const getVersion = (database: DatabaseSync) => query<{ user_version: number }>(database, 'PRAGMA user_version').then(([{ user_version }]) => user_version);
+const getColumns = (database: DatabaseSync, table: string) =>
   query<{ name: string }>(database, `PRAGMA table_info(${table})`).then((rows) => rows.map(({ name }) => name));
 
 describe('migrate', () => {
   let folder: string;
-  let database: sqlite3.Database;
+  let database: DatabaseSync;
   const add = (file: string, sql: string) => writeFile(join(folder, file), sql);
 
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), 'tunelle-migrate-'));
-    database = await openDatabase();
+    database = new DatabaseSync(':memory:');
   });
 
   afterEach(async () => {

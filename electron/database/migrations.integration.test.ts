@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
-import sqlite3 from 'sqlite3';
-import type { Database } from 'sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { migrate } from './migrate';
 import executeQuery from './execute-query';
 import { createTestDatabase } from '../test-database';
@@ -12,7 +11,7 @@ import { createTestDatabase } from '../test-database';
 const migrationsPath = path.resolve(__dirname, '../../migrations');
 
 describe('migrations', () => {
-  let database: Database;
+  let database: DatabaseSync;
 
   beforeEach(async () => {
     database = await createTestDatabase();
@@ -33,7 +32,7 @@ describe('migrations', () => {
 
   it('has every folder scanned again after the loudness columns are added, as the scan skips a folder that did not change', async () => {
     const folder = mkdtempSync(path.join(os.tmpdir(), 'tunelle-migrations-'));
-    const old = new sqlite3.Database(':memory:');
+    const old = new DatabaseSync(':memory:');
     try {
       readdirSync(migrationsPath)
         .filter((file) => Number(file.slice(0, 3)) < 11)

@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import addFoldersToLibrary from '../library/scan/add-folders-to-library';
 
 type OpenDialog = () => Promise<{ canceled: boolean; filePaths: string[] }>;

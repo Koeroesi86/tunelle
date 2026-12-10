@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { text } from '@shared/schemas/library';
 import { libraryRowSchema } from '../schemas/database/library';
 import executeQuery from './execute-query';

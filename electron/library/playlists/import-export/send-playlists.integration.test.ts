@@ -1,6 +1,6 @@
 // Needs the real database: the entries that SQL joins to the library
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { WebContents } from 'electron';
 import addTrack from '../../scan/add-track';
 import { createTestDatabase } from '../../../test-database';

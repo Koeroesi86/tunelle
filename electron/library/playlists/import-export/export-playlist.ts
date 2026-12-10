@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { isRecord } from '@shared/utils/is-record';
 import { getFolders } from '../../../repositories/library-repository';
 import { getImportedPlaylists, getPlaylists, markPlaylistWritten, relinkPlaylistFile } from '../../../repositories/playlist-repository';

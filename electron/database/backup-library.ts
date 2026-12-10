@@ -1,5 +1,5 @@
 import { rm } from 'fs/promises';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import executeQuery from './execute-query';
 
 /** Where the copy of a library at the given version goes, a later copy of the same version replaces it */

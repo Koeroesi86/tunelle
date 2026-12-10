@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { unusualNames } from '../../../shared/test-unusual-names';
 import { getTracksInside } from '../../repositories/library-repository';
 import { createTestDatabase } from '../../test-database';

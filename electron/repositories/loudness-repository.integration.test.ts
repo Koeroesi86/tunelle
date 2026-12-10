@@ -1,6 +1,6 @@
 // Needs the real database: the SQL that chooses between the gain of the tags and the measured one
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Track } from '@shared/types/library';
 import type { LoudnessAnalysis, TrackLoudness } from '@shared/types/loudness';
 import { deleteTracks, deleteTracksInside, findTrackFormat, getAlbumTrackList, getTrackList, getTrackPage } from './library-repository';

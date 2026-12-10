@@ -182,7 +182,7 @@ id = "GHSA-9j36-46c5-8qff"
 ignoreUntil = 2027-01-18
 reason = "css-what 6 of dev-only tooling (electronegativity > cheerio > cheerio-select), not in the packaged app; the fix is 8.1.0, outside the ^6 range cheerio-select asks for"
 
-# node-gyp (sqlite3 build) 12.4.0 and 13.1.0 call tar 7 only: tar 8 fails `npm ci` with "extract needs input or file". See docs/development/ci.md.
+# node-gyp (of electron-builder) 12.4.0 and 13.1.0 call tar 7 only: tar 8 fails `npm ci` with "extract needs input or file". See docs/development/ci.md.
 [[PackageOverrides]]
 name = "tar"
 version = "7.5.24"

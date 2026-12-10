@@ -1,6 +1,6 @@
 // Needs the real database: which rows the SQL finds without keys and what it leaves in them
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import backfillSortKeys from './backfill-sort-keys';
 import executeQuery from './execute-query';
 import { createTestDatabase } from '../test-database';

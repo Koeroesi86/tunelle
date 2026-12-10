@@ -110,8 +110,7 @@
       "package.json",
       "!**/*.map",
       "!**/*.d.ts",
-      "!**/*.{spec,test}.*",
-      "!node_modules/sqlite3/deps/**"
+      "!**/*.{spec,test}.*"
     ],
     "asarUnpack": [
       "**/node_modules/@img/**"
@@ -225,7 +224,6 @@
     "playlist-parser": "^0.0.12",
     "sharp": "^0.35.6",
     "slugify": "^1.6.9",
-    "sqlite3": "^6.0.1",
     "windows-shortcuts-appid": "^0.3.2",
     "zod": "^4.6.7"
   },

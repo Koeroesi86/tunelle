@@ -1,6 +1,6 @@
 // Needs the real database: the gains pooled over the albums that SQL groups
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Track } from '@shared/types/library';
 import type { LoudnessAnalysis, TrackLoudness } from '@shared/types/loudness';
 import { poolAlbum } from '@shared/utils/pool-loudness';

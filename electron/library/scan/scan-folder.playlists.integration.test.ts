@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import scanFolder from './scan-folder';
 import { createTestDatabase } from '../../test-database';
 import { getPlaylists } from '../../repositories/playlist-repository';

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import executeQuery from '../../database/execute-query';
 import { createTestDatabase } from '../../test-database';
 import { chooseArtistPhoto, readPhotoFile, removeArtistPhoto, resetArtistPhoto } from './artist-photo-choice';

@@ -135,7 +135,6 @@ describe('check-dist', () => {
     ['/certs/app.pem', 'key or certificate'],
     ['/.git/config', 'git folder'],
     ['/build/index.js.map', 'source map'],
-    ['/node_modules/sqlite3/deps/sqlite.tar.gz', 'archive'],
     ['/client/App.test.tsx', 'test'],
     ['/electron/index.ts', 'source or tooling folder'],
     ['/index.ts', 'source file'],

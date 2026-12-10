@@ -1,5 +1,5 @@
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { AlbumSummary, Folder, GroupSummary, LibraryPage, Query, Track } from '@shared/types/library';
 import type {
   AlbumGroup,

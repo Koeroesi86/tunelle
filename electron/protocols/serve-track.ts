@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { findPlayableTrack } from '../repositories/library-repository';
 import { arrivalOf, playableFile, type PlayableTrack } from './decoded-track';
 import { findOpenedTrack } from '../library/opened/opened-files';

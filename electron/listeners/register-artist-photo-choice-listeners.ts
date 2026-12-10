@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { ListenerContext } from './listener-context';
 import { chooseArtistPhoto, readPhotoFile, removeArtistPhoto, resetArtistPhoto } from '../services/artwork/artist-photo-choice';
 import { getImage, searchArtistPhotos } from '../services/artwork/artist-photos';

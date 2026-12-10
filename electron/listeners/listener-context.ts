@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { AppWindows } from '@shared/types/global';
 import type { RadioArt } from '../services/radio/radio-art';
 import type { RadioBrowser } from '../services/radio/radio-browser';

@@ -1,5 +1,5 @@
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { folderTargetSchema } from '@shared/schemas/requests';
 import { getFolders } from '../repositories/library-repository';
 

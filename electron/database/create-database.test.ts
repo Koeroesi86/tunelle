@@ -13,7 +13,7 @@ vi.mock('./backfill-sort-keys');
 describe('createDatabase', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.spyOn(database, 'close').mockImplementation((callback) => callback?.(null));
+    vi.spyOn(database, 'close').mockImplementation(() => undefined);
   });
 
   it('returns the open database once it is migrated', async () => {

@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Folder } from '@shared/types/library';
 import { deleteTracks, getFolders, getLibrary, saveFolders } from '../../repositories/library-repository';
 import { isInsideFolder, reportOfflineFolders } from '../watch/folder-availability';

@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { BrowserWindow } from 'electron';
 import type { LoudnessApi } from './loudness';
 

@@ -1,6 +1,6 @@
 // Needs the real database: the row that SQLite keeps of a track
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Track } from '@shared/types/library';
 import addTrack from './add-track';
 import executeQuery from '../../database/execute-query';

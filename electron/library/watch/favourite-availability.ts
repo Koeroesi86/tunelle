@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { FavouriteKey } from '@shared/types/favourites';
 import type { RadioBrowser } from '../../services/radio/radio-browser';
 import type { Sources } from '../../services/sources/sources';

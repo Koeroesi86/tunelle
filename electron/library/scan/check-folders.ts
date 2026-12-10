@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { reportOfflineFolders } from '../watch/folder-availability';
 import rescanLibrary from './rescan-library';
 import { checkLibraryWatching, refreshLibraryWatching } from '../watch/library-watching';

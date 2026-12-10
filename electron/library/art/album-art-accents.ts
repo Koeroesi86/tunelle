@@ -1,6 +1,6 @@
 import path from 'path';
 import sharp from 'sharp';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { pickAccent } from '@shared/utils/pick-accent';
 import executeQuery from '../../database/execute-query';
 import { albumArtRowSchema } from '../../schemas/database/album-art';

@@ -348,7 +348,7 @@ app
     setupListeners(d, windows, radio, radioArt, sources, updates, loudness);
     backgroundQueue.start();
 
-    // the native sqlite3 addon aborts the process when it is torn down with the database open, so it is closed before the app exits
+    // the database is closed before the app exits
     let databaseClosed = false;
     app.on('will-quit', (event) => {
       if (databaseClosed) return;

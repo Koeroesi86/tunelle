@@ -2,7 +2,7 @@
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
-import sqlite3 from 'sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { migrate } from './migrate';
@@ -13,7 +13,7 @@ const rowSchema = z.object({ source: z.string(), id: z.string() });
 const serverTracks = ['jellyfin:a:1', 'plex:a:1', 'subsonic:a:1'];
 
 describe('migration 023, the favourites of server tracks', () => {
-  let database: sqlite3.Database;
+  let database: DatabaseSync;
   let folder: string;
   const copy = (accept: (number: number) => boolean) =>
     readdirSync(migrationsPath)
@@ -21,7 +21,7 @@ describe('migration 023, the favourites of server tracks', () => {
       .forEach((file) => copyFileSync(path.join(migrationsPath, file), path.join(folder, file)));
 
   beforeEach(() => {
-    database = new sqlite3.Database(':memory:');
+    database = new DatabaseSync(':memory:');
     folder = mkdtempSync(path.join(os.tmpdir(), 'tunelle-migration-favourites-'));
   });
 

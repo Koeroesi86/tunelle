@@ -1,6 +1,6 @@
 // Needs the real database: the groups, sorts and filters that SQL answers
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import addTrack from '../library/scan/add-track';
 import { libraryRoutes } from './library-routes';
 import { saveTrackLoudness } from '../repositories/loudness-repository';

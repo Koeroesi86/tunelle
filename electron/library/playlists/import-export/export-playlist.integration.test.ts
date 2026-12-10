@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import addTrack from '../../scan/add-track';
 import { createTestDatabase } from '../../../test-database';
 import { saveFolders } from '../../../repositories/library-repository';

@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import addTrack from '../scan/add-track';
 import executeQuery from '../../database/execute-query';
 import { getAlbumArtAccents, queueAlbumArtAccents, storeAlbumArtAccents } from './album-art-accents';

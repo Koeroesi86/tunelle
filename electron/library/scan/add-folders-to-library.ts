@@ -1,5 +1,5 @@
 import fs from 'fs';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { WebContents } from 'electron';
 import { deleteFolders, getFolders, getFoldersInside, saveFolders } from '../../repositories/library-repository';
 import scanFolders from './scan-folders';

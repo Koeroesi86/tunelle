@@ -55,7 +55,6 @@ describe('workflows', () => {
 
     expect(text).toMatch(/\{"os":"ubuntu-22\.04","platform":"linux","arch":"x64","pr":false\}/);
     expect(text).toMatch(/\{"os":"ubuntu-22\.04-arm","platform":"linux","arch":"arm64","pr":false\}/);
-    expect(text).toMatch(/startsWith\(matrix\.os, 'ubuntu-22\.04'\)[\s\S]*npm_config_build_from_source=true/);
   });
 
   // a pull request runs one system of each kind unless it has the full-ci label; master and releases run all (docs/development/ci.md)
