@@ -10,7 +10,7 @@ const otherTier = /\.(integration|timing)\.test\./;
 // what a unit test must not use, and the modules that it may use it from when the test mocks the module (`vi.mock('http', …)`) or spies on it (`vi.spyOn(http, …)`)
 const realWorld = [
   { pattern: /test-database/, modules: [] },
-  { pattern: /from 'sqlite3'/, modules: ['sqlite3'] },
+  { pattern: /from 'node:sqlite'/, modules: ['sqlite'] },
   { pattern: /mkdtemp|tmpdir\(/, modules: ['fs', 'os'] },
   { pattern: /\bcreateServer\b/, modules: ['http', 'https', 'net'] },
   { pattern: /spawnSync|execFileSync|execSync/, modules: ['child_process', 'childProcess'] },

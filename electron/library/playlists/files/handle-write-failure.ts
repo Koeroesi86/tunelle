@@ -1,6 +1,6 @@
 import path from 'path';
 import { BrowserWindow, Notification, dialog } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { getMainTranslator } from '../../../language';
 import { setPlaylistSync } from '../../../repositories/playlist-repository';
 import { logError } from '../../../utils/log-error';

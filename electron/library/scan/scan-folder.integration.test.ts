@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import scanFolder from './scan-folder';
 import { createTestDatabase } from '../../test-database';
 import { cancelScansInside } from './scan-cancellation';
@@ -190,14 +190,13 @@ describe('scanFolder', () => {
     it('stores the tracks one by one when a batch cannot be stored, and logs it', async () => {
       vi.stubEnv('TUNELLE_SCAN_BATCH_SIZE', '2');
       writeFiles(2);
-      const all = database.all.bind(database);
+      const prepare = database.prepare.bind(database);
       let failed = false;
       // the first insert is the batch of both
-      vi.spyOn(database, 'all').mockImplementation((query: string, variables: unknown, callback: (error: Error | null, rows: unknown[]) => void) => {
-        if (failed || !query.startsWith('INSERT')) return all(query, variables, callback);
+      vi.spyOn(database, 'prepare').mockImplementation((query) => {
+        if (failed || !query.startsWith('INSERT')) return prepare(query);
         failed = true;
-        callback(new Error('disk full'), []);
-        return database;
+        throw new Error('disk full');
       });
 
       await scanFolder(root, sender);

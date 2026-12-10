@@ -1,6 +1,6 @@
 # Calls on the library folders
 
-A read on a hard mounted NFS or SMB share that went away cannot be interrupted, and it does not fail: it waits until the share is back. Each such call of the main process holds one of the few threads of the libuv pool that all its file calls and its database calls (`sqlite3`) share, so a few of them freeze the app. A timeout lets the caller go on, but the call stays and holds its thread.
+A read on a hard mounted NFS or SMB share that went away cannot be interrupted, and it does not fail: it waits until the share is back. Each such call of the main process holds one of the few threads of the libuv pool that all its file calls share, so a few of them freeze the app. A timeout lets the caller go on, but the call stays and holds its thread. A synchronous call is worse, as it blocks the main thread itself: the database calls are of that kind ([database.md](database.md)), and the database is in the data folder of the app, not in a library folder.
 
 So the main process does not make these calls. `mountGuard()` (`electron/library/mounts/mount-guard.ts`) makes them in a utility process of its own for each mount (a library folder, `mount-probe-worker.ts`), and everything that looks at a library folder asks it:
 

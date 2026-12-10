@@ -54,6 +54,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Remote access: the code of the host](docs/app/remote-access-host.md)
 - [Remote access: the code of the listener](docs/app/remote-access-listener.md)
 - [Remote access: following the host](docs/app/remote-access-follow.md)
+- [The library database](docs/app/database.md)
 - [Database migrations](docs/app/migrations.md)
 - [The audio context and the sample rate](docs/app/audio-context.md)
 - [Bit-exact output](docs/app/bit-exact-output.md)

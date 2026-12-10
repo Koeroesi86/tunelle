@@ -1,6 +1,6 @@
 // Needs the real database: what a statement of many rows replaces and keeps
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Track } from '@shared/types/library';
 import { addTracks, maxBatchSize, readBatchSize } from './add-tracks';
 import executeQuery from '../../database/execute-query';
@@ -29,7 +29,7 @@ describe('addTracks', () => {
   });
 
   afterEach(() => {
-    database.close(() => undefined);
+    if (database.isOpen) database.close();
   });
 
   it('updates a stored track in place and keeps a column the scan does not write', async () => {
@@ -60,7 +60,7 @@ describe('addTracks', () => {
   });
 
   it('fails when the database does not take the tracks', async () => {
-    await new Promise((resolve) => database.close(resolve));
+    database.close();
 
     await expect(addTracks(database, [trackAt(1)])).rejects.toBeDefined();
   });

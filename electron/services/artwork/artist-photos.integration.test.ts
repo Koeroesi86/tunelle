@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { createArtistPhotoQueue, findArtistPhoto, searchArtistPhotos } from './artist-photos';
 import executeQuery from '../../database/execute-query';
 import { createTestDatabase } from '../../test-database';

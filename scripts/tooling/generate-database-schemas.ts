@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import sqlite3 from 'sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import executeQuery from '../../electron/database/execute-query';
 import { migrate } from '../../electron/database/migrate';
 
@@ -55,16 +55,9 @@ ${columns.map((column) => `  ${column.name}: ${zodTypeOf(column.type)}${isNullab
 `;
 };
 
-const open = () =>
-  new Promise<sqlite3.Database>((resolve, reject) => {
-    const database = new sqlite3.Database(':memory:', (error) => (error ? reject(error) : resolve(database)));
-  });
-
-const close = (database: sqlite3.Database) => new Promise<void>((resolve, reject) => database.close((error) => (error ? reject(error) : resolve())));
-
 /** The tables of the migrated schema with their columns, in the order of their names */
 export const readTables = async () => {
-  const database = await open();
+  const database = new DatabaseSync(':memory:');
   await migrate(database, migrationsPath);
   const tables = await executeQuery<{ name: string }>(database, {
     query: `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
@@ -73,7 +66,7 @@ export const readTables = async () => {
   const result = await Promise.all(
     tables.map(async ({ name }) => ({ name, columns: await executeQuery<Column>(database, { query: `PRAGMA table_info("${name}")`, variables: [] }) }))
   );
-  await close(database);
+  database.close();
 
   return result;
 };

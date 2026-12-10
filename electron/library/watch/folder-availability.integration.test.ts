@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import addTrack from '../scan/add-track';
 import { findOfflineFolders, isDirectlyInside, isInsideFolder, reportOfflineFolders } from './folder-availability';
 import { mountGuard } from '../mounts/mount-guard';

@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { mapAsync } from '@shared/utils/map-async';
 import executeQuery from '../../database/execute-query';
 import { albumCoverKey, albumCoverKeyColumn } from '../../library/art/album-cover-key';

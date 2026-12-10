@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { setImmediate as yieldToEventLoop } from 'timers/promises';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { WebContents } from 'electron';
 import type { Track } from '@shared/types/library';
 import { addTracks, readBatchSize } from './add-tracks';

@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { FavouriteKey } from '@shared/types/favourites';
 import { favouriteRowSchema } from '../schemas/rows';
 import executeQuery from '../database/execute-query';

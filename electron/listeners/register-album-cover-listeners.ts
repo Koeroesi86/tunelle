@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { ListenerContext } from './listener-context';
 import { albumCoverChangeSchema, albumCoverSearchSchema } from '@shared/schemas/requests';
 import type { AlbumCoverChange } from '@shared/types/album-cover';

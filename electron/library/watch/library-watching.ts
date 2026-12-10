@@ -1,5 +1,5 @@
 import { readMainSettings } from '@shared/schemas/settings';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { WebContents } from 'electron';
 import { createFolderWatcher } from './folder-watcher';
 import { findOfflineFolders } from './folder-availability';

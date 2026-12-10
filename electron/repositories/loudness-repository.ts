@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { LoudnessProgress, TrackLoudness } from '@shared/types/loudness';
 import { failedLoudnessTrackSchema, loudnessAnalysisSchema, loudnessProgressSchema } from '@shared/schemas/loudness';
 import { libraryRowSchema } from '../schemas/database/library';

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { z } from 'zod';
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import executeQuery from './execute-query';
 import { mapAsync } from '@shared/utils/map-async';
 
@@ -24,11 +24,6 @@ type MigrateOptions = {
   beforeApply?: (currentVersion: number) => Promise<void>;
 };
 
-const exec = (database: Database, query: string) =>
-  new Promise<void>((resolve, reject) => {
-    database.exec(query, (err) => (err ? reject(err) : resolve()));
-  });
-
 // only the names are read, the SQL of a migration that the library has seen is never opened
 const listMigrations = (folder: string): Migration[] => {
   const files = fs.readdirSync(folder, 'utf8').filter((file) => file.endsWith('.sql'));
@@ -45,15 +40,24 @@ const listMigrations = (folder: string): Migration[] => {
   return migrations;
 };
 
+// a failed COMMIT may have ended the transaction already, the error of the migration is the one to report
+const rollback = (database: Database) => {
+  try {
+    database.exec('ROLLBACK');
+  } catch {
+    return;
+  }
+};
+
 // the version is stored with the data, so a failed migration leaves both as they were
 const apply = async (database: Database, folder: string, { file, version }: Migration) => {
   const query = fs.readFileSync(path.resolve(folder, file), 'utf8');
-  await exec(database, 'BEGIN');
+  database.exec('BEGIN');
   try {
-    await exec(database, `${query}\n;\nPRAGMA user_version = ${version};`);
-    await exec(database, 'COMMIT');
+    database.exec(`${query}\n;\nPRAGMA user_version = ${version};`);
+    database.exec('COMMIT');
   } catch (error) {
-    await exec(database, 'ROLLBACK').catch(() => undefined);
+    rollback(database);
     throw error;
   }
 };

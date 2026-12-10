@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { ArtistPhotoFailure } from '@shared/types/artist-photo';
 import executeQuery from '../../database/execute-query';
 import { getRecords, maxImageBytes } from './artist-photos';

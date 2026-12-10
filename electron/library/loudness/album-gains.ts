@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { analysisVersion } from '@shared/constants/loudness';
 import { poolAlbum } from '@shared/utils/pool-loudness';
 import { findAlbumsToPool, getAlbumAnalyses, saveAlbumGain } from '../../repositories/loudness-repository';

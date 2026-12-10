@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import sharp from 'sharp';
 import executeQuery from '../database/execute-query';
 import { createTestDatabase } from '../test-database';
@@ -54,8 +54,8 @@ describe('tunelle protocol', () => {
     });
   const get = (route: string, init?: RequestInit) => handle()(new Request(`tunelle://app${route}`, init));
   const track = (file: string, headers?: Record<string, string>) => get(`/track?path=${encodeURIComponent(file)}`, { headers });
-  const insert = (file: string) =>
-    new Promise<void>((resolve, reject) => database.run('INSERT INTO library (path) VALUES (?)', [file], (err) => (err ? reject(err) : resolve())));
+  const run = (query: string, ...variables: string[]) => executeQuery(database, { query, variables });
+  const insert = (file: string) => run('INSERT INTO library (path) VALUES (?)', file);
 
   beforeAll(async () => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-protocol-'));
@@ -123,9 +123,7 @@ describe('tunelle protocol', () => {
       fs.writeFileSync(alac, 'alac');
       fs.writeFileSync(decoded.file, 'RIFF-decoded');
       await insert(alac);
-      await new Promise<void>((resolve, reject) =>
-        database.run(`UPDATE library SET codec = 'ALAC' WHERE path = ?`, [alac], (err) => (err ? reject(err) : resolve()))
-      );
+      await run(`UPDATE library SET codec = 'ALAC' WHERE path = ?`, alac);
 
       const response = await track(alac, { range: 'bytes=5-11' });
 
@@ -300,15 +298,13 @@ describe('tunelle protocol', () => {
 
     it('searches the library for the text of the request', async () => {
       const file = path.join(folder, 'searched.flac');
-      await new Promise<void>((resolve, reject) =>
-        database.run('INSERT INTO library (path, title_key) VALUES (?, ?)', [file, 'needle'], (err) => (err ? reject(err) : resolve()))
-      );
+      await run('INSERT INTO library (path, title_key) VALUES (?, ?)', file, 'needle');
 
       const { items, total } = await (await get('/library/tracks?search=NEEDLE')).json();
       const albums = await (await get('/library/albums?search=needle')).json();
       const library = await (await get('/library?search=needle')).json();
       const nothing = await (await get('/library/tracks?search=haystack')).json();
-      await new Promise<void>((resolve) => database.run('DELETE FROM library WHERE path = ?', [file], () => resolve()));
+      await run('DELETE FROM library WHERE path = ?', file);
 
       expect([total, items[0].path]).toEqual([1, file]);
       expect(albums.total).toBe(1);

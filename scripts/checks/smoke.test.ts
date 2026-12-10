@@ -141,7 +141,7 @@ describe('the smoke test', () => {
       return { listen: (_port: number, _host: string, done: () => void) => done(), address: () => ({ port: 9333 }), close: stationClosed };
     }) as never);
     spawn = vi.spyOn(childProcess, 'spawn').mockImplementation((() => child) as never);
-    spawnSync = vi.spyOn(childProcess, 'spawnSync').mockImplementation((() => ({ stdout: 'ok   sqlite3\n', stderr: '' })) as never);
+    spawnSync = vi.spyOn(childProcess, 'spawnSync').mockImplementation((() => ({ stdout: 'ok   sharp\n', stderr: '' })) as never);
     vi.stubGlobal('WebSocket', FakeSocket);
     vi.stubGlobal(
       'fetch',
@@ -294,7 +294,7 @@ describe('the smoke test', () => {
 
       const output = errors.join('\n');
       expect(output).toContain('The app exited with 3 before a window opened');
-      expect(output).toContain('Packaged dependencies:\nok   sqlite3');
+      expect(output).toContain('Packaged dependencies:\nok   sharp');
       expect(output).toContain('Log of the app:\nline one\nline two');
       expect(process.exitCode).toBe(1);
     });

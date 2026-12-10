@@ -1,4 +1,4 @@
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { deletePlaylist, getImportedPlaylists, getPlaylists, unlinkPlaylists } from '../../../repositories/playlist-repository';
 import { getTrackListByPaths } from '../../../repositories/library-repository';
 import normalizePath from '../../../utils/normalize-path';

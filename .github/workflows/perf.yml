@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: ./.github/actions/install-dependencies
+      - run: npm ci
       - uses: ./.github/actions/restore-ffmpeg
         with:
           platform: ${{ matrix.platform }}

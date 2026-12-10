@@ -1,5 +1,5 @@
 import path from 'path';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { WebContents } from 'electron';
 import type { Folder } from '@shared/types/library';
 import { getFolders, hasTracksInside } from '../../repositories/library-repository';

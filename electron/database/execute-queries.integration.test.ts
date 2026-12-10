@@ -1,6 +1,6 @@
 // Needs the real database: what SQLite answers and refuses for a list of statements
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import executeQueries from './execute-queries';
 import { createTestDatabase } from '../test-database';
 

@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: ./.github/actions/install-dependencies
+      - run: npm ci
       # the transformed modules of Vitest and the results of ESLint, kept between runs (docs/development/ci.md)
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -90,11 +90,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # the prebuilt sqlite3 is linked against glibc 2.38, Ubuntu 22.04 has 2.35
-      - name: Compile the native modules
-        if: startsWith(matrix.os, 'ubuntu-22.04')
-        run: echo "npm_config_build_from_source=true" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/install-dependencies
+      - run: npm ci
       # the transformed modules of Vitest, kept between runs (docs/development/ci.md)
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -192,7 +188,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: ./.github/actions/install-dependencies
+      - run: npm ci
       - uses: ./.github/actions/restore-ffmpeg
         with:
           platform: linux
@@ -233,7 +229,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: ./.github/actions/install-dependencies
+      - run: npm ci
       - uses: ./.github/actions/restore-ffmpeg
         with:
           platform: linux

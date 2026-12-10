@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import { z } from 'zod';
 import executeQuery from '../database/execute-query';
 import scanFolder from '../library/scan/scan-folder';

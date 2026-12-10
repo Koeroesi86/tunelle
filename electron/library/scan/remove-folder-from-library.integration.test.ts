@@ -2,7 +2,7 @@
 import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import type { Database } from 'sqlite3';
+import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Track } from '@shared/types/library';
 import addTrack from './add-track';
 import { getFolders, getLibrary, saveFolders } from '../../repositories/library-repository';
