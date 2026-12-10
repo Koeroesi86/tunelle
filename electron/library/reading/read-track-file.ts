@@ -1,5 +1,5 @@
 import { parseFile } from 'music-metadata';
-import type { IAudioMetadata, IPicture } from 'music-metadata';
+import type { IAudioMetadata, ICommonTagsResult, IPicture } from 'music-metadata';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -79,21 +79,25 @@ const parsePicture = (picture: IPicture, album: string, appDataPath: string): st
 
 /** What a track is made of: the tags and the format of a file, which a Wave64 or RF64 file has only in part */
 interface ReadMeta {
-  common: Partial<IAudioMetadata['common']>;
+  common: Partial<ICommonTagsResult>;
   format: ReadFormat & Pick<IAudioMetadata['format'], 'duration'>;
   native: IAudioMetadata['native'];
 }
 
+/** The display credit of the tags, or the list joined as `A & B` and `A, B & C`, which is what `music-metadata` 12 gave for several artists */
+const toCredit = (credit: string | undefined, list: string[] | undefined) =>
+  credit || (list && list.length > 2 ? `${list.slice(0, -1).join(', ')} & ${list.at(-1)}` : list?.join(' & ')) || '';
+
 const transformMeta = ({ common: metadata, format, native }: ReadMeta, fileName: string, appDataPath: string): Track => ({
   path: normalizePath(fileName),
-  artist: metadata.artist || '',
-  albumArtist: metadata.albumartist || '',
+  artist: toCredit(metadata.artist, metadata.artists),
+  albumArtist: toCredit(metadata.albumArtist, metadata.albumArtists),
   album: metadata.album ? `${metadata.album}` : '',
   title: metadata.title || '',
   year: metadata.year || '',
-  track: (metadata.track && metadata.track.no) || '',
-  disk: (metadata.disk && metadata.disk.no) || '',
-  genre: (metadata.genre && metadata.genre[0]) || '',
+  track: metadata.trackNumber || '',
+  disk: metadata.discNumber || '',
+  genre: metadata.genres?.[0] || '',
   picture: metadata.picture && metadata.picture[0] ? parsePicture(metadata.picture[0], metadata.album || '', appDataPath) : null,
   duration: format.duration ?? null,
   ...readAudioFormat(format),

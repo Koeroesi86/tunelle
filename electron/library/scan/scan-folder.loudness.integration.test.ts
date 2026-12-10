@@ -44,9 +44,9 @@ describe('scanFolder loudness', () => {
   it('stores the ReplayGain of a file', async () => {
     parsed.mockResolvedValue(
       meta({
-        replaygain_track_gain: { dB: -6.5, ratio: 0.22 },
-        replaygain_album_gain: { dB: -8, ratio: 0.16 },
-        replaygain_track_peak: { dB: -1, ratio: 0.9 },
+        replayGainTrackGain: { dB: -6.5, ratio: 0.22 },
+        replayGainAlbumGain: { dB: -8, ratio: 0.16 },
+        replayGainTrackPeak: { dB: -1, ratio: 0.9 },
       }) as never
     );
 
@@ -60,7 +60,7 @@ describe('scanFolder loudness', () => {
     await scanFolder(root, sender);
     // a row of an older app has not kept the file stat, so its file is read again
     await executeQuery(database, { query: 'UPDATE library SET fileModified = NULL, fileSize = NULL', variables: [] });
-    parsed.mockResolvedValue(meta({ replaygain_track_gain: { dB: -3, ratio: 0.7 } }) as never);
+    parsed.mockResolvedValue(meta({ replayGainTrackGain: { dB: -3, ratio: 0.7 } }) as never);
 
     await scanFolder(root, sender);
 

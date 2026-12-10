@@ -27,7 +27,7 @@ describe('generate-dsd-fixtures', () => {
         parseBuffer(Buffer.from(memoryFs.sync.readFileSync(`/dsd/${name}`)), { mimeType: index === 0 ? 'audio/x-dsf' : 'audio/x-dff' })
       )
     );
-    expect(dsf.common).toMatchObject({ title: 'Concert A', artist: 'The Sine Waves', album: 'Lossless DSD', track: { no: 1 } });
+    expect(dsf.common).toMatchObject({ title: 'Concert A', artist: 'The Sine Waves', album: 'Lossless DSD', trackNumber: 1 });
     expect(dff.common).toMatchObject({ title: 'Octave Up', album: 'Lossless DSD' });
     expect(dsf.format).toMatchObject({ sampleRate: 2822400, numberOfChannels: 1 });
     expect(dsf.format.duration).toBeCloseTo(3, 1);

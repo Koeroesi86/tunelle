@@ -94,11 +94,11 @@ const readOne = async (path: string, parse: ParseFile): Promise<Sample> => {
     title: common.title ?? '',
     artist: common.artist ?? '',
     album: common.album ?? '',
-    albumArtist: common.albumartist ?? '',
-    genre: common.genre?.[0] ?? '',
+    albumArtist: common.albumArtist ?? '',
+    genre: common.genres?.[0] ?? '',
     year: `${common.year ?? ''}`,
-    trackNumber: common.track?.no ?? 0,
-    discNumber: common.disk?.no ?? 0,
+    trackNumber: common.trackNumber ?? 0,
+    discNumber: common.discNumber ?? 0,
     replayGain: comments.some(({ id }) => /replaygain/i.test(id)),
   };
 };

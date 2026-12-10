@@ -24,7 +24,7 @@ describe('generate-dst-fixtures', () => {
     expect(memoryFs.sync.readdirSync('/dst')).toEqual(['1-concert-a.dff', '2-octave-up.dff']);
     const [first, second] = ['1-concert-a.dff', '2-octave-up.dff'].map((name) => Buffer.from(memoryFs.sync.readFileSync(`/dst/${name}`)));
     const metadata = await parseBuffer(first, { mimeType: 'audio/x-dff' });
-    expect(metadata.common).toMatchObject({ title: 'Concert A', artist: 'The Sine Waves', album: 'Lossless DST', track: { no: 1 } });
+    expect(metadata.common).toMatchObject({ title: 'Concert A', artist: 'The Sine Waves', album: 'Lossless DST', trackNumber: 1 });
     expect(metadata.format).toMatchObject({ codec: 'DST (DST Encoded)', sampleRate: 2822400, numberOfChannels: 1 });
     expect(first.toString('latin1').split('DSTF')).toHaveLength(226);
     // the first bit of a frame says that it is coded

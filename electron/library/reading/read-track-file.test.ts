@@ -196,9 +196,20 @@ describe('readTrackFile raw AC-3', () => {
     vi.clearAllMocks();
   });
 
+  it.each<[{ artist?: string; artists?: string[] }, string]>([
+    [{ artist: 'A feat. B', artists: ['A', 'B'] }, 'A feat. B'],
+    [{ artists: ['A', 'B'] }, 'A & B'],
+    [{ artists: ['A', 'B', 'C'] }, 'A, B & C'],
+    [{}, ''],
+  ])('reads the artist of %j as %j', async (common, artist) => {
+    const probed = { common: { ...common, albumArtist: common.artist, albumArtists: common.artists }, format: { codec: 'AC-3', duration: 1, lossless: false } };
+
+    await expect(readTrackFile('/music/a.ac3', '/user-data', probed)).resolves.toMatchObject({ artist, albumArtist: artist });
+  });
+
   it('takes the format that ffprobe read, and does not read the file with music-metadata', async () => {
     const probed = {
-      common: { title: 'Tone', year: 2020, track: { no: 3, of: null } },
+      common: { title: 'Tone', year: 2020, trackNumber: 3 },
       format: { codec: 'E-AC-3', sampleRate: 48000, bitrate: 192000, duration: 1.5, lossless: false },
     };
 

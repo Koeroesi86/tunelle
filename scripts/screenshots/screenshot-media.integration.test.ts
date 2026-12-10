@@ -46,7 +46,7 @@ describe('writeFlac', () => {
       16,
       167,
     ]);
-    expect([common.title, common.artist, common.album, common.track.no, common.year]).toEqual([
+    expect([common.title, common.artist, common.album, common.trackNumber, common.year]).toEqual([
       'Aurora Drift',
       'Northern Lights Orchestra',
       'Winter Signals',
