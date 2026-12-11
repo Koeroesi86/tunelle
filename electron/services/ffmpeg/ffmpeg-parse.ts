@@ -1,7 +1,7 @@
 /** The libavcodec version that FFmpeg 6.1 has (Ubuntu 24.04): read from the library, so that a nightly build counts */
 const minimumLibavcodec = { major: 60, minor: 31 };
 
-export interface FfmpegVersion {
+interface FfmpegVersion {
   /** The number that `-version` names, or the first word of a build that has none */
   version: string;
   libavcodec: { major: number; minor: number } | undefined;

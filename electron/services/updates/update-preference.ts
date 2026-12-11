@@ -11,7 +11,7 @@ const preferenceSchema = z
   .object({ automatic: z.boolean().catch(true), allowMetered: z.boolean().catch(false) })
   .catch({ automatic: true, allowMetered: false });
 
-export type UpdatePreference = z.infer<typeof preferenceSchema>;
+type UpdatePreference = z.infer<typeof preferenceSchema>;
 
 /** What the user chose about the updates, the defaults also when the file is missing or unreadable */
 export const readUpdatePreference = (folder: string): UpdatePreference => {

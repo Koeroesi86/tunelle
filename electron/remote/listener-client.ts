@@ -29,7 +29,7 @@ export interface Contact {
 }
 
 const requestAnswerSchema = z.object({ status: z.string(), secret: z.string().optional() });
-export type RequestAnswer = z.infer<typeof requestAnswerSchema>;
+type RequestAnswer = z.infer<typeof requestAnswerSchema>;
 
 const pem = (der: Buffer) => `-----BEGIN CERTIFICATE-----\n${der.toString('base64').replace(/(.{64})/g, '$1\n')}\n-----END CERTIFICATE-----\n`;
 
@@ -96,7 +96,7 @@ const parsed = <T>(schema: z.ZodType<T>, json: string) => {
   }
 };
 
-export interface HostEvents {
+interface HostEvents {
   onSnapshot: (snapshot: NowPlaying) => void;
   /** What this device may control, sent when the stream opens and each time the host changes it */
   onControls: (controls: Control[]) => void;

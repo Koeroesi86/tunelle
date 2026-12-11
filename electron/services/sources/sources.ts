@@ -10,7 +10,7 @@ const clientFactories = { subsonic: createSubsonicClient, jellyfin: createJellyf
 const createClient = (server: SourceServer, password: string, userAgent: string) => clientFactories[server.kind](server, password, userAgent);
 
 /** A page of everything a server has of a kind, in an order. A client that has it lists in `sourceCapabilities` of its kind which sections and orders it answers */
-export type SourceLibrary = (kind: LibraryKind, sort: LibrarySort, start: number, size: number) => Promise<SourcePage>;
+type SourceLibrary = (kind: LibraryKind, sort: LibrarySort, start: number, size: number) => Promise<SourcePage>;
 
 /** The calls of one server, whatever its kind: every client answers the same, and one that has a library lists it in pages besides */
 export type SourceClient = ReturnType<typeof createClient> & { library?: SourceLibrary };

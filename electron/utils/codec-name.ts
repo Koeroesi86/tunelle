@@ -37,7 +37,7 @@ export const toCodecName = (given: string | null | undefined) => {
 
 export const isAmbiguousContainer = (codec: string | null) => containers.includes(codec ?? '');
 
-export interface ProbedStream {
+interface ProbedStream {
   codec: string;
   container: string;
   sampleFormat: string;

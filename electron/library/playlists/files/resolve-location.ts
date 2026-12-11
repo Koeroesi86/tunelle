@@ -2,7 +2,7 @@ import path from 'path';
 import normalizePath from '../../../utils/normalize-path';
 import { decodePercent } from './decode-percent';
 
-export type ResolvedLocation = { kind: 'file'; path: string } | { kind: 'stream' };
+type ResolvedLocation = { kind: 'file'; path: string } | { kind: 'stream' };
 
 const schemePattern = /^[a-z][a-z0-9+.-]+:\/\//i;
 /** posix.normalize takes `//host/share` for `/host/share`, and a network share keeps its two slashes */

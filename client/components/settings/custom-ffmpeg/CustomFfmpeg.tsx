@@ -6,7 +6,7 @@ import { customFfmpegId } from './custom-ffmpeg-id';
 import style from './CustomFfmpeg.scss';
 
 /** The custom ffmpeg: the chosen program and whether it is used, what it adds, and what fell back or failed since it was chosen. See docs/app/custom-ffmpeg.md */
-export interface CustomFfmpegProps {
+interface CustomFfmpegProps {
   status: FfmpegStatus | undefined;
   detected: DetectedFfmpeg[] | undefined;
   /** The search could not look at the host: the command that allows it */

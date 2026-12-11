@@ -9,7 +9,7 @@ import { artistPhotosRowSchema } from '../../schemas/database/artist-photos';
 import { toSortKey } from '../../database/sort-key';
 import { z } from 'zod';
 
-export interface ArtistName {
+interface ArtistName {
   /** The name as the library compares it */
   key: string;
   name: string;

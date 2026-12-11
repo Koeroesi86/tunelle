@@ -7,7 +7,7 @@ const objectPath = '/org/mpris/MediaPlayer2';
 const noTrack = '/org/mpris/MediaPlayer2/TrackList/NoTrack';
 const microseconds = 1_000_000;
 
-export interface MprisTrack {
+interface MprisTrack {
   title: string;
   artist: string;
   album: string;
@@ -83,7 +83,7 @@ type Typed = [string, string | number | string[]];
 /** What a client reads: a number or text, or the metadata as pairs of a key and a typed value */
 type PropertyValue = string | number | boolean | Array<[string, Typed]>;
 
-export interface PlayerSignals {
+interface PlayerSignals {
   propertiesChanged: (changed: Record<string, PropertyValue>) => void;
   seeked: (position: number) => void;
 }

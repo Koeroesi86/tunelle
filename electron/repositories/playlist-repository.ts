@@ -130,7 +130,7 @@ export const getImportedPlaylists = (database: Database) =>
 export const getPlaylistNames = (database: Database) =>
   executeQuery(database, { query: `SELECT id, name FROM playlists`, variables: [] }, playlistRowSchema).then((rows) => rows.map(({ name }) => name));
 
-export interface PlaylistSource {
+interface PlaylistSource {
   path: string;
   checksum: string;
   modified: number;

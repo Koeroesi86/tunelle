@@ -16,7 +16,7 @@ const stateSchema = z
   })
   .catch({ path: undefined, host: false, records: [], useRuntime: true });
 
-export type FfmpegState = z.infer<typeof stateSchema>;
+type FfmpegState = z.infer<typeof stateSchema>;
 
 const getFile = () => resolve(global._appDataPath, './custom-ffmpeg.json');
 

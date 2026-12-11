@@ -50,7 +50,7 @@ const trackToMeasureRowSchema = libraryRowSchema.pick({ path: true, duration: tr
 export type TrackToMeasure = z.output<typeof trackToMeasureRowSchema>;
 
 /** What a stored row has to match to count: the version of the analysis, and for a failure the version of the app too */
-export interface LoudnessVersions {
+interface LoudnessVersions {
   analysisVersion: number;
   appVersion: string;
   /** The codecs that no decoder plays: their tracks are not measured and count nowhere, as a failure would be stored for nothing a decoder appearing could not fix */

@@ -25,7 +25,7 @@ export interface HostState extends HostSettings {
   error?: string;
 }
 
-export type DeviceAction = 'approve' | 'deny' | 'revoke' | 'block' | 'disconnect';
+type DeviceAction = 'approve' | 'deny' | 'revoke' | 'block' | 'disconnect';
 
 /** AccessControl that tells the page when a request starts to wait, so no timer is needed */
 class ObservedAccess extends AccessControl {

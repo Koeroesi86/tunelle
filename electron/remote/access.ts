@@ -20,7 +20,7 @@ const connectRequestSchema = z.object({
   deviceName: z.string().max(MAX_NAME_LENGTH).transform(plain).pipe(z.string().min(1)),
   note: z.string().max(MAX_NOTE_LENGTH).transform(plain).default(''),
 });
-export type ConnectRequest = z.infer<typeof connectRequestSchema>;
+type ConnectRequest = z.infer<typeof connectRequestSchema>;
 
 const storedDeviceSchema = z.object({
   id: z.uuid(),
@@ -36,9 +36,9 @@ export interface PendingRequest extends ConnectRequest {
   at: number;
 }
 
-export type AuthorizeResult = { status: 'ok'; device: StoredDevice } | { status: 'unauthorized' } | { status: 'rate-limited' };
+type AuthorizeResult = { status: 'ok'; device: StoredDevice } | { status: 'unauthorized' } | { status: 'rate-limited' };
 
-export type RequestResult =
+type RequestResult =
   | { status: 'pending' }
   | { status: 'approved'; secret?: string }
   | { status: 'invalid' }
