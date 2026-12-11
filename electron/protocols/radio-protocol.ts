@@ -6,8 +6,10 @@ import { stationUuidSchema } from '../schemas/routes';
 /** A player that left the station did not see it fail */
 const reportFailure = (uuid: string, error: unknown, signal: AbortSignal, { onFailure }: RadioStreamDeps) => {
   if (signal.aborted) return;
-  console.warn(`The station ${uuid} did not start: ${errorMessage(error)}`);
-  onFailure(uuid, errorMessage(error));
+  const reason = errorMessage(error);
+  // the reason can carry text of the station: a line break in it would pass for a line of the log
+  console.warn(`The station ${uuid.replace(/[\r\n]/g, '')} did not start: ${reason.replace(/[\r\n]/g, ' ')}`);
+  onFailure(uuid, reason);
 };
 
 /** Plays a station: the audio as it arrives without the ICY metadata, and the connection to the station closes when the player cancels or aborts the request */

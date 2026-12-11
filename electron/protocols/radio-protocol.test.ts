@@ -45,6 +45,15 @@ describe('serveRadio', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('The stream answered 404'));
   });
 
+  it('keeps a line break of the reason out of the log', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(openRadioStream).mockRejectedValue(new Error('bad\nThe station forged did not start'));
+
+    await serveRadio('abc-1', new AbortController().signal, deps);
+
+    expect(warn.mock.lastCall?.[0]).not.toMatch(/[\r\n]/);
+  });
+
   it('does not report a station as failed when the player left it', async () => {
     deps.onFailure.mockClear();
     vi.mocked(openRadioStream).mockRejectedValue(new Error('aborted'));
