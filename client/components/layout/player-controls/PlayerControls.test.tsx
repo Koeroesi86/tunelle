@@ -56,6 +56,17 @@ describe('PlayerControls', () => {
     expect(screen.getByRole('alert').textContent).toBe('');
   });
 
+  it('shows why a station did not start, and says it in the alert', () => {
+    const station = toRadioTrack({ uuid: 'u9', name: 'Jazz FM', country: '', tags: [], codec: 'MP3', bitrate: 128 });
+    const { props, rerender } = renderControls(0.5, station);
+
+    rerender(<PlayerControls {...props} streamError="The stream answered 404" />);
+    act(() => props.addPlayFailureListener.mock.calls[0][0]());
+
+    expect(screen.getAllByText('The station did not play: The stream answered 404')).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toBe('The station did not play: The stream answered 404');
+  });
+
   it('shows the format of a station', () => {
     renderControls(0.5, toRadioTrack({ uuid: 'u1', name: 'Jazz FM', country: '', tags: [], codec: 'MP3', bitrate: 128 }));
 

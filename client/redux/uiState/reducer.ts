@@ -64,6 +64,7 @@ const initialState: UiState = {
   streamTitle: null,
   streamArt: null,
   streamSampleRate: null,
+  streamError: null,
   launcher: { available: false, enabled: false, offered: false, external: false },
   remoteHost: undefined,
   remoteListener: undefined,
@@ -169,7 +170,7 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         nowPlaying: state.nowPlaying.filter(kept),
         played: state.played.filter(kept),
         playNext: state.playNext.filter((path) => !isInside(path, action.payload.path)),
-        ...(stops && { currentSong: null, currentTime: 0, isPlaying: false, streamTitle: null, streamArt: null, streamSampleRate: null }),
+        ...(stops && { currentSong: null, currentTime: 0, isPlaying: false, streamTitle: null, streamArt: null, streamSampleRate: null, streamError: null }),
       };
     }
     case 'SET_TRACK_SORT':
@@ -275,6 +276,7 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         streamTitle: null,
         streamArt: null,
         streamSampleRate: null,
+        streamError: null,
         awaitedAlbum: undefined,
       };
     // the tracks go right after the song that plays and after the ones that were put next before, in the order they come, and
@@ -336,6 +338,7 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
         streamTitle: null,
         streamArt: null,
         streamSampleRate: null,
+        streamError: null,
         playNext: state.playNext.filter((path) => path !== action.payload.track?.path),
       };
     case 'SET_VOLUME':
@@ -383,12 +386,16 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
       const { uuid, title } = action.payload;
       const isCurrent = state.currentSong && radioUuidOf(state.currentSong.path) === uuid;
       // the art stays until the art of the new song arrives (or the answer that there is none), so the cover is never empty in between
-      return isCurrent && title !== state.streamTitle ? { ...state, streamTitle: title } : state;
+      return isCurrent && title !== state.streamTitle ? { ...state, streamTitle: title, streamError: null } : state;
     }
     case 'RADIO_STREAM_RATE': {
       const { uuid, sampleRate } = action.payload;
       const isCurrent = state.currentSong && radioUuidOf(state.currentSong.path) === uuid;
-      return isCurrent && sampleRate !== state.streamSampleRate ? { ...state, streamSampleRate: sampleRate } : state;
+      return isCurrent && (sampleRate !== state.streamSampleRate || state.streamError) ? { ...state, streamSampleRate: sampleRate, streamError: null } : state;
+    }
+    case 'RADIO_STREAM_FAILED': {
+      const { uuid, error } = action.payload;
+      return state.currentSong && radioUuidOf(state.currentSong.path) === uuid ? { ...state, streamError: error } : state;
     }
     case 'RADIO_STREAM_ART': {
       const { uuid, title, art } = action.payload;

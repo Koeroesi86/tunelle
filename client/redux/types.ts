@@ -103,6 +103,8 @@ export interface UiState extends PersistedSettings {
   streamArt: string | null;
   /** The sample rate of the audio of the current radio station, found in its stream; null until it is */
   streamSampleRate: number | null;
+  /** Why the current radio station did not start, as the main process found it; null while it plays */
+  streamError: string | null;
   cutShort?: { path: string };
   /** Whether the app can add itself to the application menu (from an AppImage on Linux), and whether it did, and whether the user was asked */
   launcher: { available: boolean; enabled: boolean; offered: boolean; external: boolean };
@@ -201,6 +203,7 @@ export type AppAction =
   | PayloadAction<'PLAY_RADIO_STATION', { station: RadioStation }>
   | PayloadAction<'RADIO_STREAM_TITLE', { uuid: string; title: string }>
   | PayloadAction<'RADIO_STREAM_RATE', { uuid: string; sampleRate: number }>
+  | PayloadAction<'RADIO_STREAM_FAILED', { uuid: string; error: string }>
   | PayloadAction<'TRACK_CUT_SHORT', { path: string }>
   /** Asks which of these tracks and albums are gone from their source; only the items of the Internet Archive are asked about */
   | PayloadAction<'CHECK_SOURCE_ITEMS', { paths: string[] }>

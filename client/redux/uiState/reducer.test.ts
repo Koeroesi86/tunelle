@@ -700,6 +700,18 @@ describe('uiState reducer', () => {
       expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'abc', sampleRate: 44100 } }, playing).streamSampleRate).toBe(44100);
     });
 
+    it('keeps why the station that plays did not start, and drops it when the stream plays', () => {
+      const failed = run({ type: 'RADIO_STREAM_FAILED', payload: { uuid: 'abc', error: 'The stream answered 404' } }, playing);
+
+      expect(failed.streamError).toBe('The stream answered 404');
+      expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'abc', sampleRate: 44100 } }, failed).streamError).toBeNull();
+      expect(run({ type: 'PLAY_TRACK', payload: { track: track('/music/a.flac') } }, failed).streamError).toBeNull();
+    });
+
+    it('ignores the failure of a station that is not playing', () => {
+      expect(run({ type: 'RADIO_STREAM_FAILED', payload: { uuid: 'other', error: 'x' } }, playing)).toBe(playing);
+    });
+
     it('ignores the sample rate of a station that is not playing', () => {
       expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'other', sampleRate: 44100 } }, playing)).toBe(playing);
     });

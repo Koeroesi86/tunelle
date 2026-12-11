@@ -13,6 +13,8 @@ export interface RadioStreamDeps {
   onTitle: (uuid: string, title: string, streamUrl?: string) => void;
   /** The sample rate of the audio of a station, found in the start of its stream */
   onSampleRate: (uuid: string, sampleRate: number) => void;
+  /** Why a station did not start, for the player to show */
+  onFailure: (uuid: string, error: string) => void;
 }
 
 const maxRedirects = 5;

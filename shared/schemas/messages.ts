@@ -57,6 +57,7 @@ export const messageSchemas = {
   RADIO_OPTIONS_LOADED: z.object({ kind: radioOptionKindSchema, options: z.array(radioOptionSchema) }),
   RADIO_STREAM_TITLE: radioStreamSchema.extend({ title: z.string() }),
   RADIO_STREAM_RATE: radioStreamSchema.extend({ sampleRate: z.number() }),
+  RADIO_STREAM_FAILED: radioStreamSchema.extend({ error: z.string() }),
   RADIO_STREAM_ART: radioStreamSchema.extend({ title: z.string(), art: z.string().optional() }),
   SOURCE_SERVERS_LOADED: z.object({ servers: z.array(sourceServerInfoSchema) }),
   SOURCE_SERVER_FAILED: sourceServerFailedSchema,

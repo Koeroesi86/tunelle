@@ -29,7 +29,7 @@ const read = async (stream: Readable) => {
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks).toString();
 };
-const deps = () => ({ resolveStream: vi.fn().mockResolvedValue('http://station.example/live'), onTitle: vi.fn(), onSampleRate: vi.fn() });
+const deps = () => ({ resolveStream: vi.fn().mockResolvedValue('http://station.example/live'), onTitle: vi.fn(), onSampleRate: vi.fn(), onFailure: vi.fn() });
 
 /** A Layer III frame of 128 kbit/s at 44.1 kHz, twice, which names the stream MP3 */
 const mp3 = Buffer.concat([0, 1].map(() => Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)])));

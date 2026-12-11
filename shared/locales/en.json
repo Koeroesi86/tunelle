@@ -179,6 +179,7 @@
   "theme.reset": "Reset",
   "a11y.skipToPlayer": "Skip to the player controls",
   "player.none": "None",
+  "player.streamFailed": "The station did not play: {error}",
   "player.previous": "Previous",
   "player.play": "Play",
   "player.playOf": "Play {title}",
