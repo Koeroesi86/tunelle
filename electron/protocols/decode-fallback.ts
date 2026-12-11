@@ -4,7 +4,7 @@ import { type Decoder } from './ffmpeg-program';
 import { decodersFor } from './decoders-for-codec';
 
 /** What a decode names for the records of the settings: the codec and the file, or the radio station */
-export interface DecodeSubject {
+interface DecodeSubject {
   codec: string | null;
   track: string;
 }

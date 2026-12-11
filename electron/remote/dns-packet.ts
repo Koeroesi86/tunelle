@@ -19,7 +19,7 @@ export type DecodedRecord = { name: string; ttl: number } & (
   | { kind: 'a'; address: string }
 );
 
-export interface DecodedMessage {
+interface DecodedMessage {
   questions: { name: string; type: number }[];
   records: DecodedRecord[];
 }

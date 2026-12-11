@@ -9,7 +9,7 @@ import { useMediaSession, useMediaSessionActions } from './use-media-session';
 import { useMpris, useMprisCommands } from './use-mpris';
 import { useRemoteHost } from './use-remote-host';
 
-export interface PlayerIntegrationsProps {
+interface PlayerIntegrationsProps {
   currentSong: Track | null;
   upNext: Track | null;
   streamTitle: string | null;

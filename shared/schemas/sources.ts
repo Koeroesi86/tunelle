@@ -14,7 +14,7 @@ export type LibraryKind = z.infer<typeof libraryKindSchema>;
 export type LibrarySort = z.infer<typeof librarySortSchema>;
 
 /** The parts of the local navigation a kind of server can show beside its drill down: only the sections and orders it lists are offered, an empty one has no library. See docs/app/sources.md */
-export interface SourceCapabilities {
+interface SourceCapabilities {
   library?: { sections: readonly LibraryKind[]; sorts: readonly LibrarySort[] };
 }
 

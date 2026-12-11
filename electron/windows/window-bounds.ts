@@ -1,7 +1,7 @@
 import { screen } from 'electron';
 import type { Rectangle } from 'electron';
 
-export interface WindowBounds {
+interface WindowBounds {
   x?: number;
   y?: number;
   width: number;

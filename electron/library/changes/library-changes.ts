@@ -5,7 +5,7 @@ import { getSettings } from '../../repositories/settings-repository';
 import { getMainTranslator } from '../../language';
 import { backgroundQueue, scanKind } from '../tasks/background-queue';
 
-export interface LibraryChange {
+interface LibraryChange {
   added?: number;
   updated?: number;
   removed?: number;

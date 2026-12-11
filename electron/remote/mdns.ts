@@ -32,7 +32,7 @@ const PRUNE_INTERVAL = 10_000;
 /** The instance name of a host with this id, which the host leaves out of its own list */
 const instanceName = (id: string) => `tunelle-${id}`;
 
-export interface Advertisement {
+interface Advertisement {
   /** What makes the instance name of this host differ from another one called the same */
   id: string;
   name: string;

@@ -5,7 +5,7 @@ import { isAppAction } from '../types';
 import { markListsStale, noSourceLists, storeAnswer, showList } from './lists';
 import type { SourceLists } from './lists';
 
-export interface SourcesState extends SourceServersState {
+interface SourcesState extends SourceServersState {
   /** The failures of the browses by their request */
   browsed: SourceBrowsed;
   /** The answers as the lists of the library views */

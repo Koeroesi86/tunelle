@@ -19,7 +19,7 @@ export interface HostServer {
   close: () => Promise<void>;
 }
 
-export interface HostOptions {
+interface HostOptions {
   identity: HostIdentity;
   access: AccessControl;
   /** 0 picks a free port */

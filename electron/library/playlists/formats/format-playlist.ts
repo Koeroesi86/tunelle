@@ -12,7 +12,7 @@ export interface ExportEntry {
   duration?: number;
 }
 
-export interface ExportPlaylist {
+interface ExportPlaylist {
   name: string;
   /** The folder of the file that is written, with forward slashes */
   folder: string;
