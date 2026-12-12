@@ -70,7 +70,7 @@ describe('the streaming decode of radio stations and server tracks', () => {
   let live: http.ServerResponse | undefined;
   const resolved = (uuid: string) => Promise.resolve(`${stationUrl}${uuid}`);
   const radio = (name: string, signal = new AbortController().signal) =>
-    serveRadio('abc', signal, { resolveStream: () => resolved(name), onTitle: vi.fn(), onSampleRate: rates });
+    serveRadio('abc', signal, { resolveStream: () => resolved(name), onTitle: vi.fn(), onSampleRate: rates, onFailure: vi.fn() });
   const rates = vi.fn();
 
   beforeAll(async () => {

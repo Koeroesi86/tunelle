@@ -1,6 +1,16 @@
 import { openRadioStream } from './radio-proxy';
 import type { RadioStreamDeps } from './radio-proxy';
+import { errorMessage } from '@shared/utils/error-message';
 import { stationUuidSchema } from '../schemas/routes';
+
+/** A player that left the station did not see it fail */
+const reportFailure = (uuid: string, error: unknown, signal: AbortSignal, { onFailure }: RadioStreamDeps) => {
+  if (signal.aborted) return;
+  const reason = errorMessage(error);
+  // the reason can carry text of the station: a line break in it would pass for a line of the log
+  console.warn(`The station ${uuid.replace(/[\r\n]/g, '')} did not start: ${reason.replace(/[\r\n]/g, ' ')}`);
+  onFailure(uuid, reason);
+};
 
 /** Plays a station: the audio as it arrives without the ICY metadata, and the connection to the station closes when the player cancels or aborts the request */
 export const serveRadio = async (uuid: string, signal: AbortSignal, deps: RadioStreamDeps) => {
@@ -22,9 +32,10 @@ export const serveRadio = async (uuid: string, signal: AbortSignal, deps: RadioS
     });
 
     return new Response(body, { headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store' } });
-  } catch {
+  } catch (error) {
     // a failed start has no body whose cancel would close the connection
     abort.abort();
+    reportFailure(uuid, error, signal, deps);
     return new Response(undefined, { status: 502 });
   }
 };

@@ -54,6 +54,7 @@ describe('files with unusual names', () => {
         resolveStream: () => Promise.reject(new Error('no radio')),
         onTitle: () => {},
         onSampleRate: () => {},
+        onFailure: () => {},
         getLogo: async () => undefined,
         getArt: () => undefined,
       },

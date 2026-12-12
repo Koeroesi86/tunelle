@@ -20,6 +20,7 @@ const mapState = (state: RootState) => ({
   hostName: hostNameOf(state.uiState),
   streamTitle: state.uiState.streamTitle,
   streamArt: state.uiState.streamArt,
+  streamError: state.uiState.streamError,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({

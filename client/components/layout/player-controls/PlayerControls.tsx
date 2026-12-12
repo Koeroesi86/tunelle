@@ -38,6 +38,7 @@ interface PlayerControlsProps {
   followTrack: (track: Track) => void;
   leaveRemoteHost: () => void;
   streamTitle: string | null;
+  streamError?: string | null;
   streamArt: string | null;
   currentTime: number;
   volume: number;
@@ -89,8 +90,9 @@ const TrackDetails = ({
   currentSong,
   streamTitle,
   streamArt,
+  streamError,
   openNowPlaying,
-}: Pick<PlayerControlsProps, 'currentSong' | 'streamTitle' | 'streamArt' | 'openNowPlaying'>) => {
+}: Pick<PlayerControlsProps, 'currentSong' | 'streamTitle' | 'streamArt' | 'streamError' | 'openNowPlaying'>) => {
   const { t } = useTranslation();
   const shown = currentSong ? toNowPlaying(currentSong, streamTitle, streamArt) : undefined;
   const resolveUrl = useResolveUrl();
@@ -103,6 +105,7 @@ const TrackDetails = ({
         <div className={style.title}>{shown ? shown.track.title : t('player.none')}</div>
         <div className={style.album}>{shown ? shown.track.album : t('player.none')}</div>
         <div className={style.artist}>{shown ? shown.track.artist : t('player.none')}</div>
+        {streamError && <div className={style.error}>{t('player.streamFailed', { error: streamError })}</div>}
         {shown && (
           <div className={style.format}>
             <AudioFormatBadge track={shown.track} />
@@ -339,9 +342,15 @@ const PlayerControls = (props: PlayerControlsProps) => {
         {shown && t('player.nowPlaying', { title: shown.track.title, artist: shown.track.artist })}
       </div>
       <div role="alert" className={style.visuallyHidden}>
-        {failed && t('player.failed')}
+        {failed && (props.streamError ? t('player.streamFailed', { error: props.streamError }) : t('player.failed'))}
       </div>
-      <TrackDetails currentSong={currentSong} streamTitle={props.streamTitle} streamArt={props.streamArt} openNowPlaying={props.openNowPlaying} />
+      <TrackDetails
+        currentSong={currentSong}
+        streamTitle={props.streamTitle}
+        streamArt={props.streamArt}
+        streamError={props.streamError}
+        openNowPlaying={props.openNowPlaying}
+      />
       <div className={style.center}>
         <TransportButtons {...props} />
         {currentSong && radioUuidOf(currentSong.path) ? (

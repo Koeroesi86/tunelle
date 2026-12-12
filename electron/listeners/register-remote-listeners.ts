@@ -24,7 +24,7 @@ import type { ListenerContext } from './listener-context';
 /** The host mode of the app (what the page asks: settings, the decision on a device, and the now playing it sends) and the listener side (pairing with a host). See docs/app/remote-access-host.md */
 const registerRemoteListeners = ({ database, windows, radio }: ListenerContext) => {
   // a listener gets the stream of the station from the host, through a connection of its own to the station; the host's player is not shared
-  const station = { resolveStream: (uuid: string) => radio.resolveStream(uuid), onTitle: () => {}, onSampleRate: () => {} };
+  const station = { resolveStream: (uuid: string) => radio.resolveStream(uuid), onTitle: () => {}, onSampleRate: () => {}, onFailure: () => {} };
   const host = createHostController(
     createHostStore(global._appDataPath),
     (state: HostState) => windows.main && sendIfAlive(windows.main.webContents, 'REMOTE_HOST_STATE', state),

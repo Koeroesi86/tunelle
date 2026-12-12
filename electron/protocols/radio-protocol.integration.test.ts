@@ -46,6 +46,7 @@ describe('serveRadio', () => {
       resolveStream: (id) => (resolved[id] ? Promise.resolve(resolved[id]) : Promise.reject(new Error('unknown station'))),
       onTitle: (id, title) => titles.push([id, title]),
       onSampleRate: (id, rate) => rates.push([id, rate]),
+      onFailure: () => undefined,
     });
 
   beforeAll(async () => {

@@ -229,6 +229,7 @@ const serveApp = () =>
       getArt: radioArt.get,
       getLogo: radioLogos.get,
       onSampleRate: (uuid, sampleRate) => windows.main?.webContents.send('RADIO_STREAM_RATE', { uuid, sampleRate }),
+      onFailure: (uuid, error) => windows.main?.webContents.send('RADIO_STREAM_FAILED', { uuid, error }),
       onTitle: (uuid, title, streamUrl) => {
         windows.main?.webContents.send('RADIO_STREAM_TITLE', { uuid, title });
         radioArt

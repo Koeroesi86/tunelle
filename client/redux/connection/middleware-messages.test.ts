@@ -51,6 +51,7 @@ const messages: { [C in Channel]: z.input<(typeof messageSchemas)[C]> } = {
   RADIO_OPTIONS_LOADED: { kind: 'codecs', options: [{ value: 'mp3', name: 'MP3', stationCount: 1 }] },
   RADIO_STREAM_TITLE: { uuid: station.uuid, title: 'A song' },
   RADIO_STREAM_RATE: { uuid: station.uuid, sampleRate: 44_100 },
+  RADIO_STREAM_FAILED: { uuid: station.uuid, error: 'The stream answered 404' },
   RADIO_STREAM_ART: { uuid: station.uuid, title: 'A song' },
   SOURCE_SERVERS_LOADED: { servers: [{ ...server, protected: true }] },
   SOURCE_SERVER_FAILED: { error: 'refused' },

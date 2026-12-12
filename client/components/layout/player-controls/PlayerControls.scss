@@ -86,6 +86,11 @@
     .format {
       margin-top: 4px;
     }
+
+    .error {
+      font-size: 11px;
+      color: var(--danger, var(--text));
+    }
   }
 
   .mainControlButtons {

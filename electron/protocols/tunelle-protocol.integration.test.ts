@@ -48,6 +48,7 @@ describe('tunelle protocol', () => {
         resolveStream: () => Promise.reject(new Error('no radio')),
         onTitle: () => {},
         onSampleRate: () => {},
+        onFailure: () => {},
         getLogo: async (uuid) => (uuid === 'abc-1' ? { type: 'image/png', data: Buffer.from('logo') } : undefined),
         getArt: (key) => (key === 'abcdef0123456789' ? { type: 'image/png', data: Buffer.from('cover') } : undefined),
       },
@@ -153,7 +154,7 @@ describe('tunelle protocol', () => {
         getDatabase: () => undefined,
         sources: { playerOf: () => Promise.resolve(undefined), archive: createServices('Tunelle/1.0').archive },
         appRoot,
-        radio: { resolveStream: () => Promise.reject(new Error('no radio')), onTitle: () => {}, onSampleRate: () => {} },
+        radio: { resolveStream: () => Promise.reject(new Error('no radio')), onTitle: () => {}, onSampleRate: () => {}, onFailure: () => {} },
       })(new Request(`tunelle://app/track?path=${encodeURIComponent(libraryFile())}`));
 
       expect(response.status).toBe(404);
