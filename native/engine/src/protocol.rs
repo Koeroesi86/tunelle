@@ -44,6 +44,8 @@ pub enum Command {
     /// The factor of the normalization of the track
     Gain { value: f64 },
     Equalizer { bands: Vec<Band> },
+    /// Asks for the `spectrum` event
+    Spectrum,
     /// Asks for the `devices` event
     Devices,
     /// Plays on this device from now on, without an `id` on the default one
@@ -71,6 +73,7 @@ pub enum Event {
     Advanced { path: String },
     Error { message: String },
     Devices { devices: Vec<DeviceInfo> },
+    Spectrum { bins: Vec<u8> },
     /// The device that was played on is gone; playing stops until `play`, after a `device` where it does not come back
     #[cfg_attr(not(feature = "device"), allow(dead_code))]
     DeviceLost,

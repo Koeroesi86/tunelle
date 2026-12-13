@@ -169,6 +169,25 @@ describe('EngineAudioComponent', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:silence');
   });
 
+  it('gives the bars the bins of the engine, asking for the next at most once a frame', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    setup();
+    send.mockClear();
+    const { analyser } = player();
+    const bins = new Uint8Array(analyser.frequencyBinCount);
+
+    analyser.getByteFrequencyData(bins);
+    emit({ event: 'spectrum', bins: [7, 8] });
+    analyser.getByteFrequencyData(bins);
+
+    expect(Array.from(bins.slice(0, 3))).toEqual([7, 8, 0]);
+    expect(sent()).toEqual([{ cmd: 'spectrum' }]);
+    vi.setSystemTime(Date.now() + 40);
+    analyser.getByteFrequencyData(bins);
+    expect(sent()).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
   const dac = { id: 'hw:1', label: 'USB DAC' };
 
   it('keeps the devices of the engine, and plays on the saved one once it is there, found by its name', () => {

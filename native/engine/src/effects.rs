@@ -1,4 +1,5 @@
 //! What is done to the samples before the output: the normalization gain and the equalizer, as the Web Audio graph does them. See docs/app/native-engine.md.
+use crate::spectrum::Spectrum;
 use serde::Deserialize;
 use std::f64::consts::{PI, SQRT_2};
 
@@ -91,11 +92,13 @@ pub struct Effects {
     history: Vec<History>,
     gain: f64,
     target: f64,
+    /// Hears the sound after the gain and before the equalizer, where the analyser of the audio context is
+    pub spectrum: Spectrum,
 }
 
 impl Effects {
     pub fn new() -> Self {
-        Effects { bands: Vec::new(), rate: 0.0, channels: 0, coefficients: Vec::new(), history: Vec::new(), gain: 1.0, target: 1.0 }
+        Effects { bands: Vec::new(), rate: 0.0, channels: 0, coefficients: Vec::new(), history: Vec::new(), gain: 1.0, target: 1.0, spectrum: Spectrum::new() }
     }
 
     /// The bands of the equalizer, in the order the sound passes them
@@ -139,8 +142,11 @@ impl Effects {
         let step = 1.0 - (-1.0 / (RAMP_SECONDS * rate)).exp();
         for frame in samples.chunks_mut(channels) {
             self.gain += (self.target - self.gain) * step;
-            for (channel, sample) in frame.iter_mut().enumerate() {
+            for sample in frame.iter_mut() {
                 *sample = (f64::from(*sample) * self.gain) as f32;
+            }
+            self.spectrum.push(frame.iter().sum::<f32>() / channels as f32);
+            for (channel, sample) in frame.iter_mut().enumerate() {
                 for (band, coefficients) in self.coefficients.iter().enumerate() {
                     *sample = self.history[band * channels + channel].next(coefficients, f64::from(*sample)) as f32;
                 }
