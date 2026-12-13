@@ -89,6 +89,27 @@ describe('serveBytes', () => {
     expect(logError).toHaveBeenCalled();
   });
 
+  it('loads a stream of no size as live, and tells nothing of a read that was ended', async () => {
+    const engine = fakeEngine();
+    let fail: (error: Error) => void = () => undefined;
+    const read = async function* (): AsyncGenerator<Buffer> {
+      yield whole;
+      await new Promise((_resolve, reject) => (fail = reject));
+    };
+    const load = new AbortController();
+    serveBytes(engine, 'station', { read }, load.signal);
+    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: 'station', live: true });
+
+    await answered(engine, 0, 100);
+    engine.need(10, 100);
+    await new Promise(setImmediate);
+    load.abort();
+    fail(new Error('the stream was destroyed'));
+    await new Promise(setImmediate);
+    expect(sent(engine)).toEqual([[0, 'abcdefghij']]);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
   it('answers nothing once the signal aborts', async () => {
     const engine = fakeEngine();
     const track = source();

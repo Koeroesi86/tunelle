@@ -3,8 +3,8 @@ import { z } from 'zod';
 // the lines of the audio engine (native/engine, see docs/app/native-engine.md): commands go to its stdin, events come from its stdout
 
 export const engineCommandSchema = z.discriminatedUnion('cmd', [
-  // with a `size` the engine asks for the bytes (`need`) in place of opening `path`
-  z.object({ cmd: z.literal('load'), path: z.string(), size: z.number().int().positive().optional() }),
+  // with a `size`, or `live`, the engine asks for the bytes (`need`) in place of opening `path`
+  z.object({ cmd: z.literal('load'), path: z.string(), size: z.number().int().positive().optional(), live: z.literal(true).optional() }),
   z.object({ cmd: z.literal('play') }),
   z.object({ cmd: z.literal('pause') }),
   z.object({ cmd: z.literal('stop') }),
@@ -21,7 +21,8 @@ export const engineEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal('loaded'),
     path: z.string(),
-    duration: z.number(),
+    // a live stream has none
+    duration: z.number().optional(),
     sampleRate: z.number(),
     channels: z.number(),
     bitsPerSample: z.number(),

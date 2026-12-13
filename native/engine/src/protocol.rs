@@ -4,8 +4,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(tag = "cmd", rename_all = "camelCase")]
 pub enum Command {
-    /// With a `size` the engine does not open `path`: it asks the host for the bytes (`Need`)
-    Load { path: String, size: Option<u64> },
+    /// With a `size`, or `live`, the engine does not open `path`: it asks the host for the bytes (`Need`)
+    Load {
+        path: String,
+        size: Option<u64>,
+        #[serde(default)]
+        live: bool,
+    },
     /// Followed on stdin by `length` raw bytes, the answer to a `Need`
     Data {
         id: u64,
@@ -26,7 +31,15 @@ pub enum Command {
 #[serde(tag = "event", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Event {
     Ready,
-    Loaded { path: String, duration: f64, sample_rate: u32, channels: u16, bits_per_sample: u16, float: bool },
+    Loaded {
+        path: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        duration: Option<f64>,
+        sample_rate: u32,
+        channels: u16,
+        bits_per_sample: u16,
+        float: bool,
+    },
     Need { id: u64, offset: u64, bytes: usize },
     Position { seconds: f64 },
     Ended,
@@ -46,7 +59,7 @@ mod tests {
 
     #[test]
     fn writes_events_in_camel_case() {
-        let loaded = Event::Loaded { path: "a.wav".into(), duration: 1.0, sample_rate: 44100, channels: 2, bits_per_sample: 24, float: false };
+        let loaded = Event::Loaded { path: "a.wav".into(), duration: Some(1.0), sample_rate: 44100, channels: 2, bits_per_sample: 24, float: false };
         assert_eq!(
             serde_json::to_string(&loaded).unwrap(),
             r#"{"event":"loaded","path":"a.wav","duration":1.0,"sampleRate":44100,"channels":2,"bitsPerSample":24,"float":false}"#

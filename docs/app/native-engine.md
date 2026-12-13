@@ -10,7 +10,7 @@
 
 ## Where the samples come from
 
-`load {path}` reads a WAV file: a whole decode of the cache. `load {path, size}` is a WAV of `size` bytes that the app has and no file holds, as [windowed decoding](decoder-windowed.md) makes it. `load-track.ts` picks between the two and `serve-bytes.ts` answers.
+`load {path}` reads a WAV file: a whole decode of the cache. `load {path, size}` is a WAV of `size` bytes that the app has and no file holds, as [windowed decoding](decoder-windowed.md) makes it. `load-track.ts` picks between the two and `serve-bytes.ts` answers. A track of a server is downloaded first and then takes the same way (`load-source-track.ts`); its file is held until the load ends.
 
 - The engine asks with `need {id, offset, bytes}`; the app answers with the line `data {id, offset, length}` followed by `length` raw bytes on stdin. `id` names the load.
 - **Backpressure:** one question waits at a time, at most 256 KiB, and none while 512 KiB are held ahead.
@@ -19,7 +19,9 @@
 - **End:** an answer of no bytes means that the track has no more, so a decode that gives less than it said ends the track there.
 - The engine does not wait for bytes in its loop, so a `pause` or another `load` is read while it has none.
 
-A WAV of no set length (radio) has no `size` and can not be sent yet.
+### Radio
+
+`load {path, live: true}` is a WAV of no set length: `load-station.ts` opens the station as the [radio proxy](decoder-sources.md) does and `path` is its uuid. The sizes in the header that ffmpeg writes to a pipe (`0xFFFFFFFF`) say nothing, so the engine reads until an answer of no bytes. `loaded` has no `duration` and a `seek` does nothing. Aborting the signal of the load closes the connection to the station. A paused station stops being read once 512 KiB are held, so the server or the idle timeout may drop it: the live edge and reconnecting are part 6 of the issue.
 
 ## Running it
 
@@ -52,4 +54,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- Gapless, the equalizer, the normalization gain, resampling, the device list, radio, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Of part 3, radio and the download of a server track before it plays.
+- Gapless, the equalizer, the normalization gain, resampling, the device list, reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Nothing in the app calls the engine yet.

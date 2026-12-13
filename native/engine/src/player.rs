@@ -19,13 +19,15 @@ pub struct Player {
     /// The seconds of a seek that came before the header of a track of the host
     seek_to: f64,
     loads: u64,
+    /// A stream of no set length: it has no duration and can not be sought
+    pub live: bool,
     pub playing: bool,
     volume: f32,
 }
 
 impl Player {
     pub fn new() -> Self {
-        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, playing: false, volume: 1.0 }
+        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, live: false, playing: false, volume: 1.0 }
     }
 
     pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
@@ -43,6 +45,12 @@ impl Player {
         self.stop();
         self.loads += 1;
         self.source = Some(Source::Host(HostSource::new(self.loads, size)));
+    }
+
+    /// A WAV that goes on until the host has no more: the sizes in its header say nothing
+    pub fn load_live(&mut self) {
+        self.load_from_host(u64::MAX);
+        self.live = true;
     }
 
     /// The id of the load, the offset and the number of bytes that the host is asked for now
@@ -75,6 +83,7 @@ impl Player {
         self.info = None;
         self.position = 0;
         self.seek_to = 0.0;
+        self.live = false;
         self.playing = false;
     }
 
@@ -87,6 +96,9 @@ impl Player {
     }
 
     pub fn seek(&mut self, seconds: f64) {
+        if self.live {
+            return;
+        }
         let Some(info) = self.info else {
             self.seek_to = seconds;
             return;
@@ -205,6 +217,26 @@ mod tests {
         assert_eq!(offset, 46);
         player.receive(id, offset, &wav[46..]);
         assert_eq!(player.render(8).unwrap(), vec![-0.5, 0.25]);
+        assert!(player.at_end());
+    }
+
+    #[test]
+    fn plays_a_live_stream_of_no_set_length_and_does_not_seek_it() {
+        let mut wav = build_wav(1, 4, 16, false, &[0, 64, 0, 192]);
+        // the sizes that ffmpeg writes to a pipe
+        wav[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+        wav[40..44].copy_from_slice(&u32::MAX.to_le_bytes());
+        let mut player = Player::new();
+        player.load_live();
+        player.seek(10.0);
+        let (id, offset, _) = player.want().unwrap();
+        assert!(player.receive(id, offset, &wav).unwrap().is_ok());
+        player.seek(10.0);
+        assert_eq!(player.position(), 0.0);
+        assert_eq!(player.render(8).unwrap(), vec![0.5, -0.5]);
+        assert!(!player.at_end());
+        let (id, offset, _) = player.want().unwrap();
+        player.receive(id, offset, &[]);
         assert!(player.at_end());
     }
 
