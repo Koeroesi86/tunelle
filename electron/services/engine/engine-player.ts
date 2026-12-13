@@ -1,0 +1,108 @@
+import type { DatabaseSync as Database } from 'node:sqlite';
+import { sourcePathSchema } from '@shared/schemas/sources';
+import type { EngineCommand, EngineEvent } from '@shared/schemas/engine';
+import { radioUuidOf } from '@shared/utils/radio-path';
+import type { RadioStreamDeps } from '../../protocols/radio-proxy';
+import { findServableTrack } from '../../protocols/serve-track';
+import type { Sources } from '../sources/sources';
+import type { Engine, NextTrack } from './engine';
+import { loadSourceTrack } from './load-source-track';
+import { loadStation } from './load-station';
+import { loadTrack } from './load-track';
+
+interface EnginePlayerDeps {
+  database: Database;
+  sources: Pick<Sources, 'playerOf'>;
+  radio: RadioStreamDeps;
+}
+
+/** The commands that need nothing from the app */
+type EngineControl = Extract<EngineCommand, { cmd: 'seek' | 'volume' | 'gain' | 'equalizer' | 'devices' | 'device' }>;
+
+/**
+ * The player of the main process: takes the track paths of the page, feeds the engine and owns the life of each load.
+ * Every event of the engine but `need` goes to `listener`. See docs/app/native-engine.md
+ */
+export const createEnginePlayer = (engine: Engine, { database, sources, radio }: EnginePlayerDeps, listener: (event: EngineEvent) => void) => {
+  let current = new AbortController();
+  let queued = new AbortController();
+  /** Settles once the current track is in the engine, as a queued one that arrives before it would be dropped */
+  let loading: Promise<boolean> | undefined;
+  let wantsPlay = false;
+
+  const loadInto = async (path: string, signal: AbortSignal, next?: NextTrack) => {
+    const station = radioUuidOf(path);
+    // a station has no end, so nothing follows it and it follows nothing
+    if (station !== undefined) return !next && loadStation(engine, station, signal, radio);
+    if (sourcePathSchema.safeParse(path).success) return loadSourceTrack(engine, path, signal, sources, next);
+
+    const track = await findServableTrack(database, path);
+    return track && !signal.aborted ? loadTrack(engine, track, signal, next) : false;
+  };
+
+  const abortAll = () => {
+    current.abort();
+    queued.abort();
+    loading = undefined;
+    engine.send({ cmd: 'stop' });
+  };
+
+  engine.onEvent((event) => {
+    if (event.event === 'need') return;
+    if (event.event === 'advanced') {
+      current.abort();
+      current = queued;
+      queued = new AbortController();
+    }
+    if (event.event === 'ended' || event.event === 'deviceLost') wantsPlay = false;
+    listener(event);
+  });
+
+  return {
+    /** False when nothing was loaded, also when another load came first */
+    load: async (path: string, play: boolean) => {
+      abortAll();
+      current = new AbortController();
+      const { signal } = current;
+      wantsPlay = play;
+      const load = loadInto(path, signal);
+      loading = load;
+      const loaded = await load;
+      if (signal.aborted) return false;
+
+      loading = undefined;
+      if (loaded && wantsPlay) engine.send({ cmd: 'play' });
+      return loaded;
+    },
+    /** The track that follows without a gap, at this normalization gain; it replaces the one that was queued */
+    queue: async (path: string, gain: number) => {
+      queued.abort();
+      engine.send({ cmd: 'unqueue' });
+      queued = new AbortController();
+      const { signal } = queued;
+      await loading;
+      return !signal.aborted && loadInto(path, signal, { gain });
+    },
+    unqueue: () => {
+      queued.abort();
+      engine.send({ cmd: 'unqueue' });
+    },
+    play: () => {
+      wantsPlay = true;
+      if (!loading) engine.send({ cmd: 'play' });
+    },
+    pause: () => {
+      wantsPlay = false;
+      if (!loading) engine.send({ cmd: 'pause' });
+    },
+    stop: () => {
+      wantsPlay = false;
+      abortAll();
+    },
+    control: (command: EngineControl) => engine.send(command),
+    close: () => {
+      abortAll();
+      engine.close();
+    },
+  };
+};
