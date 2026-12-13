@@ -1,5 +1,5 @@
 import { finished, type Readable } from 'stream';
-import { liveMargin, maxLiveLag } from '@shared/constants/live-edge';
+import { maxLiveLag } from '@shared/constants/live-edge';
 
 /** How far a WAV header is looked for in a stream */
 const headerLimit = 64 * 1024;
@@ -8,6 +8,8 @@ const headerLimit = 64 * 1024;
 const settleWindow = 500;
 const settledSeconds = 1;
 const settleLimit = 5000;
+/** The seconds a station is started and caught up with, as some send in lumps over a second late */
+const reserve = 4;
 
 interface Layout {
   byteRate: number;
@@ -50,7 +52,7 @@ const createBacklog = (released: () => void) => {
   const trim = ({ byteRate, frameSize }: Layout, lag = maxLiveLag) => {
     if (length <= lag * byteRate) return;
 
-    const dropped = Math.floor((length - liveMargin * byteRate) / frameSize) * frameSize;
+    const dropped = Math.floor((length - reserve * byteRate) / frameSize) * frameSize;
     const rest = Buffer.concat(chunks).subarray(dropped);
     chunks = [rest];
     length = rest.length;
@@ -59,14 +61,15 @@ const createBacklog = (released: () => void) => {
   const release = () => {
     clearTimeout(settling);
     holding = false;
-    if (layout) trim(layout, liveMargin);
+    if (layout) trim(layout, reserve);
     released();
   };
 
   const settle = (waited: number) => {
     const seen = arrived;
     settling = setTimeout(() => {
-      if (layout && arrived - seen > settledSeconds * layout.byteRate && waited + settleWindow < settleLimit) return settle(waited + settleWindow);
+      const early = layout && (arrived - seen > settledSeconds * layout.byteRate || length < reserve * layout.byteRate);
+      if (early && waited + settleWindow < settleLimit) return settle(waited + settleWindow);
 
       release();
     }, settleWindow);
