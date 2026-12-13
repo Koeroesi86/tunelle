@@ -3,9 +3,10 @@ use std::fs::File;
 use std::io::{self, BufWriter, Write};
 
 pub trait Sink {
-    /// Called for each file that is loaded, before its first samples
-    fn open(&mut self, _sample_rate: u32, _channels: u16, _bits: u16) -> io::Result<()> {
-        Ok(())
+    /// Called for each file that is loaded, before its first samples: the rate and channel count that `write` takes for it
+    fn open(&mut self, sample_rate: u32, channels: u16, _bits: u16) -> io::Result<(u32, u16)> {
+        // more than two channels are mixed down, as the audio graph of the page does
+        Ok((sample_rate, channels.min(2)))
     }
     /// Takes the next interleaved samples, and blocks while the output has enough of them
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()>;

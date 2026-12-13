@@ -35,7 +35,7 @@ The unit test compares with samples that an `OfflineAudioContext` of the app's E
 
 ## Device output
 
-The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file). There is no resampling: a rate the device does not have is an error. The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail.
+The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file). A rate or channel count that the device does not have is converted to (below). The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail.
 
 ### Tried on Linux
 
@@ -49,6 +49,13 @@ A laptop with an ALC298 codec, PipeWire 1.6.12, cpal 0.18.2, silent files of 2.5
 
 So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using, macOS and Windows.
 
+## Channels and rate
+
+`convert.rs` brings a file to the format of the output, after the volume and before the gain and the equalizer, which therefore run at the rate of the output, as the audio context does. A format that the output takes is not touched.
+
+- **Channels:** more than two are mixed to two, on every output, by the speaker layout rules of Web Audio: quad and 5.1 as [the specification](https://webaudio.github.io/web-audio-api/#channel-up-mixing-and-down-mixing) says (5.1 drops the low frequency channel and can go over full scale), 3, 5, 7 and 8 channels keep the first two, so their centre is lost. A mono file stays mono unless the device only has two.
+- **Rate:** kept when the device has it, else the default rate of the device (what Chromium resamples to), else the nearest. The resampler is a windowed sinc of its own (64 zero crossings a side, Kaiser 8, cut at 95 % of the lower Nyquist frequency), so no crate is added. It is not compared sample by sample with Chromium's, and it is not the same filter. `alsa:default` and the sound servers take any rate, so there the system resamples, not the engine.
+
 ## In the package
 
 `npm run dist` builds the release binary with the `device` feature (`scripts/release/build-engine.js`), and `extraResources` copies it into `resources/engine/` with `THIRD-PARTY-LICENSES.txt`, the license files of its crates. It is built on the system it is for, so nothing is cross-compiled. `npm run check:dist` fails when either file is missing or the binary does not start with its device output. The app does not start it yet.
@@ -60,4 +67,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- Gapless, resampling, the downmix of more than two channels, the device list, reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Nothing in the app calls the engine yet.
+- Gapless, the device list, reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Nothing in the app calls the engine yet.
