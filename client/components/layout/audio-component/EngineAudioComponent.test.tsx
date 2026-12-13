@@ -110,6 +110,38 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toContainEqual({ cmd: 'seek', seconds: 12 });
   });
 
+  it('asks a station that stops again, with a growing pause, until it is paused', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const station = track('radio:96062a9b-0601-11e8-ae97-52543be04c81');
+    const { trackEnded, stopPlaying, update } = setup({ currentSong: station });
+    const loads = () => sent().filter(({ cmd }) => cmd === 'load').length;
+    send.mockClear();
+
+    emit({ event: 'ended' });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(loads()).toBe(1);
+
+    emit({ event: 'loadFailed', path: station.path });
+    act(() => vi.advanceTimersByTime(1999));
+    expect(loads()).toBe(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(loads()).toBe(2);
+
+    emit({ event: 'position', seconds: 1 });
+    vi.setSystemTime(Date.now() + 20_000);
+    emit({ event: 'error', message: `cannot load ${station.path}: no header` });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(loads()).toBe(3);
+
+    emit({ event: 'ended' });
+    update({ isPlaying: false });
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(loads()).toBe(3);
+    expect(trackEnded).not.toHaveBeenCalled();
+    expect(stopPlaying).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
   const dac = { id: 'hw:1', label: 'USB DAC' };
 
   it('keeps the devices of the engine, and plays on the saved one once it is there, found by its name', () => {

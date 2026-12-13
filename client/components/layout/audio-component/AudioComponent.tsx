@@ -8,6 +8,7 @@ import { useGaplessAudio } from '../../../hooks/use-gapless-audio';
 import type { ReadFormat } from '../../../hooks/use-track-loudness';
 import { useTrackLoudness } from '../../../hooks/use-track-loudness';
 import { liveEdgeTarget } from '../../../audio/gapless';
+import { reconnectDelay, stableAfter } from '../../../audio/reconnect';
 import { normalizationGain } from '../../../audio/loudness';
 import type { NormalizationMode } from '../../../audio/loudness';
 import type { ContextResume } from '../../../audio/context';
@@ -49,10 +50,6 @@ interface AudioComponentProps {
 
 /** After this many files in a row that cannot be played, the player stops instead of cycling through the whole queue */
 const maxSkippedFiles = 10;
-const maxReconnectDelay = 30_000;
-const reconnectDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, maxReconnectDelay);
-/** A station that plays this long without a break is healthy again: one that drops sooner keeps its growing pause, as a reconnect replays the burst it sends on connect */
-const stableAfter = 20_000;
 /** A station that sends nothing for this long, with its connection still open, is asked again */
 const stallTimeout = 15_000;
 
