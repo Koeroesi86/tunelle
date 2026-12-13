@@ -26,7 +26,7 @@ describe('loadStation', () => {
 
     await expect(loadStation(engine, uuid, load.signal, deps)).resolves.toBe(true);
     expect(serveBytes).toHaveBeenCalledWith(engine, uuid, { read: expect.any(Function) }, load.signal);
-    audio.write('abc');
+    audio.end('abc');
     const chunks = vi.mocked(serveBytes).mock.calls[0][2].read(0, Infinity, load.signal);
     await expect(chunks.next()).resolves.toEqual({ done: false, value: Buffer.from('abc') });
     load.abort();

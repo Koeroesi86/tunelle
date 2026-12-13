@@ -1,0 +1,90 @@
+import { PassThrough } from 'stream';
+import { describe, expect, it } from 'vitest';
+import { atLiveEdge } from './live-edge';
+
+const byteRate = 1000;
+const frameSize = 4;
+
+const chunk = (id: string, body: Buffer) => {
+  const size = Buffer.alloc(4);
+  size.writeUInt32LE(body.length);
+  return Buffer.concat([Buffer.from(id), size, body, Buffer.alloc(body.length % 2)]);
+};
+
+const format = Buffer.alloc(16);
+format.writeUInt32LE(byteRate, 8);
+format.writeUInt16LE(frameSize, 12);
+// an odd chunk before the format, which is padded
+const header = Buffer.concat([
+  Buffer.from('RIFF\xff\xff\xff\xffWAVE', 'latin1'),
+  chunk('LIST', Buffer.alloc(3)),
+  chunk('fmt ', format),
+  Buffer.from('data\xff\xff\xff\xff', 'latin1'),
+]);
+
+/** Samples whose bytes count up, so that what was dropped shows */
+const samples = (from: number, length: number) => Buffer.from(Array.from({ length }, (_, index) => (from + index) % 251));
+
+const rest = async (chunks: AsyncGenerator<Buffer>) => {
+  const read: Buffer[] = [];
+  for await (const piece of chunks) read.push(piece);
+  return Buffer.concat(read);
+};
+
+describe('atLiveEdge', () => {
+  it('hands on a station that is read as fast as it sends, as it is', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+
+    audio.write(header.subarray(0, 5));
+    audio.write(Buffer.concat([header.subarray(5), samples(0, 10)]));
+    await expect(chunks.next()).resolves.toEqual({ done: false, value: header });
+    await expect(chunks.next()).resolves.toEqual({ done: false, value: samples(0, 10) });
+    const next = chunks.next();
+    audio.end(samples(10, 5));
+    await expect(next).resolves.toEqual({ done: false, value: samples(10, 5) });
+    await expect(chunks.next()).resolves.toEqual({ done: true, value: undefined });
+  });
+
+  it('drops all but the newest second, in whole frames, once more than 8 seconds wait', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+
+    audio.write(header);
+    audio.write(samples(0, 8 * byteRate));
+    audio.end(samples(8 * byteRate, 6));
+
+    const read = await rest(chunks);
+    // 8006 bytes wait, 7004 of them are whole frames beyond the newest second
+    expect(read.equals(Buffer.concat([header, samples(7004, 1002)]))).toBe(true);
+  });
+
+  it('keeps 8 seconds', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+
+    audio.write(header);
+    audio.end(samples(0, 8 * byteRate));
+
+    await expect(rest(chunks)).resolves.toHaveLength(header.length + 8 * byteRate);
+  });
+
+  it('hands on a stream that ends inside its header', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+    audio.end('RIFF');
+
+    await expect(rest(chunks)).resolves.toEqual(Buffer.from('RIFF'));
+  });
+
+  it('fails when the stream does, after what had arrived', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+    audio.write(header);
+    await expect(chunks.next()).resolves.toEqual({ done: false, value: header });
+    const next = chunks.next();
+    audio.destroy(new Error('gone'));
+
+    await expect(next).rejects.toThrow('gone');
+  });
+});
