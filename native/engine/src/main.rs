@@ -6,11 +6,13 @@ mod device;
 mod player;
 mod protocol;
 mod sink;
+mod source;
 mod wav;
 
 use player::Player;
 use protocol::{Command, Event};
 use sink::Sink;
+use wav::WavInfo;
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -30,44 +32,80 @@ fn error(message: impl ToString) {
     emit(&Event::Error { message: message.to_string() });
 }
 
+fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::Result<()> {
+    let mut line = String::new();
+    while input.read_line(&mut line)? > 0 {
+        match serde_json::from_str::<Command>(&line) {
+            Ok(mut command) => {
+                if let Command::Data { length, bytes, .. } = &mut command {
+                    bytes.resize(*length, 0);
+                    input.read_exact(bytes)?;
+                }
+                if sender.send(command).is_err() {
+                    break;
+                }
+            }
+            Err(problem) => error(format!("bad command: {problem}")),
+        }
+        line.clear();
+    }
+    Ok(())
+}
+
+/// Opens the output for a track whose format is known, and says so
+fn opened(player: &mut Player, sink: &mut dyn Sink, path: &str, info: io::Result<WavInfo>) {
+    match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|()| info)) {
+        Ok(info) => emit(&Event::Loaded {
+            path: path.to_string(),
+            duration: info.duration(),
+            sample_rate: info.sample_rate,
+            channels: info.channels,
+            bits_per_sample: info.bits,
+            float: info.float,
+        }),
+        Err(problem) => {
+            player.stop();
+            error(format!("cannot load {path}: {problem}"));
+        }
+    }
+}
+
 fn run(mut sink: Box<dyn Sink>, realtime: bool) {
     let (sender, receiver) = mpsc::channel::<Command>();
     std::thread::spawn(move || {
-        for line in io::stdin().lock().lines().map_while(Result::ok) {
-            match serde_json::from_str::<Command>(&line) {
-                Ok(command) => {
-                    if sender.send(command).is_err() {
-                        break;
-                    }
-                }
-                Err(problem) => error(format!("bad command: {problem}")),
-            }
+        if let Err(problem) = read_commands(io::stdin().lock(), sender.clone()) {
+            error(format!("cannot read the commands: {problem}"));
         }
         let _ = sender.send(Command::Quit);
     });
 
     let mut player = Player::new();
+    let mut path = String::new();
     let mut since_position = 0.0;
+    // playing, but the bytes of the host are not there yet
+    let mut waiting = false;
     emit(&Event::Ready);
     loop {
-        let command = if player.playing { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
+        if let Some((id, offset, bytes)) = player.want() {
+            emit(&Event::Need { id, offset, bytes });
+        }
+        let command = if player.playing && !waiting { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
         match command {
             Some(Command::Quit) => break,
-            Some(Command::Load { path }) => {
+            Some(Command::Load { path: next, size }) => {
                 sink.discard();
-                match player.load(&path).and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|()| info)) {
-                    Ok(info) => emit(&Event::Loaded {
-                        path,
-                        duration: info.duration(),
-                        sample_rate: info.sample_rate,
-                        channels: info.channels,
-                        bits_per_sample: info.bits,
-                        float: info.float,
-                    }),
-                    Err(problem) => {
-                        player.stop();
-                        error(format!("cannot load {path}: {problem}"));
+                path = next;
+                match size {
+                    Some(size) => player.load_from_host(size),
+                    None => {
+                        let info = player.load(&path);
+                        opened(&mut player, sink.as_mut(), &path, info);
                     }
+                }
+            }
+            Some(Command::Data { id, offset, bytes, .. }) => {
+                if let Some(info) = player.receive(id, offset, &bytes) {
+                    opened(&mut player, sink.as_mut(), &path, info);
                 }
             }
             Some(Command::Play) if player.loaded() => {
@@ -92,13 +130,16 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Volume { value }) => player.set_volume(value),
             None => {}
         }
+        waiting = false;
         if !player.playing {
             continue;
         }
         let started = Instant::now();
-        let chunk_seconds = CHUNK_FRAMES as f64 / player.sample_rate();
+        let mut rendered = 0.0;
         match player.render(CHUNK_FRAMES) {
             Ok(samples) => {
+                waiting = samples.is_empty() && !player.at_end();
+                rendered = (samples.len() / player.channels()) as f64 / player.sample_rate();
                 if let Err(problem) = sink.write(samples) {
                     error(format!("cannot write: {problem}"));
                     player.playing = false;
@@ -110,9 +151,9 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             }
         }
         if realtime {
-            std::thread::sleep(Duration::from_secs_f64(chunk_seconds).saturating_sub(started.elapsed()));
+            std::thread::sleep(Duration::from_secs_f64(rendered).saturating_sub(started.elapsed()));
         }
-        since_position += chunk_seconds;
+        since_position += rendered;
         if player.at_end() {
             player.playing = false;
             emit(&Event::Position { seconds: player.position() });

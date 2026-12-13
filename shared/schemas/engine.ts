@@ -3,7 +3,8 @@ import { z } from 'zod';
 // the lines of the audio engine (native/engine, see docs/app/native-engine.md): commands go to its stdin, events come from its stdout
 
 export const engineCommandSchema = z.discriminatedUnion('cmd', [
-  z.object({ cmd: z.literal('load'), path: z.string() }),
+  // with a `size` the engine asks for the bytes (`need`) in place of opening `path`
+  z.object({ cmd: z.literal('load'), path: z.string(), size: z.number().int().positive().optional() }),
   z.object({ cmd: z.literal('play') }),
   z.object({ cmd: z.literal('pause') }),
   z.object({ cmd: z.literal('stop') }),
@@ -11,6 +12,9 @@ export const engineCommandSchema = z.discriminatedUnion('cmd', [
   z.object({ cmd: z.literal('volume'), value: z.number().min(0).max(1) }),
   z.object({ cmd: z.literal('quit') }),
 ]);
+
+/** The line before the raw bytes that answer a `need`; `length` is their number */
+export const engineDataSchema = z.object({ cmd: z.literal('data'), id: z.number().int(), offset: z.number().int().min(0), length: z.number().int().min(0) });
 
 export const engineEventSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('ready') }),
@@ -23,6 +27,7 @@ export const engineEventSchema = z.discriminatedUnion('event', [
     bitsPerSample: z.number(),
     float: z.boolean(),
   }),
+  z.object({ event: z.literal('need'), id: z.number(), offset: z.number(), bytes: z.number() }),
   z.object({ event: z.literal('position'), seconds: z.number() }),
   z.object({ event: z.literal('ended') }),
   z.object({ event: z.literal('error'), message: z.string() }),

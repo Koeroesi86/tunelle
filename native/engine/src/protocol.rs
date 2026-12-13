@@ -4,7 +4,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(tag = "cmd", rename_all = "camelCase")]
 pub enum Command {
-    Load { path: String },
+    /// With a `size` the engine does not open `path`: it asks the host for the bytes (`Need`)
+    Load { path: String, size: Option<u64> },
+    /// Followed on stdin by `length` raw bytes, the answer to a `Need`
+    Data {
+        id: u64,
+        offset: u64,
+        length: usize,
+        #[serde(skip)]
+        bytes: Vec<u8>,
+    },
     Play,
     Pause,
     Stop,
@@ -18,6 +27,7 @@ pub enum Command {
 pub enum Event {
     Ready,
     Loaded { path: String, duration: f64, sample_rate: u32, channels: u16, bits_per_sample: u16, float: bool },
+    Need { id: u64, offset: u64, bytes: usize },
     Position { seconds: f64 },
     Ended,
     Error { message: String },
