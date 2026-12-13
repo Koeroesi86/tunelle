@@ -7,6 +7,7 @@ import { useUpdateEffect } from '../../../hooks/use-update-effect';
 import { radioUuidOf } from '../../../domain/radio-track';
 import { bandType, needsSeek } from '../../../audio/equalizer';
 import { equalizerBands } from '../../../constants/equalizer';
+import { reconnectDelay, stableAfter } from '../../../audio/reconnect';
 import { normalizationGain } from '../../../audio/loudness';
 import type { NormalizationMode } from '../../../audio/loudness';
 import type { ReadFormat } from '../../../hooks/use-track-loudness';
@@ -66,6 +67,9 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const notify = useRef<ReturnType<typeof setTransport> | undefined>(undefined);
   // the device the engine plays on, '' is the default one, which it starts on
   const outputId = useRef('');
+  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const attempts = useRef(0);
+  const playingSince = useRef<number | undefined>(undefined);
   const isRadio = () => radioUuidOf(latest.current.currentSong?.path ?? '') !== undefined;
 
   // a station has no end, so nothing follows it and it follows nothing
@@ -99,7 +103,27 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     queueNext();
   };
 
+  const stopReconnecting = () => {
+    clearTimeout(reconnectTimer.current);
+    reconnectTimer.current = undefined;
+  };
+
+  // a station has no end: when its stream stops, it is loaded again, with a growing pause between the attempts
+  const reconnect = () => {
+    loaded.current = false;
+    if (!latest.current.isPlaying || reconnectTimer.current) return;
+
+    if (playingSince.current !== undefined && Date.now() - playingSince.current >= stableAfter) attempts.current = 0;
+    playingSince.current = undefined;
+    reconnectTimer.current = setTimeout(() => {
+      reconnectTimer.current = undefined;
+      attempts.current += 1;
+      load(0);
+    }, reconnectDelay(attempts.current));
+  };
+
   const load = (from: number) => {
+    stopReconnecting();
     const { currentSong: song, isPlaying: play, volume: value } = latest.current;
     position.current = from;
     keptSecond.current = undefined;
@@ -127,6 +151,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const handlePosition = (seconds: number) => {
     position.current = seconds;
     notify.current?.time(seconds);
+    if (isRadio()) playingSince.current ??= Date.now();
+    else attempts.current = 0;
     if (isRadio() || Math.floor(seconds) === keptSecond.current) return;
 
     keptSecond.current = Math.floor(seconds);
@@ -136,15 +162,14 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const handleEnded = () => {
     loaded.current = false;
     position.current = 0;
-    // a station has no end: reconnecting it is not done yet
-    if (!isRadio()) return latest.current.trackEnded();
+    if (isRadio()) return reconnect();
 
-    fail();
-    latest.current.stopPlaying();
+    latest.current.trackEnded();
   };
 
   const handleLoadFailed = (path: string) => {
     if (path !== latest.current.currentSong?.path) return;
+    if (isRadio()) return reconnect();
 
     fail();
     if (!latest.current.isPlaying) return;
@@ -153,6 +178,12 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     if (skipped.current > maxSkippedFiles) return latest.current.stopPlaying();
 
     latest.current.trackEnded();
+  };
+
+  const handleError = (message: string) => {
+    console.warn('engine:', message);
+    // a stream that stops before its header is complete gives no `ended`
+    if (isRadio() && message.startsWith(`cannot load ${latest.current.currentSong?.path}:`)) reconnect();
   };
 
   const handleAdvanced = () => {
@@ -186,7 +217,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         send({ cmd: 'devices' });
         return latest.current.stopPlaying();
       case 'error':
-        return console.warn('engine:', event.message);
+        return handleError(event.message);
       default:
     }
   };
@@ -212,6 +243,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     listen(handleEvent);
     send({ cmd: 'devices' });
     return () => {
+      stopReconnecting();
       listen(undefined);
       setTransport(undefined);
       send({ cmd: 'stop' });
@@ -236,6 +268,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   useUpdateEffect(() => {
     // a paused station lets go of its stream, so play connects to the live one
     if (!isPlaying && isRadio()) {
+      stopReconnecting();
       loaded.current = false;
       return send({ cmd: 'stop' });
     }
