@@ -2,6 +2,9 @@ import { logError } from '../../utils/log-error';
 import type { WindowedTrack } from '../../protocols/windowed-track';
 import type { Engine } from './engine';
 
+/** What the engine can ask for; a live stream has no `size` and is read once, from its start */
+type HostBytes = Pick<WindowedTrack, 'read'> & { size?: number };
+
 /** One read of the track from an offset, for one load of the engine */
 interface Read {
   id: number;
@@ -12,9 +15,9 @@ interface Read {
   stop: AbortController;
 }
 
-const openRead = (source: WindowedTrack, id: number, offset: number): Read => {
+const openRead = (source: HostBytes, id: number, offset: number): Read => {
   const stop = new AbortController();
-  return { id, at: offset, rest: Buffer.alloc(0), chunks: source.read(offset, source.size - 1, stop.signal), stop };
+  return { id, at: offset, rest: Buffer.alloc(0), chunks: source.read(offset, (source.size ?? Infinity) - 1, stop.signal), stop };
 };
 
 const close = (read: Read | undefined) => {
@@ -26,12 +29,13 @@ const close = (read: Read | undefined) => {
 /** No bytes when the track has no more, or could not be read: the engine ends the track there */
 const nextPiece = async (read: Read) => {
   if (read.rest.length) return read.rest;
-  const next = await read.chunks.next().catch(logError);
+  // a read that was ended fails for that, which is nothing to tell
+  const next = await read.chunks.next().catch((error: unknown) => (read.stop.signal.aborted ? undefined : logError(error)));
   return next?.value ?? Buffer.alloc(0);
 };
 
 /** Loads a WAV that is not a file into the engine and answers what it asks for, until the signal aborts. See docs/app/native-engine.md */
-export const serveBytes = (engine: Engine, path: string, source: WindowedTrack, signal: AbortSignal) => {
+export const serveBytes = (engine: Engine, path: string, source: HostBytes, signal: AbortSignal) => {
   let current: Read | undefined;
 
   const stopListening = engine.onEvent(async (event) => {
@@ -59,5 +63,5 @@ export const serveBytes = (engine: Engine, path: string, source: WindowedTrack, 
     },
     { once: true }
   );
-  engine.send({ cmd: 'load', path, size: source.size });
+  engine.send({ cmd: 'load', path, ...(source.size === undefined ? { live: true } : { size: source.size }) });
 };

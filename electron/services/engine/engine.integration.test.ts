@@ -1,16 +1,20 @@
-// Needs the real engine binary: the bytes it writes for a WAV, a file or one that is sent through its pipes, and that seek, pause and the end work
+// Needs the real engine binary: the bytes it writes for a WAV, a file or one that is sent through its pipes, and that seek, pause and the end work, also for the unsized WAV that ffmpeg writes for a station
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
+import http from 'http';
 import os from 'os';
 import path from 'path';
 import type { EngineEvent } from '@shared/schemas/engine';
 import { startEngine } from './engine';
+import { loadStation } from './load-station';
 import { serveBytes } from './serve-bytes';
 
 const root = path.resolve(__dirname, '../../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-engine-'));
 const binary = path.join(root, 'native', 'engine', 'target', 'debug', process.platform === 'win32' ? 'tunelle-engine.exe' : 'tunelle-engine');
+// the station is decoded by the ffmpeg of the build, found through Electron's app
+vi.mock('electron', () => ({ app: { isPackaged: false, getAppPath: () => path.join(__dirname, '../../..', 'out'), getPath: () => '' } }));
 const rate = 8000;
 const frames = 4000;
 
@@ -41,7 +45,7 @@ const expected = (from: number) =>
 
 type Engine = ReturnType<typeof startEngine>;
 
-const play = async (name: string, commands: Parameters<Engine['send']>[0][], load?: (engine: Engine) => void) => {
+const play = async (name: string, commands: Parameters<Engine['send']>[0][], load?: (engine: Engine) => unknown) => {
   const out = path.join(temp, `${name}.pcm`);
   // Vitest ends a stubbed variable after each test
   vi.stubEnv('TUNELLE_ENGINE', binary);
@@ -50,7 +54,7 @@ const play = async (name: string, commands: Parameters<Engine['send']>[0][], loa
   const events: EngineEvent[] = [];
   engine.onEvent((event) => events.push(event));
   await vi.waitFor(() => expect(events).toContainEqual({ event: 'ready' }), { timeout: 15000 });
-  load?.(engine);
+  await load?.(engine);
   commands.forEach((command) => engine.send(command));
   await vi.waitFor(() => expect(events.some((event) => event.event === 'ended' || event.event === 'error')).toBe(true), { timeout: 15000 });
   engine.close();
@@ -99,6 +103,29 @@ describe('the engine', () => {
     );
     expect(events).toContainEqual(expect.objectContaining({ event: 'loaded', path: 'sent.wav', duration: frames / rate }));
     expect(Array.from(samples)).toEqual(Array.from(expected(0.25 * rate)));
+  });
+
+  it('writes every sample of a station, whose length no header says', async () => {
+    const server = http.createServer((_request, response) => response.end(fs.readFileSync(wav)));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const uuid = '96062a9b-0601-11e8-ae97-52543be04c81';
+    const deps = {
+      resolveStream: async () => `http://127.0.0.1:${typeof address === 'object' ? address?.port : ''}/`,
+      onTitle: vi.fn(),
+      onSampleRate: vi.fn(),
+      onFailure: vi.fn(),
+    };
+    const { signal } = new AbortController();
+
+    const { samples, events } = await play('station', [{ cmd: 'play' }], (engine) => loadStation(engine, uuid, signal, deps));
+    server.close();
+    expect(deps.onFailure).not.toHaveBeenCalled();
+
+    expect(events).toContainEqual(expect.objectContaining({ event: 'loaded', path: uuid, sampleRate: rate, channels: 2 }));
+    expect(events.find((event) => event.event === 'loaded')).not.toHaveProperty('duration');
+    expect(Array.from(samples)).toEqual(Array.from(expected(0)));
+    expect(events.at(-1)).toEqual({ event: 'ended' });
   });
 
   it('says it when a file can not be loaded', async () => {

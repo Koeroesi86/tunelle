@@ -57,7 +57,7 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, path: &str, info: io::Result
     match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|()| info)) {
         Ok(info) => emit(&Event::Loaded {
             path: path.to_string(),
-            duration: info.duration(),
+            duration: (!player.live).then(|| info.duration()),
             sample_rate: info.sample_rate,
             channels: info.channels,
             bits_per_sample: info.bits,
@@ -92,10 +92,11 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
         let command = if player.playing && !waiting { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
         match command {
             Some(Command::Quit) => break,
-            Some(Command::Load { path: next, size }) => {
+            Some(Command::Load { path: next, size, live }) => {
                 sink.discard();
                 path = next;
                 match size {
+                    _ if live => player.load_live(),
                     Some(size) => player.load_from_host(size),
                     None => {
                         let info = player.load(&path);
@@ -122,6 +123,8 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 sink.discard();
                 player.stop();
             }
+            // not even the queued samples are dropped for a seek that a live stream can not do
+            Some(Command::Seek { .. }) if player.live => {}
             Some(Command::Seek { seconds }) => {
                 sink.discard();
                 player.seek(seconds);

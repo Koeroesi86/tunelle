@@ -4,7 +4,7 @@ import { errorMessage } from '@shared/utils/error-message';
 import { stationUuidSchema } from '../schemas/routes';
 
 /** A player that left the station did not see it fail */
-const reportFailure = (uuid: string, error: unknown, signal: AbortSignal, { onFailure }: RadioStreamDeps) => {
+export const reportFailure = (uuid: string, error: unknown, signal: AbortSignal, { onFailure }: RadioStreamDeps) => {
   if (signal.aborted) return;
   const reason = errorMessage(error);
   // the reason can carry text of the station: a line break in it would pass for a line of the log
