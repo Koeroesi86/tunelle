@@ -1,10 +1,7 @@
-import { join } from 'path';
-import { fileURLToPath, pathToFileURL } from 'url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMediaControls } from './media-controls';
 
-const coverUrl = pathToFileURL(join(__dirname, 'cover 1.png')).href;
-const track = { title: 'Song', artist: 'Artist', album: 'Album', duration: 200, coverUrl };
+const track = { title: 'Song', artist: 'Artist', album: 'Album', duration: 200, coverUrl: 'file:///covers/cover-1.png' };
 const playing = { track, playing: true, position: 5, seeked: false };
 const idle = { track: undefined, playing: false, position: 0, seeked: false };
 
@@ -17,7 +14,6 @@ describe('createMediaControls', () => {
 
   beforeEach(() => {
     vi.stubEnv('TUNELLE_MEDIA_CONTROLS', '/addon/media-controls.node');
-    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin');
     dlopen = vi.spyOn(process, 'dlopen').mockImplementation((module) => {
       Object.assign(module, { exports: addon });
     });
@@ -40,13 +36,6 @@ describe('createMediaControls', () => {
     expect(addon.start).toHaveBeenCalledOnce();
     expect(addon.start).toHaveBeenCalledWith(handle, expect.any(Function));
     expect(addon.update).toHaveBeenLastCalledWith({ ...track, playing: false, position: 5 });
-  });
-
-  it('gives Windows the path of the cover, not its address', () => {
-    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
-    createMediaControls(() => handle, onCommand).update(playing);
-
-    expect(addon.update).toHaveBeenCalledWith(expect.objectContaining({ coverUrl: `file://${fileURLToPath(coverUrl)}` }));
   });
 
   it('takes the controls away without a track or on close, and brings them back with the next one', () => {

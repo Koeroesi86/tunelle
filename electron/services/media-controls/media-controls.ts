@@ -1,5 +1,4 @@
 import { join } from 'path';
-import { fileURLToPath } from 'url';
 import { z } from 'zod';
 import type { MprisCommand, MprisService, MprisState } from '../mpris/mpris';
 
@@ -36,9 +35,6 @@ const loadAddon = () => {
 
   return addonSchema.parse(loaded.exports);
 };
-
-// Windows takes the path after file:// as it is, so it must not be the path of a URL
-const coverOf = (url: string | undefined) => (url && process.platform === 'win32' ? `file://${fileURLToPath(url)}` : url);
 
 const report = (error: unknown) => console.error('The media controls of the system failed', error);
 
@@ -91,7 +87,7 @@ export const createMediaControls = (windowHandle: () => Buffer | undefined, onCo
     if (!started) return;
 
     const { title, artist, album, duration, coverUrl } = track;
-    attempt(() => addon?.update({ title, artist, album, duration, coverUrl: coverOf(coverUrl), playing, position }));
+    attempt(() => addon?.update({ title, artist, album, duration, coverUrl, playing, position }));
   };
 
   return { update, close };

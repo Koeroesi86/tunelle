@@ -21,7 +21,10 @@ describe('buildMediaControls', () => {
     buildMediaControls();
 
     expect(run.mock.calls[0][1]).toEqual(['build', '--release', '--locked', '--manifest-path', expect.stringContaining(join('media-controls', 'Cargo.toml'))]);
-    expect(write).toHaveBeenCalledWith(expect.stringContaining(join('media-controls', 'target', 'release', 'THIRD-PARTY-LICENSES.txt')), '\n');
+    expect(write).toHaveBeenCalledWith(
+      expect.stringContaining(join('media-controls', 'target', 'release', 'THIRD-PARTY-LICENSES.txt')),
+      expect.stringContaining('Copyright (c) 2021 Aldo Acevedo')
+    );
     expect(copy).toHaveBeenCalledWith(expect.stringContaining(library), expect.stringContaining('media-controls.node'));
   });
 });

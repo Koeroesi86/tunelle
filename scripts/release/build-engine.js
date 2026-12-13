@@ -20,7 +20,8 @@ const buildCrate = (crate, features = []) => {
   cargo(['build', '--release', '--locked', ...features, '--manifest-path', manifest])
   // the crates of every system are listed, which names more than one binary holds
   const { packages } = JSON.parse(cargo(['metadata', '--format-version', '1', '--locked', ...features, '--manifest-path', manifest]))
-  const notices = packages.filter(({ source }) => source).map(notice)
+  // and the notice of the crate itself, for the code that it has adapted from another one
+  const notices = [...packages.filter(({ source }) => source).map(notice), ...licenseTexts(dirname(manifest))]
   const release = join(root, 'native', crate, 'target', 'release')
   fs.writeFileSync(join(release, 'THIRD-PARTY-LICENSES.txt'), `${notices.join('\n\n')}\n`)
   return release
