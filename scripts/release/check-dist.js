@@ -5,7 +5,7 @@ const { existsSync, readdirSync, readFileSync } = require('fs')
 const { normalize, resolve } = require('path')
 const { readUpdateInformation, updateInformation } = require('./appimage-update-info')
 const { exceedsGlibc, highestGlibc } = require('./glibc')
-const { engineProgram, ffmpegProgram, packagedEngineFolder, packagedFfmpegFolder, resourcesFolder, storePackage, updateMetadata } = require('./dist-layout')
+const { engineProgram, ffmpegProgram, mediaControlsAddon, packagedEngineFolder, packagedFfmpegFolder, packagedMediaControlsFolder, resourcesFolder, storePackage, updateMetadata } = require('./dist-layout')
 const { checkBinary } = require('../ffmpeg/ffmpeg-build')
 const ffmpegSource = require('../ffmpeg/ffmpeg-source.json')
 
@@ -63,6 +63,21 @@ const enginePath = resolve(engineFolder, engineProgram(process.platform))
 if (existsSync(enginePath)) {
   const listed = spawnSync(enginePath, ['--list-devices'], { encoding: 'utf8' })
   if (listed.status !== 0 || listed.stderr?.includes('without the device feature')) problems.push(`the packaged engine does not run with a device output: ${listed.error?.message ?? listed.stderr}`)
+}
+
+// the media controls of macOS and Windows load, which is all that can be asked without a window (docs/app/native-media-controls.md)
+const controlsFolder = resolve(__dirname, '../..', packagedMediaControlsFolder(process.platform, process.arch))
+const addonPath = resolve(controlsFolder, mediaControlsAddon)
+const loadAddon = () => {
+  try {
+    process.dlopen({ exports: {} }, addonPath)
+  } catch (error) {
+    problems.push(`the packaged media controls do not load: ${error.message}`)
+  }
+}
+if (process.platform !== 'linux') {
+  ;[addonPath, resolve(controlsFolder, 'THIRD-PARTY-LICENSES.txt')].filter(file => !existsSync(file)).forEach(file => problems.push(`missing: ${file}`))
+  if (existsSync(addonPath)) loadAddon()
 }
 
 // a font that is a JavaScript module (file-loader with esModule) fails to decode in the renderer, so the text falls back

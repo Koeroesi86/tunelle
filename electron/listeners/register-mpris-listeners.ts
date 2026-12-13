@@ -1,7 +1,9 @@
+import { join } from 'path';
 import { app, ipcMain } from 'electron';
 import type { IpcMainEvent } from 'electron';
 import { getMainWindow } from '../windows/get-main-window';
 import { sendIfAlive } from '../utils/send-if-alive';
+import { createMediaControls } from '../services/media-controls/media-controls';
 import { coverFolder, createCoverFiles } from '../services/mpris/mpris-cover';
 import { idleState, startMpris } from '../services/mpris/mpris';
 import type { MprisCommand, MprisService, MprisState } from '../services/mpris/mpris';
@@ -20,11 +22,12 @@ const isCover = (payload: unknown): payload is CoverPayload =>
   'type' in payload &&
   typeof payload.type === 'string';
 
-/** Shows the player in the media controls of the desktop (Linux): its own MPRIS service, fed by the page. See docs/app/mpris.md */
+/** Shows the player in the media controls of the system, fed by the page: the MPRIS service on Linux (docs/app/mpris.md), the addon on macOS and Windows with the native engine (docs/app/native-media-controls.md) */
 const registerMprisListeners = ({ windows }: ListenerContext) => {
-  if (process.platform !== 'linux') return;
+  const linux = process.platform === 'linux';
+  if (!linux && process.platform !== 'darwin' && process.platform !== 'win32') return;
 
-  const folder = coverFolder(process.env.XDG_RUNTIME_DIR, process.env.FLATPAK_ID);
+  const folder = linux ? coverFolder(process.env.XDG_RUNTIME_DIR, process.env.FLATPAK_ID) : join(app.getPath('userData'), 'media-controls');
   const covers = folder ? createCoverFiles(folder) : undefined;
   let service: MprisService | undefined;
   let state: MprisState = idleState;
@@ -33,6 +36,9 @@ const registerMprisListeners = ({ windows }: ListenerContext) => {
   const push = () => service?.update({ ...state, track: state.track && { ...state.track, coverUrl } });
 
   const onCommand = (command: MprisCommand) => {
+    // macOS keeps running without a window, and the controls of the system can still be there
+    if (!windows.main) return;
+
     const main = getMainWindow(windows);
     if (command.name === 'quit') return app.quit();
     if (command.name !== 'raise') return sendIfAlive(main.webContents, 'MPRIS_COMMAND', command);
@@ -41,7 +47,10 @@ const registerMprisListeners = ({ windows }: ListenerContext) => {
     main.focus();
   };
 
-  startMpris(app.getName(), process.env.FLATPAK_ID, onCommand).then(
+  const windowHandle = () => (process.platform === 'win32' ? getMainWindow(windows).getNativeWindowHandle() : undefined);
+  const start = async () => (linux ? startMpris(app.getName(), process.env.FLATPAK_ID, onCommand) : createMediaControls(windowHandle, onCommand));
+
+  start().then(
     (started) => {
       service = started;
       push();

@@ -17,17 +17,7 @@ const listen = (listener: ((event: EnginePlayerEvent) => void) | undefined) => {
   if (listener) hear = listener;
 };
 
-const element = { play: vi.fn(), pause: vi.fn() };
-const setPositionState = vi.fn();
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(element.play.mockResolvedValue(undefined));
-  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(element.pause);
-  URL.createObjectURL = vi.fn(() => 'blob:silence');
-  URL.revokeObjectURL = vi.fn();
-  vi.stubGlobal('navigator', { mediaSession: { setPositionState } });
-});
+beforeEach(() => vi.clearAllMocks());
 afterEach(() => vi.unstubAllGlobals());
 
 const emit = (event: EnginePlayerEvent) => act(() => hear(event));
@@ -45,7 +35,6 @@ const setup = (props: Partial<Parameters<typeof EngineAudioComponent>[0]> = {}) 
     outputDevice: undefined,
     devices: [],
     setOutputDevices: vi.fn(),
-    silentElement: true,
     readFormat: vi.fn().mockResolvedValue(undefined),
     trackEnded: vi.fn(),
     stopPlaying: vi.fn(),
@@ -152,21 +141,6 @@ describe('EngineAudioComponent', () => {
     expect(trackEnded).not.toHaveBeenCalled();
     expect(stopPlaying).not.toHaveBeenCalled();
     vi.useRealTimers();
-  });
-
-  it('keeps a silent element playing with the engine, for the media controls, and tells them the position', () => {
-    const { update, unmount } = setup();
-
-    emit({ event: 'loaded', path: '/a.flac', duration: 60, sampleRate: 44100, channels: 2, bitsPerSample: 16, float: false });
-    emit({ event: 'position', seconds: 61 });
-    expect(element.play).toHaveBeenCalledOnce();
-    expect(setPositionState).toHaveBeenLastCalledWith({ duration: 60, position: 60 });
-
-    update({ isPlaying: false });
-    expect(element.pause).toHaveBeenCalledOnce();
-
-    unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:silence');
   });
 
   it('gives the bars the bins of the engine, asking for the next at most once a frame', () => {

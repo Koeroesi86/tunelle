@@ -192,7 +192,7 @@ const setup = async () => {
     on,
     resolveUrl: (route) => `tunelle://app${route}`,
     pathForFile: (file) => `/dropped/${file.name}`,
-    capabilities: { blur: false, opaque: false, mpris: false },
+    capabilities: { blur: false, opaque: false, mpris: false, engineControls: false },
   });
   const { default: reducers } = await import('../reducers');
   const { default: middleware } = await import('./middleware');

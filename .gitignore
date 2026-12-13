@@ -23,3 +23,4 @@ electron/schemas/database
 .hermes/plans/
 
 native/engine/target
+native/media-controls/target

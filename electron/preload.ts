@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // a sandboxed preload cannot import window-backdrop.ts, so the argument is spelled out here
   // the media controls of the desktop are the MPRIS service of the main process (electron/services/mpris.ts)
   mpris: process.platform === 'linux',
+  // the media controls of the native engine are those of the main process too (electron/services/media-controls/)
+  engineControls: process.platform === 'darwin' || process.platform === 'win32',
   blurred: process.argv.includes('--window-blur'),
   opaque: process.argv.includes('--window-opaque'),
 });

@@ -12,6 +12,8 @@ export interface ElectronApi {
   opaque: boolean;
   /** The main process shows the player in the media controls of the desktop (MPRIS, Linux), so the page does not use navigator.mediaSession */
   mpris: boolean;
+  /** With the native engine, the main process shows the media controls of macOS and Windows */
+  engineControls: boolean;
 }
 
 export interface AppWindows {

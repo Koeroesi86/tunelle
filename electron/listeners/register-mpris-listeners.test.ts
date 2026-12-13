@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcMainEvent } from 'electron';
+import { join } from 'path';
 import type { MprisCommand, MprisState } from '../services/mpris/mpris';
 import type { ListenerContext } from './listener-context';
 
@@ -11,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   quit: vi.fn(),
   startMpris: vi.fn(),
   coverFolder: vi.fn(),
+  createMediaControls: vi.fn(),
+  createCoverFiles: vi.fn(),
   write: vi.fn(),
   clear: vi.fn(),
 }));
@@ -19,6 +22,7 @@ vi.mock('electron', () => ({
   app: {
     getName: () => 'Tunelle',
     quit: mocks.quit,
+    getPath: () => '/userData',
     on: (event: string, listener: () => void) => mocks.appListeners.set(event, listener),
   },
   ipcMain: { on: (channel: string, listener: (...args: unknown[]) => void) => mocks.listeners.set(channel, listener) },
@@ -27,7 +31,8 @@ vi.mock('../services/mpris/mpris', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/mpris/mpris')>()),
   startMpris: mocks.startMpris,
 }));
-vi.mock('../services/mpris/mpris-cover', () => ({ coverFolder: mocks.coverFolder, createCoverFiles: () => ({ write: mocks.write, clear: mocks.clear }) }));
+vi.mock('../services/media-controls/media-controls', () => ({ createMediaControls: mocks.createMediaControls }));
+vi.mock('../services/mpris/mpris-cover', () => ({ coverFolder: mocks.coverFolder, createCoverFiles: mocks.createCoverFiles }));
 
 const event = {} as IpcMainEvent;
 const track = { title: 'Song', artist: 'Artist', album: 'Album', duration: 200, coverUrl: undefined };
@@ -58,20 +63,56 @@ describe('registerMprisListeners', () => {
       return service;
     });
     mocks.coverFolder.mockReturnValue('/covers');
+    mocks.createCoverFiles.mockReturnValue({ write: mocks.write, clear: mocks.clear });
     mocks.write.mockResolvedValue('file:///covers/cover-1.png');
     mocks.clear.mockResolvedValue(undefined);
   });
 
   afterEach(() => vi.clearAllMocks());
 
-  it('does nothing outside Linux', async () => {
-    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+  it('does nothing where the system has no media controls', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('freebsd');
     const { default: registerMprisListeners } = await import('./register-mpris-listeners');
 
     registerMprisListeners({ windows: { main, loading: null } } as unknown as ListenerContext);
 
     expect(mocks.startMpris).not.toHaveBeenCalled();
     expect(mocks.listeners.size).toBe(0);
+  });
+
+  it.each([
+    ['darwin', undefined],
+    ['win32', Buffer.from('hwnd')],
+  ] as const)('feeds the media controls of %s, with its own cover folder and the window it needs', async (platform, handle) => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue(platform);
+    let windowHandle: () => Buffer | undefined = () => undefined;
+    mocks.createMediaControls.mockImplementation((window: () => Buffer | undefined, handler: (command: MprisCommand) => void) => {
+      windowHandle = window;
+      onCommand = handler;
+      return service;
+    });
+    const windows = { main: { ...main, getNativeWindowHandle: () => Buffer.from('hwnd') }, loading: null };
+    const { default: registerMprisListeners } = await import('./register-mpris-listeners');
+
+    registerMprisListeners({ windows } as unknown as ListenerContext);
+    await vi.waitFor(() => expect(service.update).toHaveBeenCalled());
+    send('MPRIS_STATE', playing);
+    onCommand({ name: 'next' });
+
+    expect(mocks.startMpris).not.toHaveBeenCalled();
+    expect(mocks.createCoverFiles).toHaveBeenCalledWith(join('/userData', 'media-controls'));
+    expect(windowHandle()).toEqual(handle);
+    expect(service.update).toHaveBeenLastCalledWith(playing);
+    expect(main.webContents.send).toHaveBeenCalledWith('MPRIS_COMMAND', { name: 'next' });
+  });
+
+  it('drops a command that arrives while there is no window', async () => {
+    await register();
+    const { default: registerMprisListeners } = await import('./register-mpris-listeners');
+    registerMprisListeners({ windows: { main: null, loading: null } } as unknown as ListenerContext);
+
+    expect(() => onCommand({ name: 'next' })).not.toThrow();
+    expect(main.webContents.send).not.toHaveBeenCalled();
   });
 
   it('starts the service under the name of the app and the Flatpak id', async () => {

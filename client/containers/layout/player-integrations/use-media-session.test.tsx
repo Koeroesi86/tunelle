@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import { setBackend } from '../../../backend/backend';
 import { useMediaSession, useMediaSessionActions } from './use-media-session';
 
 class FakeMediaMetadata {
@@ -36,13 +37,13 @@ describe('useMediaSession', () => {
   });
 
   it('tells the desktop the title, the artist and the album', async () => {
-    renderHook(() => useMediaSession(info));
+    renderHook(() => useMediaSession(info, false));
 
     await waitFor(() => expect(navigator.mediaSession.metadata).toMatchObject({ title: 'Song', artist: 'Artist', album: 'Album' }));
   });
 
   it('gives the cover as a blob, as the artwork can not be an address of the protocol', async () => {
-    renderHook(() => useMediaSession(info));
+    renderHook(() => useMediaSession(info, false));
 
     await waitFor(() => expect((navigator.mediaSession.metadata as unknown as FakeMediaMetadata).artwork).toEqual([{ src: 'blob:cover' }]));
     expect(fetchMock).toHaveBeenCalledWith(info.cover, expect.anything());
@@ -50,7 +51,7 @@ describe('useMediaSession', () => {
 
   it('shows the track without a cover when the cover is not found', async () => {
     fetchMock.mockResolvedValue(new Response('', { status: 404 }));
-    renderHook(() => useMediaSession(info));
+    renderHook(() => useMediaSession(info, false));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect((navigator.mediaSession.metadata as unknown as FakeMediaMetadata).title).toBe('Song');
@@ -58,7 +59,7 @@ describe('useMediaSession', () => {
   });
 
   it('releases the blob when the track changes', async () => {
-    const { rerender } = renderHook(({ value }) => useMediaSession(value), { initialProps: { value: info } });
+    const { rerender } = renderHook(({ value }) => useMediaSession(value, false), { initialProps: { value: info } });
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
 
     rerender({ value: { ...info, title: 'Next' } });
@@ -67,11 +68,34 @@ describe('useMediaSession', () => {
   });
 
   it('clears the metadata without a track', () => {
-    const { rerender } = renderHook(({ value }) => useMediaSession(value), { initialProps: { value: info as typeof info | undefined } });
+    const { rerender } = renderHook(({ value }) => useMediaSession(value, false), { initialProps: { value: info as typeof info | undefined } });
 
     rerender({ value: undefined });
 
     expect(navigator.mediaSession.metadata).toBeNull();
+  });
+
+  it('leaves the controls of the system to the main process while the native engine plays', () => {
+    setBackend({
+      send: vi.fn(),
+      on: vi.fn(),
+      resolveUrl: (route) => route,
+      pathForFile: () => '',
+      capabilities: { blur: false, opaque: false, mpris: false, engineControls: true },
+    });
+    const given = { play: vi.fn(), pause: vi.fn(), previousSong: vi.fn(), nextSong: vi.fn() };
+    const { rerender } = renderHook(
+      ({ nativeEngine }) => {
+        useMediaSession(info, nativeEngine);
+        useMediaSessionActions(given, nativeEngine);
+      },
+      { initialProps: { nativeEngine: false } }
+    );
+
+    rerender({ nativeEngine: true });
+
+    expect(navigator.mediaSession.metadata).toBeNull();
+    expect(navigator.mediaSession.setActionHandler).toHaveBeenLastCalledWith('nexttrack', null);
   });
 
   describe('useMediaSessionActions', () => {
@@ -80,7 +104,7 @@ describe('useMediaSession', () => {
 
     it('lets the media keys call the player', () => {
       const given = actions();
-      renderHook(() => useMediaSessionActions(given));
+      renderHook(() => useMediaSessionActions(given, false));
 
       handlerOf('play')?.({ action: 'play' });
       handlerOf('pause')?.({ action: 'pause' });
@@ -91,7 +115,7 @@ describe('useMediaSession', () => {
     });
 
     it('takes the handlers away when the player goes', () => {
-      const { unmount } = renderHook(() => useMediaSessionActions(actions()));
+      const { unmount } = renderHook(() => useMediaSessionActions(actions(), false));
 
       unmount();
 

@@ -23,6 +23,7 @@ const renderIntegrations = (currentSong: Track | null) =>
       isPlaying={false}
       currentTime={0}
       volume={0.5}
+      nativeEngine={false}
       play={vi.fn()}
       pause={vi.fn()}
       setCurrentTime={vi.fn()}

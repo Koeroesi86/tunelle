@@ -14,6 +14,7 @@ const mapState = (state: RootState) => ({
   upNext: state.uiState.upNext,
   streamTitle: state.uiState.streamTitle,
   streamArt: state.uiState.streamArt,
+  nativeEngine: state.uiState.nativeEngine,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({

@@ -40,6 +40,11 @@ const engineProgram = platform => (platform === 'win32' ? 'tunelle-engine.exe' :
 
 const packagedEngineFolder = (platform, arch) => `${resourcesFolder(platform, arch)}/engine`
 
+// the media controls of macOS and Windows (docs/app/native-media-controls.md): built and packaged like the engine, Linux has an MPRIS service instead
+const mediaControlsAddon = 'media-controls.node'
+
+const packagedMediaControlsFolder = (platform, arch) => `${resourcesFolder(platform, arch)}/media-controls`
+
 // the update metadata that electron-updater reads from the release, and the installer it has to list; windows and macOS share one file between the
 // architectures (the release workflow merges them with scripts/release/merge-update-files.js), only linux has a file for each
 const updateMetadata = (platform, arch) =>
@@ -64,4 +69,4 @@ const linuxBuilds = linuxPackage => [
 // the AppImage is built by every job of linux but the Flatpak one
 const buildsAppImage = linuxPackage => linuxPackage !== 'flatpak'
 
-module.exports = { buildsAppImage, builtFfmpeg, engineProgram, ffmpegProgram, linuxBuilds, packagedFfmpegFolder, packagedEngineFolder, packagedExecutable, resourcesFolder, storePackage, updateMetadata }
+module.exports = { buildsAppImage, builtFfmpeg, engineProgram, ffmpegProgram, linuxBuilds, mediaControlsAddon, packagedFfmpegFolder, packagedEngineFolder, packagedExecutable, packagedMediaControlsFolder, resourcesFolder, storePackage, updateMetadata }
