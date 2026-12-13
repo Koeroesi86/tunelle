@@ -144,7 +144,7 @@ jobs:
       - run: npm run test:coverage
       # the headers that cpal builds against (docs/app/native-engine.md); no sound device is opened here
       - name: Install the ALSA headers
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.platform == 'linux'
         run: |
           install() { sudo timeout 10m apt-get install -y -o Acquire::Retries=3 libasound2-dev; }
           install || { sudo timeout 10m apt-get update && install; }
