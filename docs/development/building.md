@@ -7,7 +7,7 @@
 | `npm run build`             | Compile the app to `/out` and `/build`                                        |
 | `npm run typecheck`         | Type-check the whole project                                                  |
 | `npm run ffmpeg`            | Build the decode-only ffmpeg that `npm run dist` packages ([ffmpeg-build.md](ffmpeg-build.md)) |
-| `npm run dist`              | Build for current OS (needs `npm run ffmpeg` first)                           |
+| `npm run dist`              | Build for current OS (needs `npm run ffmpeg` first, and Rust with `cargo`; on Linux also `libasound2-dev`, [native-engine.md](../app/native-engine.md)) |
 
 `npx tsx scripts/checks/verify.ts` runs the checks of [CLAUDE.md](../../CLAUDE.md) in order and prints only the end of the one that failed.
 

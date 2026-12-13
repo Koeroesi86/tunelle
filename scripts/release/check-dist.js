@@ -5,7 +5,7 @@ const { existsSync, readdirSync, readFileSync } = require('fs')
 const { normalize, resolve } = require('path')
 const { readUpdateInformation, updateInformation } = require('./appimage-update-info')
 const { exceedsGlibc, highestGlibc } = require('./glibc')
-const { ffmpegProgram, packagedFfmpegFolder, resourcesFolder, storePackage, updateMetadata } = require('./dist-layout')
+const { engineProgram, ffmpegProgram, packagedEngineFolder, packagedFfmpegFolder, resourcesFolder, storePackage, updateMetadata } = require('./dist-layout')
 const { checkBinary } = require('../ffmpeg/ffmpeg-build')
 const ffmpegSource = require('../ffmpeg/ffmpeg-source.json')
 
@@ -54,6 +54,15 @@ if (existsSync(ffmpegPath)) {
     } catch (error) {
       problems.push(`the packaged ffmpeg: ${error.message}`)
     }
+}
+
+// the audio engine ships with the device output and starts, so its libraries are found (docs/app/native-engine.md)
+const engineFolder = resolve(__dirname, '../..', packagedEngineFolder(process.platform, process.arch))
+const enginePath = resolve(engineFolder, engineProgram(process.platform))
+;[enginePath, resolve(engineFolder, 'THIRD-PARTY-LICENSES.txt')].filter(file => !existsSync(file)).forEach(file => problems.push(`missing: ${file}`))
+if (existsSync(enginePath)) {
+  const listed = spawnSync(enginePath, ['--list-devices'], { encoding: 'utf8' })
+  if (listed.status !== 0 || listed.stderr?.includes('without the device feature')) problems.push(`the packaged engine does not run with a device output: ${listed.error?.message ?? listed.stderr}`)
 }
 
 // a font that is a JavaScript module (file-loader with esModule) fails to decode in the renderer, so the text falls back

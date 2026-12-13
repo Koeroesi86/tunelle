@@ -3,6 +3,7 @@ const os = require('os')
 const rimraf = require('rimraf')
 const fs = require('fs')
 const cache = require('../tooling/config/cache')
+const { buildEngine } = require('./build-engine')
 const { buildsAppImage, builtFfmpeg, linuxBuilds } = require('./dist-layout')
 const { embedUpdateInformation, updateInformation } = require('./appimage-update-info')
 
@@ -27,6 +28,8 @@ if (!fs.existsSync(resolve(cwd, builtFfmpeg(process.platform)))) {
   console.error(`${builtFfmpeg(process.platform)} does not exist, run npm run ffmpeg first (docs/development/ffmpeg-build.md)`)
   process.exit(1)
 }
+
+buildEngine()
 
 const distPath = resolve(cwd, './dist')
 if (fs.existsSync(distPath)) {

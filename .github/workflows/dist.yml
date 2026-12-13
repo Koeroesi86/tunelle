@@ -133,6 +133,12 @@ jobs:
         with:
           platform: ${{ matrix.platform }}
           arch: ${{ matrix.arch }}
+      # packaging builds the audio engine, whose device output needs the ALSA headers (docs/app/native-engine.md)
+      - name: Install the ALSA headers
+        if: matrix.platform == 'linux'
+        run: |
+          install() { sudo timeout 10m apt-get install -y -o Acquire::Retries=3 libasound2-dev; }
+          install || { sudo timeout 10m apt-get update && install; }
       - run: npm run build
       - run: npm run dist
       # the update information in the AppImage names it (scripts/release/appimage-update-info.js); AppImageUpdate and appimageupdatetool, which AM runs, download only what changed with it
