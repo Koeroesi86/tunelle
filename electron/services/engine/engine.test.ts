@@ -49,6 +49,12 @@ describe('startEngine', () => {
     expect(() => engine.send({ cmd: 'volume', value: 3 })).toThrow();
   });
 
+  it('writes the line of the data and then the bytes', () => {
+    const { written } = fakeChild();
+    startEngine().sendData(1, 44, Buffer.from('ab'));
+    expect(written).toEqual(['{"cmd":"data","id":1,"offset":44,"length":2}\n', 'ab']);
+  });
+
   it('gives the events that are valid and logs the rest', () => {
     const { child } = fakeChild();
     const heard = vi.fn();

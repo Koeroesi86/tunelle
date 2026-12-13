@@ -1,13 +1,15 @@
 import { spawn } from 'child_process';
 import { join } from 'path';
 import { createInterface } from 'readline';
-import { engineCommandSchema, engineEventSchema } from '@shared/schemas/engine';
+import { engineCommandSchema, engineDataSchema, engineEventSchema } from '@shared/schemas/engine';
 import type { EngineCommand, EngineEvent } from '@shared/schemas/engine';
 import { logError } from '../../utils/log-error';
 
 export type Engine = {
   /** Sends a command; one that is not valid is refused here, not by the engine */
   send: (command: EngineCommand) => void;
+  /** Answers a `need`; no bytes say that the track has no more */
+  sendData: (id: number, offset: number, bytes: Buffer) => void;
   /** Hears the events of the engine; the function that is returned stops listening */
   onEvent: (listener: (event: EngineEvent) => void) => () => void;
   /** Settles with the exit code when the process ends, also when it was never able to start */
@@ -62,6 +64,10 @@ export const startEngine = (): Engine => {
   return {
     send: (command) => {
       child.stdin.write(`${JSON.stringify(engineCommandSchema.parse(command))}\n`);
+    },
+    sendData: (id, offset, bytes) => {
+      child.stdin.write(`${JSON.stringify(engineDataSchema.parse({ cmd: 'data', id, offset, length: bytes.length }))}\n`);
+      child.stdin.write(bytes);
     },
     onEvent: (listener) => {
       listeners.add(listener);

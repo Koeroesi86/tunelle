@@ -5,8 +5,21 @@
 ## What exists
 
 - **`native/engine/`** (`cargo test` runs its tests): reads the WAV that the [decoder](decoder-proxy.md) writes (RIFF or RF64; 16, 24 and 32 bit integer, 32 bit float), renders it as `f32` (`sample / 2^(bits - 1)`, the value Chromium gives, see [bit-exact output](bit-exact-output.md)), and applies the volume. Playing, pausing, seeking and stopping work on that state. The output is a file of interleaved little endian `f32`, so a test compares every sample, or a sound device (below).
-- **`shared/schemas/engine.ts`**: the lines of the protocol. A command is one JSON line on stdin (`load`, `play`, `pause`, `stop`, `seek`, `volume`, `quit`), an event one JSON line on stdout (`ready`, `loaded`, `position`, `ended`, `error`). The Rust types in `native/engine/src/protocol.rs` are the same shapes.
+- **`shared/schemas/engine.ts`**: the lines of the protocol. A command is one JSON line on stdin (`load`, `play`, `pause`, `stop`, `seek`, `volume`, `data`, `quit`), an event one JSON line on stdout (`ready`, `loaded`, `need`, `position`, `ended`, `error`). The Rust types in `native/engine/src/protocol.rs` are the same shapes.
 - **`electron/services/engine/engine.ts`**: starts the binary in a process of its own, so a failure in the driver of a device does not reach the window, and gives `send`, `onEvent` and `close`. It is not called by the app yet.
+
+## Where the samples come from
+
+`load {path}` reads a WAV file: a whole decode of the cache. `load {path, size}` is a WAV of `size` bytes that the app has and no file holds, as [windowed decoding](decoder-windowed.md) makes it. `load-track.ts` picks between the two and `serve-bytes.ts` answers.
+
+- The engine asks with `need {id, offset, bytes}`; the app answers with the line `data {id, offset, length}` followed by `length` raw bytes on stdin. `id` names the load.
+- **Backpressure:** one question waits at a time, at most 256 KiB, and none while 512 KiB are held ahead.
+- **Seek:** the next question has another offset. The app stops its read and starts one there; the engine drops an answer to the old offset.
+- **Cancel:** the caller aborts the signal of a load before the next one.
+- **End:** an answer of no bytes means that the track has no more, so a decode that gives less than it said ends the track there.
+- The engine does not wait for bytes in its loop, so a `pause` or another `load` is read while it has none.
+
+A WAV of no set length (radio) has no `size` and can not be sent yet.
 
 ## Running it
 
@@ -39,4 +52,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- Gapless, the equalizer, the normalization gain, resampling, the device list, radio, the media controls, the spectrum, and the page as a remote control: parts 3 to 9 of the issue.
+- Gapless, the equalizer, the normalization gain, resampling, the device list, radio, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Of part 3, radio and the download of a server track before it plays.

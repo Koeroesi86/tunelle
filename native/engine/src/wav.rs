@@ -29,8 +29,8 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_string())
 }
 
-pub fn read_header<R: Read + Seek>(reader: &mut R) -> io::Result<WavInfo> {
-    let length = reader.seek(SeekFrom::End(0))?;
+/// `length` is the size of the whole file, which `reader` may hold only the start of
+pub fn read_header<R: Read + Seek>(reader: &mut R, length: u64) -> io::Result<WavInfo> {
     reader.seek(SeekFrom::Start(0))?;
     let mut riff = [0u8; 12];
     reader.read_exact(&mut riff)?;
@@ -124,10 +124,15 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    fn read_all(bytes: Vec<u8>) -> io::Result<WavInfo> {
+        let length = bytes.len() as u64;
+        read_header(&mut Cursor::new(bytes), length)
+    }
+
     #[test]
     fn reads_a_pcm_header() {
         let data = vec![0u8; 6 * 4];
-        let info = read_header(&mut Cursor::new(build_wav(2, 44100, 24, false, &data))).unwrap();
+        let info = read_all(build_wav(2, 44100, 24, false, &data)).unwrap();
         assert_eq!((info.channels, info.sample_rate, info.bits, info.float), (2, 44100, 24, false));
         assert_eq!((info.data_start, info.frames()), (44, 4));
     }
@@ -136,7 +141,7 @@ mod tests {
     fn clips_a_size_that_is_longer_than_the_file() {
         let mut wav = build_wav(2, 48000, 16, false, &[0u8; 8]);
         wav[40..44].copy_from_slice(&1000u32.to_le_bytes());
-        assert_eq!(read_header(&mut Cursor::new(wav)).unwrap().frames(), 2);
+        assert_eq!(read_all(wav).unwrap().frames(), 2);
     }
 
     #[test]
@@ -152,13 +157,13 @@ mod tests {
         wav.extend_from_slice(&build_wav(2, 48000, 16, false, &[0u8; 8])[12..]);
         let at = wav.len() - 12;
         wav[at + 4..at + 8].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert_eq!(read_header(&mut Cursor::new(wav)).unwrap().frames(), 2);
+        assert_eq!(read_all(wav).unwrap().frames(), 2);
     }
 
     #[test]
     fn refuses_what_is_not_pcm() {
-        assert!(read_header(&mut Cursor::new(b"not a wav at all".to_vec())).is_err());
-        assert!(read_header(&mut Cursor::new(build_wav(2, 44100, 8, false, &[0u8; 4]))).is_err());
+        assert!(read_all(b"not a wav at all".to_vec()).is_err());
+        assert!(read_all(build_wav(2, 44100, 8, false, &[0u8; 4])).is_err());
     }
 
     #[test]

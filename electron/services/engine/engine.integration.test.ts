@@ -1,4 +1,4 @@
-// Needs the real engine binary: the bytes it writes for a WAV, and that seek, pause and the end of the file work through its pipes
+// Needs the real engine binary: the bytes it writes for a WAV, a file or one that is sent through its pipes, and that seek, pause and the end work
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
@@ -6,6 +6,7 @@ import os from 'os';
 import path from 'path';
 import type { EngineEvent } from '@shared/schemas/engine';
 import { startEngine } from './engine';
+import { serveBytes } from './serve-bytes';
 
 const root = path.resolve(__dirname, '../../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-engine-'));
@@ -38,7 +39,9 @@ const writeWav = (file: string) => {
 const expected = (from: number) =>
   Float32Array.from({ length: (frames - from) * 2 }, (_, index) => sampleAt(from + Math.floor(index / 2), index % 2) / 2 ** 23);
 
-const play = async (name: string, commands: Parameters<ReturnType<typeof startEngine>['send']>[0][]) => {
+type Engine = ReturnType<typeof startEngine>;
+
+const play = async (name: string, commands: Parameters<Engine['send']>[0][], load?: (engine: Engine) => void) => {
   const out = path.join(temp, `${name}.pcm`);
   // Vitest ends a stubbed variable after each test
   vi.stubEnv('TUNELLE_ENGINE', binary);
@@ -47,6 +50,7 @@ const play = async (name: string, commands: Parameters<ReturnType<typeof startEn
   const events: EngineEvent[] = [];
   engine.onEvent((event) => events.push(event));
   await vi.waitFor(() => expect(events).toContainEqual({ event: 'ready' }), { timeout: 15000 });
+  load?.(engine);
   commands.forEach((command) => engine.send(command));
   await vi.waitFor(() => expect(events.some((event) => event.event === 'ended' || event.event === 'error')).toBe(true), { timeout: 15000 });
   engine.close();
@@ -80,6 +84,21 @@ describe('the engine', () => {
   it('scales by the volume', async () => {
     const { samples } = await play('volume', [{ cmd: 'load', path: wav }, { cmd: 'volume', value: 0.5 }, { cmd: 'play' }]);
     expect(Array.from(samples)).toEqual(Array.from(expected(0), (value) => value * 0.5));
+  });
+
+  it('asks for the bytes of a track that is not a file, also after a seek, and writes the same samples', async () => {
+    const bytes = fs.readFileSync(wav);
+    // chunks that do not end on a frame
+    const read = async function* (start: number, end: number) {
+      for (let at = start; at <= end; at += 1001) yield bytes.subarray(at, Math.min(at + 1001, end + 1));
+    };
+    const source = { size: bytes.length, read };
+    const signal = new AbortController().signal;
+    const { samples, events } = await play('sent', [{ cmd: 'seek', seconds: 0.25 }, { cmd: 'play' }], (engine) =>
+      serveBytes(engine, 'sent.wav', source, signal)
+    );
+    expect(events).toContainEqual(expect.objectContaining({ event: 'loaded', path: 'sent.wav', duration: frames / rate }));
+    expect(Array.from(samples)).toEqual(Array.from(expected(0.25 * rate)));
   });
 
   it('says it when a file can not be loaded', async () => {
