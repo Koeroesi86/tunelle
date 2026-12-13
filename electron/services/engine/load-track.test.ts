@@ -21,7 +21,7 @@ describe('loadTrack', () => {
     const { signal } = new AbortController();
 
     await expect(loadTrack(engine, track, signal)).resolves.toBe(true);
-    expect(serveBytes).toHaveBeenCalledWith(engine, track.path, windowed, signal);
+    expect(serveBytes).toHaveBeenCalledWith(engine, track.path, windowed, signal, undefined);
     expect(playableFile).not.toHaveBeenCalled();
   });
 

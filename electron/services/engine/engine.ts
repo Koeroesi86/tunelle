@@ -5,6 +5,9 @@ import { engineCommandSchema, engineDataSchema, engineEventSchema } from '@share
 import type { EngineCommand, EngineEvent } from '@shared/schemas/engine';
 import { logError } from '../../utils/log-error';
 
+/** Given with a load, the track is queued: it takes over from the current one without a gap, at this normalization gain */
+export type NextTrack = { gain: number };
+
 export type Engine = {
   /** Sends a command; one that is not valid is refused here, not by the engine */
   send: (command: EngineCommand) => void;

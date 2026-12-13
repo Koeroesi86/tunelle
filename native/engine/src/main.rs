@@ -55,13 +55,14 @@ fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::
 }
 
 /// Opens the output for a track whose format is known, and says so
-fn opened(player: &mut Player, sink: &mut dyn Sink, path: &str, info: io::Result<WavInfo>) {
+fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
+    let path = player.path().to_string();
     match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|output| (info, output))) {
         Ok((info, (rate, channels))) => {
             player.set_output(rate, channels);
             emit(&Event::Loaded {
-                path: path.to_string(),
-                duration: (!player.live).then(|| info.duration()),
+                path,
+                duration: (!player.live()).then(|| info.duration()),
                 sample_rate: info.sample_rate,
                 channels: info.channels,
                 bits_per_sample: info.bits,
@@ -85,35 +86,42 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
     });
 
     let mut player = Player::new();
-    let mut path = String::new();
     let mut since_position = 0.0;
     // playing, but the bytes of the host are not there yet
     let mut waiting = false;
     emit(&Event::Ready);
     loop {
-        if let Some((id, offset, bytes)) = player.want() {
+        while let Some((id, offset, bytes)) = player.want() {
             emit(&Event::Need { id, offset, bytes });
         }
         let command = if player.playing && !waiting { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
         match command {
             Some(Command::Quit) => break,
-            Some(Command::Load { path: next, size, live }) => {
+            Some(Command::Load { path, id, size, next: Some(next) }) => {
+                if let Err(problem) = player.queue(&path, id.map(|id| (id, size)), next.gain) {
+                    error(format!("cannot load {path}: {problem}"));
+                }
+            }
+            Some(Command::Load { path, id, size, next: None }) => {
                 sink.discard();
-                path = next;
-                match size {
-                    _ if live => player.load_live(),
-                    Some(size) => player.load_from_host(size),
-                    None => {
-                        let info = player.load(&path);
-                        opened(&mut player, sink.as_mut(), &path, info);
-                    }
+                sink.pause();
+                match id {
+                    Some(id) => player.load_from_host(&path, id, size),
+                    None => match player.load(&path) {
+                        Ok(info) => opened(&mut player, sink.as_mut(), Ok(info)),
+                        Err(problem) => error(format!("cannot load {path}: {problem}")),
+                    },
                 }
             }
-            Some(Command::Data { id, offset, bytes, .. }) => {
-                if let Some(info) = player.receive(id, offset, &bytes) {
-                    opened(&mut player, sink.as_mut(), &path, info);
+            Some(Command::Unqueue) => player.unqueue(),
+            Some(Command::Data { id, offset, bytes, .. }) => match player.receive(id, offset, &bytes) {
+                Some((_, false, info)) => opened(&mut player, sink.as_mut(), info),
+                Some((path, true, Err(problem))) => {
+                    player.unqueue();
+                    error(format!("cannot load {path}: {problem}"));
                 }
-            }
+                _ => {}
+            },
             Some(Command::Play) if player.loaded() => {
                 player.playing = !player.at_end();
                 sink.resume();
@@ -129,7 +137,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 player.stop();
             }
             // not even the queued samples are dropped for a seek that a live stream can not do
-            Some(Command::Seek { .. }) if player.live => {}
+            Some(Command::Seek { .. }) if player.live() => {}
             Some(Command::Seek { seconds }) => {
                 sink.discard();
                 player.seek(seconds);
@@ -166,9 +174,18 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
         }
         since_position += rendered;
         if player.at_end() {
-            player.playing = false;
             emit(&Event::Position { seconds: player.position() });
-            emit(&Event::Ended);
+            if player.advance() {
+                since_position = 0.0;
+                emit(&Event::Advanced { path: player.path().to_string() });
+                // one whose header is still awaited is opened when it comes
+                if let Some(info) = player.info() {
+                    opened(&mut player, sink.as_mut(), Ok(info));
+                }
+            } else {
+                player.playing = false;
+                emit(&Event::Ended);
+            }
         } else if since_position >= POSITION_EVERY {
             since_position = 0.0;
             emit(&Event::Position { seconds: player.position() });

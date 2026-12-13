@@ -45,7 +45,8 @@ const expected = (from: number) =>
 
 type Engine = ReturnType<typeof startEngine>;
 
-const play = async (name: string, commands: Parameters<Engine['send']>[0][], load?: (engine: Engine) => unknown) => {
+/** Runs the engine until its last track ended or failed; `tracks` is how many are played one after the other */
+const play = async (name: string, commands: Parameters<Engine['send']>[0][], load?: (engine: Engine) => unknown, tracks = 1) => {
   const out = path.join(temp, `${name}.pcm`);
   // Vitest ends a stubbed variable after each test
   vi.stubEnv('TUNELLE_ENGINE', binary);
@@ -56,7 +57,8 @@ const play = async (name: string, commands: Parameters<Engine['send']>[0][], loa
   await vi.waitFor(() => expect(events).toContainEqual({ event: 'ready' }), { timeout: 15000 });
   await load?.(engine);
   commands.forEach((command) => engine.send(command));
-  await vi.waitFor(() => expect(events.some((event) => event.event === 'ended' || event.event === 'error')).toBe(true), { timeout: 15000 });
+  const finished = () => events.filter((event) => ['advanced', 'ended', 'error'].includes(event.event)).length;
+  await vi.waitFor(() => expect(finished()).toBe(tracks), { timeout: 15000 });
   engine.close();
   await engine.exited;
   const bytes = fs.readFileSync(out);
@@ -132,6 +134,17 @@ describe('the engine', () => {
     expect(events.find((event) => event.event === 'loaded')).not.toHaveProperty('duration');
     expect(Array.from(samples)).toEqual(Array.from(expected(0)));
     expect(events.at(-1)).toEqual({ event: 'ended' });
+  });
+
+  it('goes on with the queued track without a gap', async () => {
+    const { events, samples } = await play(
+      'queued',
+      [{ cmd: 'load', path: wav }, { cmd: 'load', path: wav, next: { gain: 0.5 } }, { cmd: 'play' }],
+      undefined,
+      2
+    );
+    expect(events).toContainEqual({ event: 'advanced', path: wav });
+    expect(Array.from(samples)).toEqual([...expected(0), ...Array.from(expected(0), (value) => value * 0.5)]);
   });
 
   it('says it when a file can not be loaded', async () => {
