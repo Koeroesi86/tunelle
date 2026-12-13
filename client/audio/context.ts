@@ -10,11 +10,15 @@ export interface ContextResume {
   wasPlaying: boolean;
 }
 
+/** What the bars read: an analyser, or what stands in for one */
+export type SpectrumSource = Pick<AnalyserNode, 'frequencyBinCount' | 'getByteFrequencyData'>;
+
 /** Who plays in place of the elements: the native engine. See docs/app/native-engine.md */
 interface Transport {
   play: () => void;
   pause: () => void;
   seek: (to: number) => void;
+  analyser: SpectrumSource;
 }
 
 const createListeners = <T>() => {
@@ -271,7 +275,8 @@ export const setTransport = (next: Transport | undefined) => {
   return { playing: playStatus.notify, failed: () => playFailure.notify(undefined), time: timeChange.notify };
 };
 
-const createAnalyser = (): AnalyserNode | undefined => {
+const createAnalyser = (): SpectrumSource | undefined => {
+  if (transport) return transport.analyser;
   if (!mounted) return undefined;
 
   // only listens: its output is not connected, as it would play the signal a second time, around the equalizer

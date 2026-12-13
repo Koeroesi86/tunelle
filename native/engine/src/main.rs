@@ -9,6 +9,7 @@ mod player;
 mod protocol;
 mod sink;
 mod source;
+mod spectrum;
 mod wav;
 
 use player::Player;
@@ -165,6 +166,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Volume { value }) => player.set_volume(value),
             Some(Command::Gain { value }) => player.effects.set_gain(value, player.playing),
             Some(Command::Equalizer { bands }) => player.effects.set_bands(bands),
+            Some(Command::Spectrum) => emit(&Event::Spectrum { bins: player.effects.spectrum.bins() }),
             Some(Command::Devices) => emit(&Event::Devices { devices: sink.devices() }),
             Some(Command::Device { id }) => {
                 if let Err(problem) = switch(&mut player, sink.as_mut(), id.as_deref()) {

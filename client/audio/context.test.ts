@@ -693,11 +693,12 @@ describe('audio context', () => {
 
   it('hands play, pause and seek to another player and takes them back', async () => {
     const { audio } = await setup();
-    const transport = { play: vi.fn(), pause: vi.fn(), seek: vi.fn() };
+    const transport = { play: vi.fn(), pause: vi.fn(), seek: vi.fn(), analyser: { frequencyBinCount: 1, getByteFrequencyData: vi.fn() } };
     const listener = vi.fn();
     audio.addPlayStatusListener(listener);
 
     audio.setTransport(transport).playing(true);
+    expect(audio.createAnalyser()).toBe(transport.analyser);
     audio.play();
     audio.pause();
     audio.seek(4);

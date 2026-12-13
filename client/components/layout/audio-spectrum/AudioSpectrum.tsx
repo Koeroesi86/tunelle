@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { SpectrumSource } from '../../../audio/context';
 import { useAudioListener } from '../../../hooks/use-audio-listener';
 import { getBandValues } from './getBandValues';
 import style from './AudioSpectrum.scss';
@@ -15,7 +16,7 @@ export interface AudioSpectrumProps {
   meterColor?: string;
   gap?: number;
   fps?: number;
-  createAnalyser?: () => AnalyserNode | undefined;
+  createAnalyser?: () => SpectrumSource | undefined;
   addPlayStatusListener?: (listener: (isPlaying: boolean) => void) => void;
 }
 
@@ -41,7 +42,7 @@ const AudioSpectrum = ({
 }: AudioSpectrumProps) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const canvasContext = useRef<CanvasRenderingContext2D | null>(null);
-  const analyser = useRef<AnalyserNode | undefined>(undefined);
+  const analyser = useRef<SpectrumSource | undefined>(undefined);
   const isPlaying = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const animationId = useRef<number>(undefined);
@@ -89,7 +90,7 @@ const AudioSpectrum = ({
       }
     };
 
-    const drawFrame = (node: AnalyserNode) => {
+    const drawFrame = (node: SpectrumSource) => {
       const data = new Uint8Array(node.frequencyBinCount); // item value of array: 0 - 255
       node.getByteFrequencyData(data);
       if (!isPlaying.current) data.fill(0);

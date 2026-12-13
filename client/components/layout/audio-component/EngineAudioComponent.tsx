@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@shared/types/library';
 import type { LoudnessProgress } from '@shared/types/loudness';
 import type { EnginePlayerCommand, EnginePlayerEvent } from '@shared/schemas/engine';
@@ -9,6 +9,7 @@ import { radioUuidOf } from '../../../domain/radio-track';
 import { bandType, needsSeek } from '../../../audio/equalizer';
 import { equalizerBands } from '../../../constants/equalizer';
 import { reconnectDelay, stableAfter } from '../../../audio/reconnect';
+import { createEngineSpectrum } from '../../../audio/engine-spectrum';
 import { normalizationGain } from '../../../audio/loudness';
 import type { NormalizationMode } from '../../../audio/loudness';
 import type { ReadFormat } from '../../../hooks/use-track-loudness';
@@ -74,6 +75,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const attempts = useRef(0);
   const playingSince = useRef<number | undefined>(undefined);
   const mediaSession = useSilentMediaSession(isPlaying, props.silentElement);
+  const [spectrum] = useState(() => createEngineSpectrum(() => send({ cmd: 'spectrum' })));
   const isRadio = () => radioUuidOf(latest.current.currentSong?.path ?? '') !== undefined;
 
   // a station has no end, so nothing follows it and it follows nothing
@@ -216,6 +218,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         fail();
         outputId.current = '';
         return latest.current.stopPlaying();
+      case 'spectrum':
+        return spectrum.receive(event.bins);
       case 'devices':
         return latest.current.setOutputDevices(event.devices);
       case 'deviceLost':
@@ -230,6 +234,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
 
   useEffect(() => {
     notify.current = setTransport({
+      analyser: spectrum.analyser,
       play: () => {
         send({ cmd: 'play' });
         notify.current?.playing(true);

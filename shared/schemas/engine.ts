@@ -12,6 +12,7 @@ const engineControls = [
     cmd: z.literal('equalizer'),
     bands: z.array(z.object({ type: z.enum(['lowshelf', 'peaking', 'highshelf']), frequency: z.number().positive(), gain: z.number() })),
   }),
+  z.object({ cmd: z.literal('spectrum') }),
   z.object({ cmd: z.literal('devices') }),
   // without an `id` the default device
   z.object({ cmd: z.literal('device'), id: z.string().optional() }),
@@ -57,6 +58,8 @@ const engineNotices = [
   z.object({ event: z.literal('error'), message: z.string() }),
   z.object({ event: z.literal('devices'), devices: z.array(z.object({ id: z.string(), label: z.string() })) }),
   z.object({ event: z.literal('deviceLost') }),
+  // the bytes of an `AnalyserNode`, one per frequency bin
+  z.object({ event: z.literal('spectrum'), bins: z.array(z.number().int().min(0).max(255)) }),
 ] as const;
 
 export const engineEventSchema = z.discriminatedUnion('event', [
@@ -85,6 +88,6 @@ export const enginePlayerEventSchema = z.discriminatedUnion('event', [
 
 export type EnginePlayerCommand = z.infer<typeof enginePlayerCommandSchema>;
 export type EnginePlayerEvent = z.infer<typeof enginePlayerEventSchema>;
-export type EngineControl = Extract<EngineCommand, { cmd: 'seek' | 'volume' | 'gain' | 'equalizer' | 'devices' | 'device' }>;
+export type EngineControl = Extract<EngineCommand, { cmd: 'seek' | 'volume' | 'gain' | 'equalizer' | 'spectrum' | 'devices' | 'device' }>;
 export type EngineCommand = z.infer<typeof engineCommandSchema>;
 export type EngineEvent = z.infer<typeof engineEventSchema>;
