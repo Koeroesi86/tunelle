@@ -14,60 +14,49 @@ enum Source {
     Host(HostSource),
 }
 
-pub struct Player {
-    source: Option<Source>,
+struct Track {
+    path: String,
+    source: Source,
+    /// Unknown until the host has sent the header
     info: Option<WavInfo>,
     position: u64,
-    /// The seconds of a seek that came before the header of a track of the host
+    /// The seconds of a seek that came before the header
     seek_to: f64,
-    loads: u64,
-    /// The rate and channel count of the output, and what brings the file to them
-    output: Option<(u32, u16)>,
-    converter: Option<Converter>,
     /// A stream of no set length: it has no duration and can not be sought
-    pub live: bool,
-    pub effects: Effects,
-    pub playing: bool,
-    volume: f32,
+    live: bool,
+    /// The factor of the normalization that takes over with a queued track
+    gain: Option<f64>,
 }
 
-impl Player {
-    pub fn new() -> Self {
-        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, output: None, converter: None, live: false, effects: Effects::new(), playing: false, volume: 1.0 }
+impl Track {
+    fn new(path: &str, source: Source) -> Self {
+        Track { path: path.to_string(), source, info: None, position: 0, seek_to: 0.0, live: false, gain: None }
     }
 
-    pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
-        self.stop();
+    fn file(path: &str) -> io::Result<Self> {
         let mut file = File::open(path)?;
         let length = file.metadata()?.len();
         let info = read_header(&mut file, length)?;
-        self.source = Some(Source::File(file));
-        self.info = Some(info);
-        Ok(info)
+        Ok(Track { info: Some(info), ..Track::new(path, Source::File(file)) })
     }
 
-    /// A track of `size` bytes that the host gives; its header is known once `receive` returns it
-    pub fn load_from_host(&mut self, size: u64) {
-        self.stop();
-        self.loads += 1;
-        self.source = Some(Source::Host(HostSource::new(self.loads, size)));
+    /// Without a `size` it is a live stream, whose header says nothing about its length
+    fn host(path: &str, id: u64, size: Option<u64>) -> Self {
+        Track { live: size.is_none(), ..Track::new(path, Source::Host(HostSource::new(id, size.unwrap_or(u64::MAX)))) }
     }
 
-    /// A WAV that goes on until the host has no more: the sizes in its header say nothing
-    pub fn load_live(&mut self) {
-        self.load_from_host(u64::MAX);
-        self.live = true;
-    }
-
-    /// The id of the load, the offset and the number of bytes that the host is asked for now
-    pub fn want(&mut self) -> Option<(u64, u64, usize)> {
-        let Some(Source::Host(host)) = self.source.as_mut() else { return None };
+    fn want(&mut self) -> Option<(u64, u64, usize)> {
+        let Source::Host(host) = &mut self.source else { return None };
         host.want().map(|(offset, bytes)| (host.id, offset, bytes))
     }
 
+    fn is(&self, id: u64) -> bool {
+        matches!(&self.source, Source::Host(host) if host.id == id)
+    }
+
     /// The bytes of the host: the format when they complete the header
-    pub fn receive(&mut self, id: u64, offset: u64, bytes: &[u8]) -> Option<io::Result<WavInfo>> {
-        let Some(Source::Host(host)) = self.source.as_mut().filter(|source| matches!(source, Source::Host(host) if host.id == id)) else { return None };
+    fn receive(&mut self, offset: u64, bytes: &[u8]) -> Option<io::Result<WavInfo>> {
+        let Source::Host(host) = &mut self.source else { return None };
         host.receive(offset, bytes);
         if self.info.is_some() {
             return None;
@@ -84,73 +73,35 @@ impl Player {
         }
     }
 
-    pub fn stop(&mut self) {
-        self.source = None;
-        self.info = None;
-        self.output = None;
-        self.converter = None;
-        self.position = 0;
-        self.seek_to = 0.0;
-        self.live = false;
-        self.effects.reset();
-        self.playing = false;
-    }
-
-    pub fn loaded(&self) -> bool {
-        self.source.is_some()
-    }
-
-    pub fn set_volume(&mut self, value: f64) {
-        self.volume = value.clamp(0.0, 1.0) as f32;
-    }
-
-    pub fn seek(&mut self, seconds: f64) {
-        if self.live {
-            return;
-        }
+    fn seek(&mut self, seconds: f64) {
         let Some(info) = self.info else {
             self.seek_to = seconds;
             return;
         };
         let frame = (seconds.max(0.0) * f64::from(info.sample_rate)).round() as u64;
         self.position = frame.min(info.frames());
-        if let Some(converter) = self.converter.as_mut() {
-            converter.reset();
-        }
-        if let Some(Source::Host(host)) = self.source.as_mut() {
+        if let Source::Host(host) = &mut self.source {
             host.seek(info.data_start + self.position * info.frame_size());
         }
     }
 
-    pub fn position(&self) -> f64 {
-        self.info.map_or(0.0, |info| self.position as f64 / f64::from(info.sample_rate))
-    }
-
-    /// The format that `render` gives from now on; without one it is that of the file
-    pub fn set_output(&mut self, rate: u32, channels: u16) {
-        let Some(info) = self.info else { return };
-        self.output = Some((rate, channels));
-        self.converter = Some(Converter::new((info.sample_rate, info.channels), (rate, channels)));
-    }
-
-    /// The rate and channel count of what `render` gives
-    pub fn output_format(&self) -> (u32, u16) {
-        self.output.or_else(|| self.info.map(|info| (info.sample_rate, info.channels))).unwrap_or((44100, 1))
-    }
-
-    /// At the last frame, or at the last one that the host has
-    pub fn at_end(&self) -> bool {
+    fn at_end(&self) -> bool {
         self.info.is_some_and(|info| {
-            self.position >= info.frames() || matches!(&self.source, Some(Source::Host(host)) if host.over && (host.held() as u64) < info.frame_size())
+            self.position >= info.frames() || matches!(&self.source, Source::Host(host) if host.over && (host.held() as u64) < info.frame_size())
         })
     }
 
-    /// The next frames of the output as interleaved `f32`: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
-    pub fn render(&mut self, frames: usize) -> io::Result<Vec<f32>> {
-        let (Some(info), Some(source)) = (self.info, self.source.as_mut()) else { return Ok(Vec::new()) };
+    /// The rate and channel count of the file
+    fn format(&self) -> Option<(u32, u16)> {
+        self.info.map(|info| (info.sample_rate, info.channels))
+    }
+
+    /// Up to `frames` frames as they are in the file
+    fn read(&mut self, frames: usize) -> io::Result<Vec<f32>> {
+        let Some(info) = self.info else { return Ok(Vec::new()) };
         let count = (frames as u64).min(info.frames() - self.position.min(info.frames())) as usize;
         let frame_size = info.frame_size() as usize;
-        let bytes = match source {
+        let bytes = match &mut self.source {
             Source::File(file) => {
                 let mut bytes = vec![0u8; count * frame_size];
                 file.seek(SeekFrom::Start(info.data_start + self.position * info.frame_size()))?;
@@ -164,12 +115,155 @@ impl Player {
         };
         self.position += (bytes.len() / frame_size) as u64;
         let width = usize::from(info.bits / 8);
-        let mut samples: Vec<f32> = bytes.chunks_exact(width).map(|sample| sample_to_f32(sample, info.bits, info.float) * self.volume).collect();
-        let at_end = self.at_end();
-        if let Some(converter) = self.converter.as_mut() {
-            samples = converter.process(samples);
-            if at_end {
-                samples.extend(converter.flush());
+        Ok(bytes.chunks_exact(width).map(|sample| sample_to_f32(sample, info.bits, info.float)).collect())
+    }
+}
+
+/// The rate and channel count of the output, and what brings a file of the `from` format to them
+struct Output {
+    from: (u32, u16),
+    to: (u32, u16),
+    converter: Converter,
+}
+
+pub struct Player {
+    current: Option<Track>,
+    /// The track that follows without a gap
+    next: Option<Track>,
+    output: Option<Output>,
+    pub effects: Effects,
+    pub playing: bool,
+    volume: f32,
+}
+
+impl Player {
+    pub fn new() -> Self {
+        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0 }
+    }
+
+    pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
+        self.stop();
+        let track = Track::file(path)?;
+        let info = track.info;
+        self.current = Some(track);
+        info.ok_or_else(|| io::ErrorKind::InvalidData.into())
+    }
+
+    /// A track whose bytes the host gives, under its `id`; its header is known once `receive` returns it
+    pub fn load_from_host(&mut self, path: &str, id: u64, size: Option<u64>) {
+        self.stop();
+        self.current = Some(Track::host(path, id, size));
+    }
+
+    /// Takes over when the current track ends. A `size` or an `id` is as for `load_from_host`
+    pub fn queue(&mut self, path: &str, host: Option<(u64, Option<u64>)>, gain: f64) -> io::Result<()> {
+        self.next = None;
+        let track = match host {
+            Some((id, size)) => Track::host(path, id, size),
+            None => Track::file(path)?,
+        };
+        self.next = Some(Track { gain: Some(gain), ..track });
+        Ok(())
+    }
+
+    pub fn unqueue(&mut self) {
+        self.next = None;
+    }
+
+    /// Makes the queued track the current one; the filters go on, so there is no click between them
+    pub fn advance(&mut self) -> bool {
+        let Some(next) = self.next.take() else { return false };
+        if let Some(gain) = next.gain {
+            self.effects.set_gain(gain, false);
+        }
+        self.current = Some(next);
+        true
+    }
+
+    /// The id of the load, the offset and the number of bytes that the host is asked for now
+    pub fn want(&mut self) -> Option<(u64, u64, usize)> {
+        self.current.as_mut().and_then(Track::want).or_else(|| self.next.as_mut().and_then(Track::want))
+    }
+
+    /// The bytes of the host: once they complete a header, its path, its format, and whether it is the queued track
+    pub fn receive(&mut self, id: u64, offset: u64, bytes: &[u8]) -> Option<(String, bool, io::Result<WavInfo>)> {
+        let queued = self.next.as_ref().is_some_and(|track| track.is(id));
+        let track = if queued { self.next.as_mut() } else { self.current.as_mut().filter(|track| track.is(id)) }?;
+        track.receive(offset, bytes).map(|info| (track.path.clone(), queued, info))
+    }
+
+    pub fn stop(&mut self) {
+        self.current = None;
+        self.next = None;
+        self.output = None;
+        self.effects.reset();
+        self.playing = false;
+    }
+
+    pub fn loaded(&self) -> bool {
+        self.current.is_some()
+    }
+
+    pub fn path(&self) -> &str {
+        self.current.as_ref().map_or("", |track| &track.path)
+    }
+
+    pub fn live(&self) -> bool {
+        self.current.as_ref().is_some_and(|track| track.live)
+    }
+
+    /// The format of the current track, once its header is known
+    pub fn info(&self) -> Option<WavInfo> {
+        self.current.as_ref().and_then(|track| track.info)
+    }
+
+    pub fn set_volume(&mut self, value: f64) {
+        self.volume = value.clamp(0.0, 1.0) as f32;
+    }
+
+    pub fn seek(&mut self, seconds: f64) {
+        let Some(track) = self.current.as_mut().filter(|track| !track.live) else { return };
+        track.seek(seconds);
+        if let Some(output) = self.output.as_mut() {
+            output.converter.reset();
+        }
+    }
+
+    pub fn position(&self) -> f64 {
+        self.current.as_ref().and_then(|track| track.info.map(|info| track.position as f64 / f64::from(info.sample_rate))).unwrap_or(0.0)
+    }
+
+    /// The format that `render` gives from now on; without one it is that of the file
+    pub fn set_output(&mut self, rate: u32, channels: u16) {
+        let Some(from) = self.current.as_ref().and_then(Track::format) else { return };
+        let to = (rate, channels);
+        // the converter of a track of the same format goes on, so nothing is lost between the two
+        if !self.output.as_ref().is_some_and(|output| output.from == from && output.to == to) {
+            self.output = Some(Output { from, to, converter: Converter::new(from, to) });
+        }
+    }
+
+    /// The rate and channel count of what `render` gives
+    pub fn output_format(&self) -> (u32, u16) {
+        self.output.as_ref().map(|output| output.to).or_else(|| self.current.as_ref().and_then(Track::format)).unwrap_or((44100, 1))
+    }
+
+    /// At the last frame, or at the last one that the host has
+    pub fn at_end(&self) -> bool {
+        self.current.as_ref().is_some_and(Track::at_end)
+    }
+
+    /// The next frames of the output as interleaved `f32`: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
+    pub fn render(&mut self, frames: usize) -> io::Result<Vec<f32>> {
+        let Some(track) = self.current.as_mut() else { return Ok(Vec::new()) };
+        let mut samples = track.read(frames)?;
+        samples.iter_mut().for_each(|sample| *sample *= self.volume);
+        // what the converter holds back belongs before a queued track of the same format
+        let flush = track.at_end() && self.next.as_ref().and_then(Track::format) != track.format();
+        if let Some(output) = self.output.as_mut() {
+            samples = output.converter.process(samples);
+            if flush {
+                samples.extend(output.converter.flush());
             }
         }
         let (rate, channels) = self.output_format();
@@ -217,6 +311,52 @@ mod tests {
     }
 
     #[test]
+    fn goes_on_with_the_queued_track_and_its_gain() {
+        let (mut player, path) = player_with(&[16384, 16384]);
+        let data: Vec<u8> = [16384i16, -16384].iter().flat_map(|sample| sample.to_le_bytes()).collect();
+        let wav = build_wav(1, 4, 16, false, &data);
+        player.queue("next", Some((2, Some(wav.len() as u64))), 0.5).unwrap();
+        let (id, offset, _) = player.want().unwrap();
+        let (name, queued, info) = player.receive(id, offset, &wav).unwrap();
+        assert_eq!((name.as_str(), queued, info.is_ok()), ("next", true, true));
+        assert_eq!(player.render(8).unwrap(), vec![0.5, 0.5]);
+        assert!(player.at_end() && player.advance());
+        assert_eq!((player.path(), player.position()), ("next", 0.0));
+        assert_eq!(player.render(8).unwrap(), vec![0.25, -0.25]);
+        assert!(player.at_end() && !player.advance());
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn resamples_across_two_tracks_of_the_same_rate_as_across_one() {
+        let (mut whole, first) = player_with(&[8192; 40]);
+        whole.set_output(8, 1);
+        let expected = whole.render(40).unwrap();
+        let (mut split, second) = player_with(&[8192; 20]);
+        split.set_output(8, 1);
+        split.queue(second.to_str().unwrap(), None, 1.0).unwrap();
+        let mut samples = split.render(20).unwrap();
+        assert!(split.advance());
+        split.set_output(8, 1);
+        samples.extend(split.render(20).unwrap());
+        assert_eq!(samples, expected);
+        std::fs::remove_file(first).ok();
+        std::fs::remove_file(second).ok();
+    }
+
+    #[test]
+    fn drops_the_queued_track_on_another_load() {
+        let (mut player, path) = player_with(&[1; 7]);
+        player.queue(path.to_str().unwrap(), None, 1.0).unwrap();
+        player.load(path.to_str().unwrap()).unwrap();
+        assert!(!player.advance());
+        player.queue(path.to_str().unwrap(), None, 1.0).unwrap();
+        player.unqueue();
+        assert!(!player.advance());
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
     fn seeks_inside_the_file_only() {
         let (mut player, path) = player_with(&[1, 2, 3, 4, 5]);
         player.seek(0.5);
@@ -244,12 +384,12 @@ mod tests {
         let data: Vec<u8> = [16384i16, -16384, 8192].iter().flat_map(|sample| sample.to_le_bytes()).collect();
         let wav = build_wav(1, 4, 16, false, &data);
         let mut player = Player::new();
-        player.load_from_host(wav.len() as u64);
+        player.load_from_host("a", 1, Some(wav.len() as u64));
         player.seek(0.25);
         let (id, offset, _) = player.want().unwrap();
         assert!(player.receive(id, offset, &wav[..20]).is_none());
         let (id, offset, _) = player.want().unwrap();
-        assert!(player.receive(id, offset, &wav[20..44]).unwrap().is_ok());
+        assert!(player.receive(id, offset, &wav[20..44]).unwrap().2.is_ok());
         assert!(player.render(8).unwrap().is_empty());
         assert!(!player.at_end());
         let (id, offset, _) = player.want().unwrap();
@@ -266,10 +406,10 @@ mod tests {
         wav[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
         wav[40..44].copy_from_slice(&u32::MAX.to_le_bytes());
         let mut player = Player::new();
-        player.load_live();
+        player.load_from_host("radio", 1, None);
         player.seek(10.0);
         let (id, offset, _) = player.want().unwrap();
-        assert!(player.receive(id, offset, &wav).unwrap().is_ok());
+        assert!(player.receive(id, offset, &wav).unwrap().2.is_ok());
         player.seek(10.0);
         assert_eq!(player.position(), 0.0);
         assert_eq!(player.render(8).unwrap(), vec![0.5, -0.5]);
@@ -283,7 +423,7 @@ mod tests {
     fn ends_where_the_bytes_of_the_host_end() {
         let wav = build_wav(1, 4, 16, false, &[0u8; 8]);
         let mut player = Player::new();
-        player.load_from_host(wav.len() as u64);
+        player.load_from_host("a", 1, Some(wav.len() as u64));
         let (id, offset, _) = player.want().unwrap();
         player.receive(id, offset, &wav[..46]);
         assert_eq!(player.render(8).unwrap(), vec![0.0]);
@@ -295,11 +435,11 @@ mod tests {
     #[test]
     fn refuses_bytes_of_the_host_that_are_no_wav_and_ignores_an_old_load() {
         let mut player = Player::new();
-        player.load_from_host(12);
+        player.load_from_host("a", 1, Some(12));
         let (old, offset, _) = player.want().unwrap();
-        player.load_from_host(12);
+        player.load_from_host("b", 2, Some(12));
         assert!(player.receive(old, offset, b"not a wav!!!").is_none());
         let (id, offset, _) = player.want().unwrap();
-        assert!(player.receive(id, offset, b"not a wav!!!").unwrap().is_err());
+        assert!(player.receive(id, offset, b"not a wav!!!").unwrap().2.is_err());
     }
 }

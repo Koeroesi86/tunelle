@@ -10,12 +10,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const QUEUED_CHUNKS: usize = 4;
+/// Longer than the queue and the buffer of a device hold
+const TAIL: Duration = Duration::from_millis(200);
 
 /// Samples with the generation they belong to
 type Chunk = (u64, Vec<f32>);
 
 struct Output {
     stream: Stream,
+    format: (u32, u16, SampleFormat),
     chunks: SyncSender<Chunk>,
 }
 
@@ -111,8 +114,6 @@ impl DeviceSink {
 
 impl Sink for DeviceSink {
     fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
-        // A device that is held exclusively has to be let go before it opens again
-        self.output = None;
         let ranges: Vec<Range> = self
             .device
             .supported_output_configs()
@@ -122,6 +123,15 @@ impl Sink for DeviceSink {
         let default_rate = self.device.default_output_config().map_or(sample_rate, |config| config.sample_rate());
         let (sample_rate, channels, format) = pick(&ranges, default_rate, sample_rate, channels, bits)
             .ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))?;
+        // the stream of the same format goes on, so a queued track follows without a gap
+        if self.output.as_ref().is_some_and(|output| output.format == (sample_rate, channels, format)) {
+            return Ok((sample_rate, channels));
+        }
+        // the end of the last track is heard before the device is let go, which one held exclusively has to be before it opens again
+        if self.output.is_some() {
+            std::thread::sleep(TAIL);
+        }
+        self.output = None;
         let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
         let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
         let generation = self.generation.clone();
@@ -134,7 +144,7 @@ impl Sink for DeviceSink {
         .map_err(failed)?;
         stream.pause().ok();
         eprintln!("device: {sample_rate} Hz, {channels} channels, {format}");
-        self.output = Some(Output { stream, chunks });
+        self.output = Some(Output { stream, format: (sample_rate, channels, format), chunks });
         Ok((sample_rate, channels))
     }
 
@@ -164,7 +174,7 @@ impl Drop for DeviceSink {
     /// Lets the end of the last file be heard before the process exits
     fn drop(&mut self) {
         if self.output.is_some() {
-            std::thread::sleep(Duration::from_millis(200));
+            std::thread::sleep(TAIL);
         }
     }
 }

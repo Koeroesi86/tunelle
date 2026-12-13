@@ -2,16 +2,25 @@
 use crate::effects::Band;
 use serde::{Deserialize, Serialize};
 
+/// The normalization factor that takes over with a queued track
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+pub struct Next {
+    pub gain: f64,
+}
+
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(tag = "cmd", rename_all = "camelCase")]
 pub enum Command {
-    /// With a `size`, or `live`, the engine does not open `path`: it asks the host for the bytes (`Need`)
+    /// With an `id` the engine does not open `path`: it asks the host for the bytes (`Need`), of no set `size` for a live stream
     Load {
         path: String,
+        id: Option<u64>,
         size: Option<u64>,
-        #[serde(default)]
-        live: bool,
+        /// Queued: it takes over when the current track ends
+        next: Option<Next>,
     },
+    /// Forgets the queued track
+    Unqueue,
     /// Followed on stdin by `length` raw bytes, the answer to a `Need`
     Data {
         id: u64,
@@ -47,6 +56,8 @@ pub enum Event {
     Need { id: u64, offset: u64, bytes: usize },
     Position { seconds: f64 },
     Ended,
+    /// The queued track took over; its `loaded` follows
+    Advanced { path: String },
     Error { message: String },
 }
 

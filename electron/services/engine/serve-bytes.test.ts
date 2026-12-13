@@ -7,8 +7,9 @@ vi.mock('../../utils/log-error');
 
 const fakeEngine = () => {
   const listeners = new Set<(event: EngineEvent) => void>();
+  const send = vi.fn();
   return {
-    send: vi.fn(),
+    send,
     sendData: vi.fn(),
     onEvent: (listener: (event: EngineEvent) => void) => {
       listeners.add(listener);
@@ -16,7 +17,9 @@ const fakeEngine = () => {
     },
     exited: Promise.resolve(0),
     close: vi.fn(),
-    need: (offset: number, bytes: number, id = 1) => listeners.forEach((listener) => listener({ event: 'need', id, offset, bytes })),
+    /** Asks for the bytes of the load that was last sent */
+    need: (offset: number, bytes: number, id: number = send.mock.lastCall?.[0].id) =>
+      listeners.forEach((listener) => listener({ event: 'need', id, offset, bytes })),
   };
 };
 
@@ -32,9 +35,9 @@ const source = () => {
 
 const sent = (engine: ReturnType<typeof fakeEngine>) => engine.sendData.mock.calls.map(([, offset, bytes]) => [offset, bytes.toString()]);
 
-const answered = async (engine: ReturnType<typeof fakeEngine>, offset: number, bytes: number, id?: number) => {
+const answered = async (engine: ReturnType<typeof fakeEngine>, offset: number, bytes: number) => {
   const count = engine.sendData.mock.calls.length;
-  engine.need(offset, bytes, id);
+  engine.need(offset, bytes);
   await vi.waitFor(() => expect(engine.sendData).toHaveBeenCalledTimes(count + 1));
 };
 
@@ -45,7 +48,7 @@ describe('serveBytes', () => {
     const engine = fakeEngine();
     const track = source();
     serveBytes(engine, 'song.flac', track, new AbortController().signal);
-    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: 'song.flac', size: 10 });
+    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: 'song.flac', id: expect.any(Number), size: 10 });
 
     await answered(engine, 0, 2);
     await answered(engine, 2, 8);
@@ -58,7 +61,7 @@ describe('serveBytes', () => {
     expect(track.read).toHaveBeenCalledOnce();
   });
 
-  it('reads anew after a seek and for another load, and stops the old read', async () => {
+  it('reads anew after a seek, and stops the old read', async () => {
     const engine = fakeEngine();
     const track = source();
     serveBytes(engine, 'song.flac', track, new AbortController().signal);
@@ -66,15 +69,28 @@ describe('serveBytes', () => {
     await answered(engine, 0, 3);
     await answered(engine, 8, 3);
     await answered(engine, 10, 3);
-    await answered(engine, 0, 3, 2);
     expect(sent(engine)).toEqual([
       [0, 'abc'],
       [8, 'ij'],
       [10, ''],
-      [0, 'abc'],
     ]);
-    expect(track.read.mock.calls.map(([start]) => start)).toEqual([0, 8, 0]);
+    expect(track.read.mock.calls.map(([start]) => start)).toEqual([0, 8]);
     expect(track.read.mock.calls[0][2].aborted).toBe(true);
+  });
+
+  it('answers only the questions of its own load, as the queued track is read at the same time', async () => {
+    const engine = fakeEngine();
+    const [current, queued] = [source(), source()];
+    serveBytes(engine, 'song.flac', current, new AbortController().signal);
+    serveBytes(engine, 'song.flac', queued, new AbortController().signal, { gain: 0.5 });
+    const [first, second] = engine.send.mock.calls.map(([command]) => command);
+    expect(second).toMatchObject({ next: { gain: 0.5 } });
+    expect(second.id).not.toBe(first.id);
+
+    await answered(engine, 0, 3);
+
+    expect(engine.sendData).toHaveBeenCalledWith(second.id, 0, Buffer.from('abc'));
+    expect(current.read).not.toHaveBeenCalled();
   });
 
   it('sends no bytes for a read that fails', async () => {
@@ -98,7 +114,7 @@ describe('serveBytes', () => {
     };
     const load = new AbortController();
     serveBytes(engine, 'station', { read }, load.signal);
-    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: 'station', live: true });
+    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: 'station', id: expect.any(Number) });
 
     await answered(engine, 0, 100);
     engine.need(10, 100);

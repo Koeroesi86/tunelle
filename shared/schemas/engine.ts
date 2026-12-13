@@ -3,8 +3,15 @@ import { z } from 'zod';
 // the lines of the audio engine (native/engine, see docs/app/native-engine.md): commands go to its stdin, events come from its stdout
 
 export const engineCommandSchema = z.discriminatedUnion('cmd', [
-  // with a `size`, or `live`, the engine asks for the bytes (`need`) in place of opening `path`
-  z.object({ cmd: z.literal('load'), path: z.string(), size: z.number().int().positive().optional(), live: z.literal(true).optional() }),
+  // with an `id` the engine asks for the bytes (`need`) in place of opening `path`, of no set `size` for a live stream; with `next` it is queued
+  z.object({
+    cmd: z.literal('load'),
+    path: z.string(),
+    id: z.number().int().positive().optional(),
+    size: z.number().int().positive().optional(),
+    next: z.object({ gain: z.number().min(0) }).optional(),
+  }),
+  z.object({ cmd: z.literal('unqueue') }),
   z.object({ cmd: z.literal('play') }),
   z.object({ cmd: z.literal('pause') }),
   z.object({ cmd: z.literal('stop') }),
@@ -37,6 +44,8 @@ export const engineEventSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('need'), id: z.number(), offset: z.number(), bytes: z.number() }),
   z.object({ event: z.literal('position'), seconds: z.number() }),
   z.object({ event: z.literal('ended') }),
+  // the queued track took over; its `loaded` follows
+  z.object({ event: z.literal('advanced'), path: z.string() }),
   z.object({ event: z.literal('error'), message: z.string() }),
 ]);
 

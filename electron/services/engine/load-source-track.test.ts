@@ -29,7 +29,7 @@ describe('loadSourceTrack', () => {
     const load = new AbortController();
 
     await expect(loadSourceTrack(engine, path, load.signal, { playerOf })).resolves.toBe(true);
-    expect(loadTrack).toHaveBeenCalledWith(engine, { path: '/cache/track.src', ...format }, load.signal);
+    expect(loadTrack).toHaveBeenCalledWith(engine, { path: '/cache/track.src', ...format }, load.signal, undefined);
     expect(isHeld('/cache/track.src')).toBe(true);
     load.abort();
     expect(isHeld('/cache/track.src')).toBe(false);
