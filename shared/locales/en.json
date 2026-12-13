@@ -166,7 +166,7 @@
   "outputDevice.hint": "Where the sound goes, such as a DAC, headphones or speakers. The sound is not exclusive: the system still mixes it with other apps, and its format is set by the system.",
   "outputDevice.missing": "The chosen device is not connected, so the sound plays on the system default. It moves back when the device is.",
   "engine.title": "Native audio engine (experimental)",
-  "engine.hint": "Plays through the engine of the app instead of the browser. The equalizer, normalization, gapless playback, the output device and the spectrum do not work with it yet.",
+  "engine.hint": "Plays through the engine of the app instead of the browser. The output device and the spectrum do not work with it yet.",
   "language.title": "Language",
   "language.system": "System default",
   "theme.title": "Theme",
