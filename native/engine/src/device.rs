@@ -1,4 +1,4 @@
-//! Output to a sound device through cpal, at the rate and channel count of the file. See docs/app/native-engine.md.
+//! Output to a sound device through cpal, at the rate and channel count of the file where the device has them. See docs/app/native-engine.md.
 use crate::sink::Sink;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
@@ -46,6 +46,32 @@ fn pick_format(supported: &[SampleFormat], bits: u16) -> Option<SampleFormat> {
         .find(|format| supported.contains(format) && (*format != SampleFormat::I16 || bits <= 16))
 }
 
+/// What one configuration of a device plays
+#[derive(Debug, Clone, Copy)]
+struct Range {
+    channels: u16,
+    min: u32,
+    max: u32,
+    format: SampleFormat,
+}
+
+/// The rate, channel count and sample format to open for a file: its own where the device has them, else the rate of the device
+/// (as Chromium does) or the nearest one, and two channels
+fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16) -> Option<(u32, u16, SampleFormat)> {
+    [channels.min(2), 2].into_iter().find_map(|channels| {
+        let fitting: Vec<&Range> = ranges.iter().filter(|range| range.channels == channels).collect();
+        let mut rates = vec![rate, default_rate];
+        let mut nearest: Vec<u32> = fitting.iter().map(|range| rate.clamp(range.min, range.max)).collect();
+        nearest.sort_by_key(|other| other.abs_diff(rate));
+        rates.extend(nearest);
+        rates.into_iter().find_map(|rate| {
+            let supported: Vec<SampleFormat> =
+                fitting.iter().filter(|range| (range.min..=range.max).contains(&rate)).map(|range| range.format).collect();
+            pick_format(&supported, bits).map(|format| (rate, channels, format))
+        })
+    })
+}
+
 fn build<T: SizedSample + FromSample<f32>>(device: &Device, config: StreamConfig, queue: Receiver<Chunk>, generation: Arc<AtomicU64>) -> Result<Stream, cpal::Error> {
     let mut pending: VecDeque<f32> = VecDeque::new();
     let mut current = generation.load(Ordering::Acquire);
@@ -84,17 +110,18 @@ impl DeviceSink {
 }
 
 impl Sink for DeviceSink {
-    fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<()> {
+    fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
         // A device that is held exclusively has to be let go before it opens again
         self.output = None;
-        let supported: Vec<SampleFormat> = self
+        let ranges: Vec<Range> = self
             .device
             .supported_output_configs()
             .map_err(failed)?
-            .filter(|range| range.channels() == channels && (range.min_sample_rate()..=range.max_sample_rate()).contains(&sample_rate))
-            .map(|range| range.sample_format())
+            .map(|range| Range { channels: range.channels(), min: range.min_sample_rate(), max: range.max_sample_rate(), format: range.sample_format() })
             .collect();
-        let format = pick_format(&supported, bits).ok_or_else(|| failed(format!("the device does not play {sample_rate} Hz with {channels} channels")))?;
+        let default_rate = self.device.default_output_config().map_or(sample_rate, |config| config.sample_rate());
+        let (sample_rate, channels, format) = pick(&ranges, default_rate, sample_rate, channels, bits)
+            .ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))?;
         let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
         let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
         let generation = self.generation.clone();
@@ -108,7 +135,7 @@ impl Sink for DeviceSink {
         stream.pause().ok();
         eprintln!("device: {sample_rate} Hz, {channels} channels, {format}");
         self.output = Some(Output { stream, chunks });
-        Ok(())
+        Ok((sample_rate, channels))
     }
 
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
@@ -152,5 +179,16 @@ mod tests {
         assert_eq!(pick_format(&formats, 24), Some(SampleFormat::I32));
         assert_eq!(pick_format(&formats[..1], 24), None);
         assert_eq!(pick_format(&formats[..1], 16), Some(SampleFormat::I16));
+    }
+
+    #[test]
+    fn keeps_the_rate_of_the_file_where_the_device_has_it() {
+        let ranges = [44100, 48000].map(|rate| Range { channels: 2, min: rate, max: rate, format: SampleFormat::I32 });
+        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24).map(|(rate, channels, _)| (rate, channels));
+        assert_eq!(picked(44100, 2), Some((44100, 2)));
+        assert_eq!(picked(96000, 6), Some((48000, 2)));
+        assert_eq!(picked(22050, 1), Some((48000, 2)));
+        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24).map(|(rate, ..)| rate), Some(44100));
+        assert_eq!(pick(&[], 48000, 44100, 2, 16), None);
     }
 }

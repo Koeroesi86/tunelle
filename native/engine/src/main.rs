@@ -1,6 +1,7 @@
 //! `tunelle-engine --output file:<path>|device|device:<id> [--realtime]`: commands as JSON lines on stdin, events on stdout.
 //! A file gets `f32` little endian, interleaved, so a test can compare it with the file that was decoded.
 //! See docs/app/native-engine.md.
+mod convert;
 #[cfg(feature = "device")]
 mod device;
 mod effects;
@@ -55,15 +56,18 @@ fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::
 
 /// Opens the output for a track whose format is known, and says so
 fn opened(player: &mut Player, sink: &mut dyn Sink, path: &str, info: io::Result<WavInfo>) {
-    match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|()| info)) {
-        Ok(info) => emit(&Event::Loaded {
-            path: path.to_string(),
-            duration: (!player.live).then(|| info.duration()),
-            sample_rate: info.sample_rate,
-            channels: info.channels,
-            bits_per_sample: info.bits,
-            float: info.float,
-        }),
+    match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|output| (info, output))) {
+        Ok((info, (rate, channels))) => {
+            player.set_output(rate, channels);
+            emit(&Event::Loaded {
+                path: path.to_string(),
+                duration: (!player.live).then(|| info.duration()),
+                sample_rate: info.sample_rate,
+                channels: info.channels,
+                bits_per_sample: info.bits,
+                float: info.float,
+            });
+        }
         Err(problem) => {
             player.stop();
             error(format!("cannot load {path}: {problem}"));
@@ -145,7 +149,8 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
         match player.render(CHUNK_FRAMES) {
             Ok(samples) => {
                 waiting = samples.is_empty() && !player.at_end();
-                rendered = (samples.len() / player.channels()) as f64 / player.sample_rate();
+                let (rate, channels) = player.output_format();
+                rendered = (samples.len() / usize::from(channels)) as f64 / f64::from(rate);
                 if let Err(problem) = sink.write(samples) {
                     error(format!("cannot write: {problem}"));
                     player.playing = false;

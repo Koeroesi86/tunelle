@@ -1,4 +1,5 @@
 //! The state of the player and the samples it renders. It knows nothing of the output: the file sink and, later, the device call `render`.
+use crate::convert::Converter;
 use crate::effects::Effects;
 use crate::source::HostSource;
 use crate::wav::{read_header, sample_to_f32, WavInfo};
@@ -20,6 +21,9 @@ pub struct Player {
     /// The seconds of a seek that came before the header of a track of the host
     seek_to: f64,
     loads: u64,
+    /// The rate and channel count of the output, and what brings the file to them
+    output: Option<(u32, u16)>,
+    converter: Option<Converter>,
     /// A stream of no set length: it has no duration and can not be sought
     pub live: bool,
     pub effects: Effects,
@@ -29,7 +33,7 @@ pub struct Player {
 
 impl Player {
     pub fn new() -> Self {
-        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, live: false, effects: Effects::new(), playing: false, volume: 1.0 }
+        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, output: None, converter: None, live: false, effects: Effects::new(), playing: false, volume: 1.0 }
     }
 
     pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
@@ -83,6 +87,8 @@ impl Player {
     pub fn stop(&mut self) {
         self.source = None;
         self.info = None;
+        self.output = None;
+        self.converter = None;
         self.position = 0;
         self.seek_to = 0.0;
         self.live = false;
@@ -108,6 +114,9 @@ impl Player {
         };
         let frame = (seconds.max(0.0) * f64::from(info.sample_rate)).round() as u64;
         self.position = frame.min(info.frames());
+        if let Some(converter) = self.converter.as_mut() {
+            converter.reset();
+        }
         if let Some(Source::Host(host)) = self.source.as_mut() {
             host.seek(info.data_start + self.position * info.frame_size());
         }
@@ -117,12 +126,16 @@ impl Player {
         self.info.map_or(0.0, |info| self.position as f64 / f64::from(info.sample_rate))
     }
 
-    pub fn sample_rate(&self) -> f64 {
-        self.info.map_or(44100.0, |info| f64::from(info.sample_rate))
+    /// The format that `render` gives from now on; without one it is that of the file
+    pub fn set_output(&mut self, rate: u32, channels: u16) {
+        let Some(info) = self.info else { return };
+        self.output = Some((rate, channels));
+        self.converter = Some(Converter::new((info.sample_rate, info.channels), (rate, channels)));
     }
 
-    pub fn channels(&self) -> usize {
-        self.info.map_or(1, |info| usize::from(info.channels))
+    /// The rate and channel count of what `render` gives
+    pub fn output_format(&self) -> (u32, u16) {
+        self.output.or_else(|| self.info.map(|info| (info.sample_rate, info.channels))).unwrap_or((44100, 1))
     }
 
     /// At the last frame, or at the last one that the host has
@@ -132,7 +145,7 @@ impl Player {
         })
     }
 
-    /// The next frames as interleaved `f32`: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
+    /// The next frames of the output as interleaved `f32`: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
     pub fn render(&mut self, frames: usize) -> io::Result<Vec<f32>> {
         let (Some(info), Some(source)) = (self.info, self.source.as_mut()) else { return Ok(Vec::new()) };
         let count = (frames as u64).min(info.frames() - self.position.min(info.frames())) as usize;
@@ -152,7 +165,15 @@ impl Player {
         self.position += (bytes.len() / frame_size) as u64;
         let width = usize::from(info.bits / 8);
         let mut samples: Vec<f32> = bytes.chunks_exact(width).map(|sample| sample_to_f32(sample, info.bits, info.float) * self.volume).collect();
-        self.effects.process(&mut samples, f64::from(info.sample_rate), usize::from(info.channels));
+        let at_end = self.at_end();
+        if let Some(converter) = self.converter.as_mut() {
+            samples = converter.process(samples);
+            if at_end {
+                samples.extend(converter.flush());
+            }
+        }
+        let (rate, channels) = self.output_format();
+        self.effects.process(&mut samples, f64::from(rate), usize::from(channels));
         Ok(samples)
     }
 }
@@ -179,6 +200,19 @@ mod tests {
         assert_eq!(player.render(5).unwrap(), vec![0.25]);
         assert!(player.at_end());
         assert!(player.render(1).unwrap().is_empty());
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn renders_the_format_of_the_output_to_the_last_frame() {
+        let (mut player, path) = player_with(&[8192; 6]);
+        // `player_with` writes one channel at 4 Hz
+        player.set_output(8, 2);
+        let mut frames = 0;
+        while !player.at_end() {
+            frames += player.render(2).unwrap().len() / 2;
+        }
+        assert_eq!(frames, 12);
         std::fs::remove_file(path).ok();
     }
 
