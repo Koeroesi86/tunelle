@@ -35,7 +35,7 @@ export const clampGain = (gain: number) => clamp(Number.isFinite(gain) ? gain : 
 export const restoreGains = (gains: unknown): number[] =>
   Array.isArray(gains) && gains.length === equalizerBands.length ? gains.map((gain) => clampGain(Number(gain))) : defaultGains;
 
-export const bandType = (index: number): BiquadFilterType => {
+export const bandType = (index: number): 'lowshelf' | 'peaking' | 'highshelf' => {
   if (index === 0) return 'lowshelf';
   if (index === equalizerBands.length - 1) return 'highshelf';
   return 'peaking';

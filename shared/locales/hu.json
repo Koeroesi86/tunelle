@@ -165,7 +165,7 @@
   "outputDevice.hint": "Ide megy a hang, például DAC-ra, fejhallgatóra vagy hangszórókra. A hang nem kizárólagos: a rendszer összekeveri más alkalmazásokéval, a formátumát is a rendszer állítja be.",
   "outputDevice.missing": "A kiválasztott eszköz nincs csatlakoztatva, ezért a hang a rendszer alapértelmezett eszközén szól. Visszakerül rá, amint az eszköz újra elérhető.",
   "engine.title": "Natív hangmotor (kísérleti)",
-  "engine.hint": "A lejátszást a böngésző helyett az alkalmazás saját motorja végzi. A hangszínszabályzó, a normalizálás, a szünetmentes lejátszás, a kimeneti eszköz és a spektrum még nem működik vele.",
+  "engine.hint": "A lejátszást a böngésző helyett az alkalmazás saját motorja végzi. A kimeneti eszköz és a spektrum még nem működik vele.",
   "language.title": "Nyelv",
   "language.system": "Rendszer alapértelmezése",
   "theme.title": "Téma",

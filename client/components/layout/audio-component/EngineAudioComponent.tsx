@@ -1,10 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { Track } from '@shared/types/library';
+import type { LoudnessProgress } from '@shared/types/loudness';
 import type { EnginePlayerCommand, EnginePlayerEvent } from '@shared/schemas/engine';
 import { useLatest } from '../../../hooks/use-latest';
 import { useUpdateEffect } from '../../../hooks/use-update-effect';
 import { radioUuidOf } from '../../../domain/radio-track';
-import { needsSeek } from '../../../audio/equalizer';
+import { bandType, needsSeek } from '../../../audio/equalizer';
+import { equalizerBands } from '../../../constants/equalizer';
+import { normalizationGain } from '../../../audio/loudness';
+import type { NormalizationMode } from '../../../audio/loudness';
+import type { ReadFormat } from '../../../hooks/use-track-loudness';
+import { useTrackLoudness } from '../../../hooks/use-track-loudness';
 import type { setTransport } from '../../../audio/context';
 
 interface EngineAudioComponentProps {
@@ -13,6 +19,13 @@ interface EngineAudioComponentProps {
   /** The position of a track that is loaded paused, as a restored one is; undefined while it plays */
   pausedAt?: number;
   volume: number;
+  /** The gains of the equalizer in dB, by band */
+  equalizer: number[];
+  normalization: NormalizationMode;
+  /** The track that follows the current one, which the engine takes over to without a gap */
+  upNext: Track | null;
+  readFormat: ReadFormat;
+  loudnessStatus?: LoudnessProgress;
   trackEnded: () => void;
   stopPlaying: () => void;
   keepPosition: (currentTime: number) => void;
@@ -24,17 +37,48 @@ interface EngineAudioComponentProps {
 /** After this many files in a row that cannot be played, the player stops instead of cycling through the whole queue */
 const maxSkippedFiles = 10;
 
+const bandsOf = (gains: number[]) => equalizerBands.map(({ frequency }, index) => ({ type: bandType(index), frequency, gain: gains[index] ?? 0 }));
+
 /** The player of the native engine in place of the audio elements: it sends the commands and follows the events. See docs/app/native-engine.md */
 const EngineAudioComponent = (props: EngineAudioComponentProps) => {
-  const { currentSong, isPlaying, pausedAt, volume, send, listen, setTransport } = props;
-  const latest = useLatest(props);
+  const { currentSong, isPlaying, volume, equalizer, normalization, upNext, readFormat, loudnessStatus, send, listen, setTransport } = props;
+  const withLoudness = useTrackLoudness([currentSong, upNext], readFormat, loudnessStatus);
+  const gainOf = (track: Track | null) => normalizationGain(withLoudness(track ?? undefined), normalization);
+  const gain = gainOf(currentSong);
+  const nextGain = gainOf(upNext);
+  const latest = useLatest({ ...props, gain, nextGain });
   // false where the engine holds nothing that play would go on with: before a load, after the end of a track and after the engine exited
   const loaded = useRef(false);
   const position = useRef(0);
   const keptSecond = useRef<number | undefined>(undefined);
   const skipped = useRef(0);
+  // what the engine has queued, and what took over while the state still holds the track before it
+  const queued = useRef<{ path: string; gain: number } | undefined>(undefined);
+  const advanced = useRef<string | undefined>(undefined);
   const notify = useRef<ReturnType<typeof setTransport> | undefined>(undefined);
   const isRadio = () => radioUuidOf(latest.current.currentSong?.path ?? '') !== undefined;
+
+  // a station has no end, so nothing follows it and it follows nothing
+  const queueNext = () => {
+    const { upNext: next, nextGain: factor } = latest.current;
+    if (!loaded.current) return;
+
+    const path = next && !isRadio() && radioUuidOf(next.path) === undefined ? next.path : undefined;
+    if (path === queued.current?.path && (path === undefined || factor === queued.current?.gain)) return;
+
+    queued.current = path === undefined ? undefined : { path, gain: factor };
+    send(path === undefined ? { cmd: 'unqueue' } : { cmd: 'queue', path, gain: factor });
+  };
+
+  // the engine plays the track already, so the state only catches up; anything else is loaded
+  const changeTrack = () => {
+    const taken = advanced.current;
+    advanced.current = undefined;
+    if (taken === undefined || taken !== latest.current.currentSong?.path) return load(latest.current.pausedAt ?? 0);
+
+    keptSecond.current = undefined;
+    queueNext();
+  };
 
   const load = (from: number) => {
     const { currentSong: song, isPlaying: play, volume: value } = latest.current;
@@ -42,12 +86,17 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     keptSecond.current = undefined;
     // a paused station is not connected to, as play would continue with old audio
     loaded.current = !!song && (play || !isRadio());
+    queued.current = undefined;
+    advanced.current = undefined;
     if (!song || !loaded.current) return send({ cmd: 'stop' });
 
     send({ cmd: 'load', path: song.path, play });
-    // an engine that starts with this command is at full volume
+    // an engine that starts with this command is at full volume, with no gain and a flat equalizer
     send({ cmd: 'volume', value });
+    send({ cmd: 'gain', value: latest.current.gain });
+    send({ cmd: 'equalizer', bands: bandsOf(latest.current.equalizer) });
     if (from && !isRadio()) send({ cmd: 'seek', seconds: from });
+    queueNext();
   };
 
   const fail = () => {
@@ -86,6 +135,13 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     latest.current.trackEnded();
   };
 
+  const handleAdvanced = () => {
+    advanced.current = queued.current?.path;
+    queued.current = undefined;
+    skipped.current = 0;
+    latest.current.trackEnded();
+  };
+
   const handleEvent = (event: EnginePlayerEvent) => {
     switch (event.event) {
       case 'loaded':
@@ -93,6 +149,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         return;
       case 'position':
         return handlePosition(event.seconds);
+      case 'advanced':
+        return handleAdvanced();
       case 'ended':
         return handleEnded();
       case 'loadFailed':
@@ -119,6 +177,9 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         notify.current?.playing(false);
       },
       seek: (to) => {
+        // the start of the track that took over is no seek in it
+        if (advanced.current !== undefined) return;
+
         if (!isRadio() && needsSeek(position.current, to)) send({ cmd: 'seek', seconds: to });
         position.current = to;
       },
@@ -131,9 +192,15 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     };
   }, []);
 
-  useEffect(() => load(pausedAt ?? 0), [currentSong]);
+  useEffect(changeTrack, [currentSong]);
+
+  useEffect(queueNext, [upNext?.path, nextGain]);
 
   useUpdateEffect(() => send({ cmd: 'volume', value: volume }), [volume]);
+
+  useUpdateEffect(() => send({ cmd: 'gain', value: gain }), [gain]);
+
+  useUpdateEffect(() => send({ cmd: 'equalizer', bands: bandsOf(equalizer) }), [equalizer]);
 
   useUpdateEffect(() => {
     // a paused station lets go of its stream, so play connects to the live one

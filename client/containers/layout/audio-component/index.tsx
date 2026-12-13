@@ -18,6 +18,7 @@ const mapState = (state: RootState) => ({
   cutShort: state.uiState.cutShort,
   loudnessStatus: state.uiState.loudnessStatus,
   volume: state.uiState.volume,
+  equalizer: state.uiState.equalizer,
   normalization: state.uiState.normalization,
   outputDevice: state.uiState.outputDevice,
   devices: state.uiState.outputDevices,

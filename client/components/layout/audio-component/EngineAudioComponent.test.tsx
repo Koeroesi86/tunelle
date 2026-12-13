@@ -28,6 +28,10 @@ const setup = (props: Partial<Parameters<typeof EngineAudioComponent>[0]> = {}) 
     currentSong: track('/a.flac'),
     isPlaying: true,
     volume: 0.5,
+    equalizer: [3],
+    normalization: 'track' as const,
+    upNext: null as Track | null,
+    readFormat: vi.fn().mockResolvedValue(undefined),
     trackEnded: vi.fn(),
     stopPlaying: vi.fn(),
     keepPosition: vi.fn(),
@@ -47,6 +51,8 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toEqual([
       { cmd: 'load', path: '/a.flac', play: false },
       { cmd: 'volume', value: 0.5 },
+      { cmd: 'gain', value: 1 },
+      { cmd: 'equalizer', bands: expect.arrayContaining([{ type: 'lowshelf', frequency: 70, gain: 3 }]) },
       { cmd: 'seek', seconds: 7 },
     ]);
   });
@@ -108,7 +114,41 @@ describe('EngineAudioComponent', () => {
     update({ isPlaying: true });
     update({ isPlaying: false });
 
-    expect(sent().map(({ cmd }) => cmd)).toEqual(['stop', 'load', 'volume', 'stop']);
+    expect(sent().map(({ cmd }) => cmd)).toEqual(['stop', 'load', 'volume', 'gain', 'equalizer', 'stop']);
+  });
+
+  it('sends the gain of the loudness and the equalizer as they change', async () => {
+    const readFormat = vi.fn().mockResolvedValue({ trackGain: -6 });
+    const { update } = setup({ readFormat });
+    await act(async () => undefined);
+
+    update({ equalizer: [1] });
+
+    expect(sent()).toContainEqual({ cmd: 'gain', value: 10 ** (-6 / 20) });
+    expect(sent().at(-1)).toMatchObject({ cmd: 'equalizer', bands: expect.arrayContaining([{ type: 'lowshelf', frequency: 70, gain: 1 }]) });
+  });
+
+  it('queues the next track, and neither loads nor rewinds it once it has taken over', () => {
+    const { update, trackEnded } = setup({ upNext: track('/b.flac') });
+    expect(sent()).toContainEqual({ cmd: 'queue', path: '/b.flac', gain: 1 });
+
+    emit({ event: 'advanced', path: '/b.flac' });
+    emit({ event: 'position', seconds: 0.4 });
+    send.mockClear();
+    player().seek(0);
+    update({ currentSong: track('/b.flac'), upNext: track('/c.flac') });
+
+    expect(trackEnded).toHaveBeenCalledOnce();
+    expect(sent()).toEqual([{ cmd: 'queue', path: '/c.flac', gain: 1 }]);
+  });
+
+  it('drops the queue when nothing follows', () => {
+    const { update } = setup({ upNext: track('/b.flac') });
+    send.mockClear();
+
+    update({ upNext: null });
+
+    expect(sent()).toEqual([{ cmd: 'unqueue' }]);
   });
 
   it('gives play and pause back when it goes', () => {
