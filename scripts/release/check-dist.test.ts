@@ -63,9 +63,15 @@ describe('check-dist', () => {
   const archive = () => at('dist', 'linux-unpacked', 'resources', 'app.asar');
   const ffmpegFolder = () => at('dist', 'linux-unpacked', 'resources', 'ffmpeg');
 
+  const engine = (resources: string, program = 'tunelle-engine') => {
+    put(join(resources, 'engine', program));
+    put(join(resources, 'engine', 'THIRD-PARTY-LICENSES.txt'));
+  };
+
   /** A package that has everything: the archive, the ffmpeg with its notices, the update metadata and the AppImage that it lists */
   const complete = () => {
     put(archive());
+    engine(at('dist', 'linux-unpacked', 'resources'));
     put(join(ffmpegFolder(), 'ffmpeg'));
     put(join(ffmpegFolder(), 'ffprobe'));
     put(join(ffmpegFolder(), 'NOTICE.txt'));
@@ -303,11 +309,23 @@ describe('check-dist', () => {
     });
   });
 
+  it('fails on an engine that was built without the device output', async () => {
+    complete();
+    vi.mocked(childProcess.spawnSync).mockImplementation(((_program: string, args: string[]) => {
+      if (args[0] === '--list-devices') return { status: 0, stderr: 'this engine is built without the device feature' };
+      return args[0] === '-version' ? ffmpegRuns : { status: 0, stdout: decoders };
+    }) as never);
+
+    expect((await check()).code).toBe(1);
+    expect(errors).toEqual(['the packaged engine does not run with a device output: this engine is built without the device feature']);
+  });
+
   describe('on other systems', () => {
     it('wants the app-update.yml of the packaged app on macOS', async () => {
       system('darwin', 'arm64');
       const resources = at('dist', 'mac-arm64', 'Tunelle.app', 'Contents', 'Resources');
       put(join(resources, 'app.asar'));
+      engine(resources);
       put(join(resources, 'ffmpeg', 'ffmpeg'));
       put(join(resources, 'ffmpeg', 'ffprobe'));
       put(join(resources, 'ffmpeg', 'NOTICE.txt'));
@@ -324,6 +342,7 @@ describe('check-dist', () => {
       const resources = at('dist', 'win-unpacked', 'resources');
       put(join(resources, 'app.asar'));
       put(join(resources, 'app-update.yml'));
+      engine(resources, 'tunelle-engine.exe');
       put(join(resources, 'ffmpeg', 'ffmpeg.exe'));
       put(join(resources, 'ffmpeg', 'ffprobe.exe'));
       put(join(resources, 'ffmpeg', 'NOTICE.txt'));

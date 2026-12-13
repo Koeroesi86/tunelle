@@ -42,6 +42,7 @@ describe('ffmpeg', () => {
     expect(build.extraResources).toEqual([
       { from: '.cache/ffmpeg/install/bin', to: 'ffmpeg', filter: ['ffmpeg', 'ffmpeg.exe', 'ffprobe', 'ffprobe.exe'] },
       { from: 'packaging/ffmpeg', to: 'ffmpeg' },
+      { from: 'native/engine/target/release', to: 'engine', filter: ['tunelle-engine', 'tunelle-engine.exe', 'THIRD-PARTY-LICENSES.txt'] },
     ]);
   });
 

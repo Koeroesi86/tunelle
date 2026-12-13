@@ -129,6 +129,15 @@
       {
         "from": "packaging/ffmpeg",
         "to": "ffmpeg"
+      },
+      {
+        "from": "native/engine/target/release",
+        "to": "engine",
+        "filter": [
+          "tunelle-engine",
+          "tunelle-engine.exe",
+          "THIRD-PARTY-LICENSES.txt"
+        ]
       }
     ],
     "win": {
