@@ -1,5 +1,5 @@
 import { PassThrough } from 'stream';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atLiveEdge } from './live-edge';
 
 const byteRate = 1000;
@@ -32,6 +32,14 @@ const rest = async (chunks: AsyncGenerator<Buffer>) => {
 };
 
 describe('atLiveEdge', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('hands on a station that is read as fast as it sends, as it is', async () => {
     const audio = new PassThrough();
     const chunks = atLiveEdge(audio);
@@ -39,7 +47,9 @@ describe('atLiveEdge', () => {
     audio.write(header.subarray(0, 5));
     audio.write(Buffer.concat([header.subarray(5), samples(0, 10)]));
     await expect(chunks.next()).resolves.toEqual({ done: false, value: header });
-    await expect(chunks.next()).resolves.toEqual({ done: false, value: samples(0, 10) });
+    const first = chunks.next();
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(first).resolves.toEqual({ done: false, value: samples(0, 10) });
     const next = chunks.next();
     audio.end(samples(10, 5));
     await expect(next).resolves.toEqual({ done: false, value: samples(10, 5) });
@@ -57,6 +67,43 @@ describe('atLiveEdge', () => {
     const read = await rest(chunks);
     // 8006 bytes wait, 7004 of them are whole frames beyond the newest second
     expect(read.equals(Buffer.concat([header, samples(7004, 1002)]))).toBe(true);
+  });
+
+  it('holds the samples of a burst back, and starts at its newest second', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+    const taken = vi.fn();
+
+    audio.write(header);
+    await chunks.next();
+    chunks.next().then(taken);
+    // 2 seconds of audio in each half second is a burst
+    audio.write(samples(0, 2 * byteRate));
+    await vi.advanceTimersByTimeAsync(500);
+    audio.write(samples(2 * byteRate, 2 * byteRate));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(taken).not.toHaveBeenCalled();
+
+    audio.write(samples(4 * byteRate, 500));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(taken).toHaveBeenCalledWith({ done: false, value: samples(3500, 1000) });
+  });
+
+  it('stops waiting for a burst to end after 5 seconds', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio);
+    const taken = vi.fn();
+
+    audio.write(header);
+    await chunks.next();
+    chunks.next().then(taken);
+    for (let sent = 0; sent < 10; sent += 1) {
+      expect(taken).not.toHaveBeenCalled();
+      audio.write(samples(0, 2 * byteRate));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+
+    expect(taken).toHaveBeenCalledOnce();
   });
 
   it('keeps 8 seconds', async () => {
