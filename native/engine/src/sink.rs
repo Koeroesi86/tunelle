@@ -1,4 +1,5 @@
 //! Where the rendered samples go: a file that a test compares, or a sound device (the `device` feature).
+use crate::protocol::DeviceInfo;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 
@@ -14,6 +15,18 @@ pub trait Sink {
     fn resume(&mut self) {}
     /// Drops the samples that were taken and not played yet
     fn discard(&mut self) {}
+    /// The devices that `select` takes
+    fn devices(&self) -> Vec<DeviceInfo> {
+        Vec::new()
+    }
+    /// Plays on another device, which `open` has to be called for again
+    fn select(&mut self, _id: Option<&str>) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "this output has no devices"))
+    }
+    /// Whether the device went away while it played
+    fn lost(&self) -> bool {
+        false
+    }
 }
 
 struct FileSink(BufWriter<File>);
@@ -39,7 +52,7 @@ pub fn create(target: &str) -> io::Result<Box<dyn Sink>> {
 
 pub fn list_devices() {
     #[cfg(feature = "device")]
-    crate::device::list();
+    crate::device::list().iter().for_each(|device| println!("{}\t{}", device.id, device.label));
     #[cfg(not(feature = "device"))]
     eprintln!("this engine is built without the device feature");
 }

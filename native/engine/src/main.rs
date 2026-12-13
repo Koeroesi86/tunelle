@@ -54,6 +54,18 @@ fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::
     Ok(())
 }
 
+/// Moves to another device, at the position that is rendered next; the queued samples of the old one are lost
+fn switch(player: &mut Player, sink: &mut dyn Sink, id: Option<&str>) -> io::Result<()> {
+    sink.select(id)?;
+    let Some(info) = player.info() else { return Ok(()) };
+    let (rate, channels) = sink.open(info.sample_rate, info.channels, info.bits)?;
+    player.set_output(rate, channels);
+    if player.playing {
+        sink.resume();
+    }
+    Ok(())
+}
+
 /// Opens the output for a track whose format is known, and says so
 fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
     let path = player.path().to_string();
@@ -123,8 +135,15 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 _ => {}
             },
             Some(Command::Play) if player.loaded() => {
-                player.playing = !player.at_end();
-                sink.resume();
+                // a device that was lost is opened again
+                let reopened = if sink.lost() { player.info().map(|info| sink.open(info.sample_rate, info.channels, info.bits)) } else { None };
+                match reopened {
+                    Some(Err(problem)) => error(format!("cannot open the device: {problem}")),
+                    _ => {
+                        player.playing = !player.at_end();
+                        sink.resume();
+                    }
+                }
             }
             Some(Command::Play) => error("nothing is loaded"),
             Some(Command::Pause) => {
@@ -146,6 +165,13 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Volume { value }) => player.set_volume(value),
             Some(Command::Gain { value }) => player.effects.set_gain(value, player.playing),
             Some(Command::Equalizer { bands }) => player.effects.set_bands(bands),
+            Some(Command::Devices) => emit(&Event::Devices { devices: sink.devices() }),
+            Some(Command::Device { id }) => {
+                if let Err(problem) = switch(&mut player, sink.as_mut(), id.as_deref()) {
+                    player.playing = false;
+                    error(format!("cannot change the device: {problem}"));
+                }
+            }
             None => {}
         }
         waiting = false;
@@ -160,7 +186,10 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 let (rate, channels) = player.output_format();
                 rendered = (samples.len() / usize::from(channels)) as f64 / f64::from(rate);
                 if let Err(problem) = sink.write(samples) {
-                    error(format!("cannot write: {problem}"));
+                    // `deviceLost` has said it
+                    if !sink.lost() {
+                        error(format!("cannot write: {problem}"));
+                    }
                     player.playing = false;
                 }
             }

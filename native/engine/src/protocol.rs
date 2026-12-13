@@ -2,6 +2,13 @@
 use crate::effects::Band;
 use serde::{Deserialize, Serialize};
 
+/// An output device: `id` is what `device` takes, `label` what the listener reads
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub label: String,
+}
+
 /// The normalization factor that takes over with a queued track
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 pub struct Next {
@@ -37,6 +44,10 @@ pub enum Command {
     /// The factor of the normalization of the track
     Gain { value: f64 },
     Equalizer { bands: Vec<Band> },
+    /// Asks for the `devices` event
+    Devices,
+    /// Plays on this device from now on, without an `id` on the default one
+    Device { id: Option<String> },
     Quit,
 }
 
@@ -59,6 +70,10 @@ pub enum Event {
     /// The queued track took over; its `loaded` follows
     Advanced { path: String },
     Error { message: String },
+    Devices { devices: Vec<DeviceInfo> },
+    /// The device that was played on is gone; playing stops until `play`, after a `device` where it does not come back
+    #[cfg_attr(not(feature = "device"), allow(dead_code))]
+    DeviceLost,
 }
 
 #[cfg(test)]
@@ -70,6 +85,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Command>(r#"{"cmd":"seek","seconds":1.5}"#).unwrap(), Command::Seek { seconds: 1.5 });
         assert_eq!(serde_json::from_str::<Command>(r#"{"cmd":"play"}"#).unwrap(), Command::Play);
         assert!(serde_json::from_str::<Command>(r#"{"cmd":"explode"}"#).is_err());
+        assert_eq!(serde_json::from_str::<Command>(r#"{"cmd":"device"}"#).unwrap(), Command::Device { id: None });
     }
 
     #[test]
@@ -80,5 +96,6 @@ mod tests {
             r#"{"event":"loaded","path":"a.wav","duration":1.0,"sampleRate":44100,"channels":2,"bitsPerSample":24,"float":false}"#
         );
         assert_eq!(serde_json::to_string(&Event::Ended).unwrap(), r#"{"event":"ended"}"#);
+        assert_eq!(serde_json::to_string(&Event::DeviceLost).unwrap(), r#"{"event":"deviceLost"}"#);
     }
 }

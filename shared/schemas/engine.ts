@@ -23,6 +23,9 @@ export const engineCommandSchema = z.discriminatedUnion('cmd', [
     cmd: z.literal('equalizer'),
     bands: z.array(z.object({ type: z.enum(['lowshelf', 'peaking', 'highshelf']), frequency: z.number().positive(), gain: z.number() })),
   }),
+  z.object({ cmd: z.literal('devices') }),
+  // without an `id` the default device
+  z.object({ cmd: z.literal('device'), id: z.string().optional() }),
   z.object({ cmd: z.literal('quit') }),
 ]);
 
@@ -47,6 +50,8 @@ export const engineEventSchema = z.discriminatedUnion('event', [
   // the queued track took over; its `loaded` follows
   z.object({ event: z.literal('advanced'), path: z.string() }),
   z.object({ event: z.literal('error'), message: z.string() }),
+  z.object({ event: z.literal('devices'), devices: z.array(z.object({ id: z.string(), label: z.string() })) }),
+  z.object({ event: z.literal('deviceLost') }),
 ]);
 
 export type EngineCommand = z.infer<typeof engineCommandSchema>;

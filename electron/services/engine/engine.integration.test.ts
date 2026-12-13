@@ -147,6 +147,12 @@ describe('the engine', () => {
     expect(Array.from(samples)).toEqual([...expected(0), ...Array.from(expected(0), (value) => value * 0.5)]);
   });
 
+  it('has no devices to list or choose when the output is a file', async () => {
+    const { events } = await play('devices', [{ cmd: 'devices' }, { cmd: 'device' }]);
+    expect(events).toContainEqual({ event: 'devices', devices: [] });
+    expect(events).toContainEqual({ event: 'error', message: 'cannot change the device: this output has no devices' });
+  });
+
   it('says it when a file can not be loaded', async () => {
     const { events, samples } = await play('missing', [{ cmd: 'load', path: path.join(temp, 'missing.wav') }]);
     expect(events.at(-1)).toMatchObject({ event: 'error' });
