@@ -41,11 +41,11 @@ const parseEvent = (line: string): EngineEvent | undefined => {
 const enginePath = () =>
   process.env.TUNELLE_ENGINE ?? join(process.resourcesPath, 'engine', process.platform === 'win32' ? 'tunelle-engine.exe' : 'tunelle-engine');
 
-/** Starts the engine in a process of its own, so a failure of the driver of a device does not reach the window. Until the device output exists (#287), `TUNELLE_ENGINE_OUTPUT=file:<path>` is needed: the samples are written to that file. */
+/** Starts the engine in a process of its own, so a failure of the driver of a device does not reach the window. It plays to the default device; `TUNELLE_ENGINE_OUTPUT=file:<path>` writes the samples to that file. */
 export const startEngine = (): Engine => {
-  const output = process.env.TUNELLE_ENGINE_OUTPUT;
+  const output = process.env.TUNELLE_ENGINE_OUTPUT ?? 'device';
   const listeners = new Set<(event: EngineEvent) => void>();
-  const child = spawn(enginePath(), ['--output', output ?? '', ...(process.env.TUNELLE_ENGINE_REALTIME === '1' ? ['--realtime'] : [])], {
+  const child = spawn(enginePath(), ['--output', output, ...(process.env.TUNELLE_ENGINE_REALTIME === '1' ? ['--realtime'] : [])], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 

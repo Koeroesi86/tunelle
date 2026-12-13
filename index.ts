@@ -17,6 +17,7 @@ import { createStartupSignal } from './electron/services/platform/startup-signal
 import loadPage from './electron/windows/load-page';
 import createDatabase from './electron/database/create-database';
 import { libraryErrorMessage } from './electron/utils/library-error-message';
+import { createRadioStreamDeps } from './electron/services/radio/radio-stream-deps';
 import setupListeners from './electron/listeners/setup-listeners';
 import { tunelleOrigin, handleTunelleProtocol, registerTunelleScheme } from './electron/protocols/tunelle-protocol';
 import { trackPathOf } from './electron/protocols/source-download';
@@ -224,20 +225,7 @@ const serveApp = () =>
     appRoot: resolve(rootPath, 'build'),
     devOrigin,
     sources,
-    radio: {
-      resolveStream: radio.resolveStream,
-      getArt: radioArt.get,
-      getLogo: radioLogos.get,
-      onSampleRate: (uuid, sampleRate) => windows.main?.webContents.send('RADIO_STREAM_RATE', { uuid, sampleRate }),
-      onFailure: (uuid, error) => windows.main?.webContents.send('RADIO_STREAM_FAILED', { uuid, error }),
-      onTitle: (uuid, title, streamUrl) => {
-        windows.main?.webContents.send('RADIO_STREAM_TITLE', { uuid, title });
-        radioArt
-          .lookup(title, streamUrl)
-          .then((art) => windows.main?.webContents.send('RADIO_STREAM_ART', { uuid, title, art }))
-          .catch((error) => console.error(error));
-      },
-    },
+    radio: { ...createRadioStreamDeps(radio, radioArt, windows), getArt: radioArt.get, getLogo: radioLogos.get },
   });
 
 // a development run updates from the mock source only when asked to

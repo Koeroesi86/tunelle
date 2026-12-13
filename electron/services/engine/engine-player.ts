@@ -1,6 +1,6 @@
 import type { DatabaseSync as Database } from 'node:sqlite';
 import { sourcePathSchema } from '@shared/schemas/sources';
-import type { EngineCommand, EngineEvent } from '@shared/schemas/engine';
+import type { EngineControl, EngineEvent } from '@shared/schemas/engine';
 import { radioUuidOf } from '@shared/utils/radio-path';
 import type { RadioStreamDeps } from '../../protocols/radio-proxy';
 import { findServableTrack } from '../../protocols/serve-track';
@@ -15,9 +15,6 @@ interface EnginePlayerDeps {
   sources: Pick<Sources, 'playerOf'>;
   radio: RadioStreamDeps;
 }
-
-/** The commands that need nothing from the app */
-type EngineControl = Extract<EngineCommand, { cmd: 'seek' | 'volume' | 'gain' | 'equalizer' | 'devices' | 'device' }>;
 
 /**
  * The player of the main process: takes the track paths of the page, feeds the engine and owns the life of each load.
@@ -59,7 +56,7 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
   });
 
   return {
-    /** False when nothing was loaded, also when another load came first */
+    /** False when the track could not be loaded, undefined when another load came first */
     load: async (path: string, play: boolean) => {
       abortAll();
       current = new AbortController();
@@ -68,7 +65,7 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
       const load = loadInto(path, signal);
       loading = load;
       const loaded = await load;
-      if (signal.aborted) return false;
+      if (signal.aborted) return undefined;
 
       loading = undefined;
       if (loaded && wantsPlay) engine.send({ cmd: 'play' });
