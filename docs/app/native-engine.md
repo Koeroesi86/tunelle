@@ -5,7 +5,7 @@
 ## What exists
 
 - **`native/engine/`** (`cargo test` runs its tests): reads the WAV that the [decoder](decoder-proxy.md) writes (RIFF or RF64; 16, 24 and 32 bit integer, 32 bit float), renders it as `f32` (`sample / 2^(bits - 1)`, the value Chromium gives, see [bit-exact output](bit-exact-output.md)), and applies the volume. Playing, pausing, seeking and stopping work on that state. The output is a file of interleaved little endian `f32`, so a test compares every sample, or a sound device (below).
-- **`shared/schemas/engine.ts`**: the lines of the protocol. A command is one JSON line on stdin (`load`, `play`, `pause`, `stop`, `seek`, `volume`, `gain`, `equalizer`, `unqueue`, `data`, `quit`), an event one JSON line on stdout (`ready`, `loaded`, `need`, `position`, `ended`, `advanced`, `error`). The Rust types in `native/engine/src/protocol.rs` are the same shapes.
+- **`shared/schemas/engine.ts`**: the lines of the protocol. A command is one JSON line on stdin (`load`, `play`, `pause`, `stop`, `seek`, `volume`, `gain`, `equalizer`, `unqueue`, `data`, `devices`, `device`, `quit`), an event one JSON line on stdout (`ready`, `loaded`, `need`, `position`, `ended`, `advanced`, `error`, `devices`, `deviceLost`). The Rust types in `native/engine/src/protocol.rs` are the same shapes.
 - **`electron/services/engine/engine.ts`**: starts the binary in a process of its own, so a failure in the driver of a device does not reach the window, and gives `send`, `onEvent` and `close`. It is not called by the app yet.
 
 ## Where the samples come from
@@ -55,6 +55,12 @@ A laptop with an ALC298 codec, PipeWire 1.6.12, cpal 0.18.2, silent files of 2.5
 
 So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using, macOS and Windows.
 
+## Choosing and losing a device
+
+`devices` is answered by `devices {devices: [{id, label}]}`, empty for the file output. `device {id}` plays on that device from then on, `device` without an `id` on the default one; an id that is not there is an `error` and the old device stays. A loaded track goes on from where it was rendered to, so what was still queued for the old device is skipped. cpal does not tell that a device was plugged in, so the app asks for the list again when it shows it.
+
+When the stream says that its device is gone, the engine says `deviceLost` and stops playing; `play` opens the same device again, and `device` another one first. Saving the choice and finding it again by its name is the app's ([audio context](audio-context.md) does that today). On the Linux laptop below, `device` to `alsa:default` in the middle of a silent file went on at the same position, and an id that is not there left it playing. Unplugging has not been tried, and no switch was listened to.
+
 ## Channels and rate
 
 `convert.rs` brings a file to the format of the output, after the volume and before the gain and the equalizer, which therefore run at the rate of the output, as the audio context does. A format that the output takes is not touched.
@@ -73,4 +79,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- The device list, reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Nothing in the app calls the engine yet.
+- Reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 5 to 9 of the issue. Nothing in the app calls the engine yet.

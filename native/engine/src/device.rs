@@ -1,17 +1,20 @@
 //! Output to a sound device through cpal, at the rate and channel count of the file where the device has them. See docs/app/native-engine.md.
+use crate::protocol::{DeviceInfo, Event};
 use crate::sink::Sink;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{Device, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use std::collections::VecDeque;
 use std::io;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::time::Duration;
 
 const QUEUED_CHUNKS: usize = 4;
 /// Longer than the queue and the buffer of a device hold
 const TAIL: Duration = Duration::from_millis(200);
+/// How often a full queue is tried again
+const FULL: Duration = Duration::from_millis(5);
 
 /// Samples with the generation they belong to
 type Chunk = (u64, Vec<f32>);
@@ -27,19 +30,26 @@ pub struct DeviceSink {
     output: Option<Output>,
     /// Raised to make the callback drop what is queued
     generation: Arc<AtomicU64>,
+    /// Raised by the stream when its device is gone
+    lost: Arc<AtomicBool>,
 }
 
 fn failed(problem: impl ToString) -> io::Error {
     io::Error::other(problem.to_string())
 }
 
-pub fn list() {
-    let Ok(devices) = cpal::default_host().output_devices() else { return };
-    for device in devices {
-        if let Ok(id) = device.id() {
-            println!("{id}\t{device}");
-        }
-    }
+pub fn list() -> Vec<DeviceInfo> {
+    let Ok(devices) = cpal::default_host().output_devices() else { return Vec::new() };
+    devices.filter_map(|device| device.id().ok().map(|id| DeviceInfo { id: id.to_string(), label: device.to_string() })).collect()
+}
+
+fn find(id: Option<&str>) -> io::Result<Device> {
+    let host = cpal::default_host();
+    let device = match id {
+        Some(id) => host.device_by_id(&id.parse().map_err(failed)?),
+        None => host.default_output_device(),
+    };
+    device.ok_or_else(|| failed("no such output device"))
 }
 
 /// Float as the samples are rendered, else the widest integer: exact up to 24 bits, and 16 bit only for a 16 bit file
@@ -75,7 +85,13 @@ fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16
     })
 }
 
-fn build<T: SizedSample + FromSample<f32>>(device: &Device, config: StreamConfig, queue: Receiver<Chunk>, generation: Arc<AtomicU64>) -> Result<Stream, cpal::Error> {
+fn build<T: SizedSample + FromSample<f32>>(
+    device: &Device,
+    config: StreamConfig,
+    queue: Receiver<Chunk>,
+    generation: Arc<AtomicU64>,
+    lost: Arc<AtomicBool>,
+) -> Result<Stream, cpal::Error> {
     let mut pending: VecDeque<f32> = VecDeque::new();
     let mut current = generation.load(Ordering::Acquire);
     device.build_output_stream(
@@ -96,19 +112,21 @@ fn build<T: SizedSample + FromSample<f32>>(device: &Device, config: StreamConfig
                 *sample = T::from_sample(pending.pop_front().unwrap_or(0.0));
             }
         },
-        |problem| eprintln!("stream: {problem}"),
+        move |problem| match problem.kind() {
+            ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => {
+                if !lost.swap(true, Ordering::AcqRel) {
+                    crate::emit(&Event::DeviceLost);
+                }
+            }
+            _ => eprintln!("stream: {problem}"),
+        },
         None,
     )
 }
 
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
-        let host = cpal::default_host();
-        let device = match id {
-            Some(id) => host.device_by_id(&id.parse().map_err(failed)?),
-            None => host.default_output_device(),
-        };
-        Ok(DeviceSink { device: device.ok_or_else(|| failed("no such output device"))?, output: None, generation: Arc::default() })
+        Ok(DeviceSink { device: find(id)?, output: None, generation: Arc::default(), lost: Arc::default() })
     }
 }
 
@@ -123,6 +141,10 @@ impl Sink for DeviceSink {
         let default_rate = self.device.default_output_config().map_or(sample_rate, |config| config.sample_rate());
         let (sample_rate, channels, format) = pick(&ranges, default_rate, sample_rate, channels, bits)
             .ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))?;
+        // the stream of a lost device is dead, the same device may be back
+        if self.lost.swap(false, Ordering::AcqRel) {
+            self.output = None;
+        }
         // the stream of the same format goes on, so a queued track follows without a gap
         if self.output.as_ref().is_some_and(|output| output.format == (sample_rate, channels, format)) {
             return Ok((sample_rate, channels));
@@ -134,12 +156,12 @@ impl Sink for DeviceSink {
         self.output = None;
         let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
         let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
-        let generation = self.generation.clone();
+        let (generation, lost) = (self.generation.clone(), self.lost.clone());
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&self.device, config, queue, generation),
-            SampleFormat::I32 => build::<i32>(&self.device, config, queue, generation),
-            SampleFormat::I24 => build::<cpal::I24>(&self.device, config, queue, generation),
-            _ => build::<i16>(&self.device, config, queue, generation),
+            SampleFormat::F32 => build::<f32>(&self.device, config, queue, generation, lost),
+            SampleFormat::I32 => build::<i32>(&self.device, config, queue, generation, lost),
+            SampleFormat::I24 => build::<cpal::I24>(&self.device, config, queue, generation, lost),
+            _ => build::<i16>(&self.device, config, queue, generation, lost),
         }
         .map_err(failed)?;
         stream.pause().ok();
@@ -150,7 +172,19 @@ impl Sink for DeviceSink {
 
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
         let output = self.output.as_ref().ok_or_else(|| failed("the device is not open"))?;
-        output.chunks.send((self.generation.load(Ordering::Acquire), samples)).map_err(failed)
+        let mut chunk = (self.generation.load(Ordering::Acquire), samples);
+        // the callback of a lost device takes nothing more, so a full queue is not waited for without looking
+        loop {
+            if self.lost() {
+                return Err(failed("the device is gone"));
+            }
+            match output.chunks.try_send(chunk) {
+                Ok(()) => return Ok(()),
+                Err(TrySendError::Full(returned)) => chunk = returned,
+                Err(problem) => return Err(failed(problem)),
+            }
+            std::thread::sleep(FULL);
+        }
     }
 
     fn pause(&mut self) {
@@ -167,6 +201,21 @@ impl Sink for DeviceSink {
 
     fn discard(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
+    }
+
+    fn devices(&self) -> Vec<DeviceInfo> {
+        list()
+    }
+
+    fn select(&mut self, id: Option<&str>) -> io::Result<()> {
+        // one that is not found leaves the current device
+        self.device = find(id)?;
+        self.output = None;
+        Ok(())
+    }
+
+    fn lost(&self) -> bool {
+        self.lost.load(Ordering::Acquire)
     }
 }
 
