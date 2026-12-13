@@ -64,7 +64,13 @@ Playing to a sound device, what was measured, and choosing or losing a device: [
 
 "Native audio engine (experimental)" in the settings is off by default. When it is on, `EngineAudioComponent` renders in place of the audio elements and `setTransport` of the [audio context](audio-context.md) hands play, pause and seek to it, so the player controls stay as they are. Switching pauses, as the other player holds nothing yet.
 
-It does load, play and pause, seek, volume, the end of a track, a file that does not load and an engine that exits (the next play loads again where it was). It sends the normalization gain and the equalizer, and queues the track that follows, and plays on the chosen [output device](native-engine-device.md). On `advanced` it steps the queue without a load, and drops the seek to 0 that the new track brings, which would rewind it. Not done: `navigator.mediaSession` on macOS and Windows, which needs a playing element. It was not listened to.
+It does load, play and pause, seek, volume, the end of a track, a file that does not load and an engine that exits (the next play loads again where it was). It sends the normalization gain and the equalizer, and queues the track that follows, and plays on the chosen [output device](native-engine-device.md). On `advanced` it steps the queue without a load, and drops the seek to 0 that the new track brings, which would rewind it. It was not listened to.
+
+## Media controls
+
+On Linux the MPRIS service ([mpris.md](mpris.md)) is fed by the state of the page, so the engine changes nothing. On macOS and Windows `navigator.mediaSession` shows controls only for a media element that plays: `use-silent-media-session.ts` plays a silent WAV in a loop while the engine plays, and gives the position of the engine to `setPositionState`. The metadata and the play, pause, previous and next keys are those of `use-media-session.ts`. Seeking from the controls of the system moves the silent element only.
+
+SMTC and `MPNowPlayingInfoCenter` of our own would need a native addon, as Electron has no API for them and the engine is a process without a window. The silent element holds an output stream of Chromium on the default device, which has to be solved before exclusive mode. Nothing of this was tried on macOS or Windows.
 
 ## Why a process and not an addon
 
@@ -73,4 +79,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- The live edge of a station, the media controls and the spectrum.
+- The live edge of a station and the spectrum.
