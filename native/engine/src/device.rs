@@ -1,0 +1,156 @@
+//! Output to a sound device through cpal, at the rate and channel count of the file. See docs/app/native-engine.md.
+use crate::sink::Sink;
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
+use std::collections::VecDeque;
+use std::io;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::Arc;
+use std::time::Duration;
+
+const QUEUED_CHUNKS: usize = 4;
+
+/// Samples with the generation they belong to
+type Chunk = (u64, Vec<f32>);
+
+struct Output {
+    stream: Stream,
+    chunks: SyncSender<Chunk>,
+}
+
+pub struct DeviceSink {
+    device: Device,
+    output: Option<Output>,
+    /// Raised to make the callback drop what is queued
+    generation: Arc<AtomicU64>,
+}
+
+fn failed(problem: impl ToString) -> io::Error {
+    io::Error::other(problem.to_string())
+}
+
+pub fn list() {
+    let Ok(devices) = cpal::default_host().output_devices() else { return };
+    for device in devices {
+        if let Ok(id) = device.id() {
+            println!("{id}\t{device}");
+        }
+    }
+}
+
+/// Float as the samples are rendered, else the widest integer: exact up to 24 bits, and 16 bit only for a 16 bit file
+fn pick_format(supported: &[SampleFormat], bits: u16) -> Option<SampleFormat> {
+    [SampleFormat::F32, SampleFormat::I32, SampleFormat::I24, SampleFormat::I16]
+        .into_iter()
+        .find(|format| supported.contains(format) && (*format != SampleFormat::I16 || bits <= 16))
+}
+
+fn build<T: SizedSample + FromSample<f32>>(device: &Device, config: StreamConfig, queue: Receiver<Chunk>, generation: Arc<AtomicU64>) -> Result<Stream, cpal::Error> {
+    let mut pending: VecDeque<f32> = VecDeque::new();
+    let mut current = generation.load(Ordering::Acquire);
+    device.build_output_stream(
+        config,
+        move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+            let wanted = generation.load(Ordering::Acquire);
+            if wanted != current {
+                pending.clear();
+                current = wanted;
+            }
+            while pending.len() < data.len() {
+                let Ok((of, chunk)) = queue.try_recv() else { break };
+                if of == current {
+                    pending.extend(chunk);
+                }
+            }
+            for sample in data {
+                *sample = T::from_sample(pending.pop_front().unwrap_or(0.0));
+            }
+        },
+        |problem| eprintln!("stream: {problem}"),
+        None,
+    )
+}
+
+impl DeviceSink {
+    pub fn new(id: Option<&str>) -> io::Result<Self> {
+        let host = cpal::default_host();
+        let device = match id {
+            Some(id) => host.device_by_id(&id.parse().map_err(failed)?),
+            None => host.default_output_device(),
+        };
+        Ok(DeviceSink { device: device.ok_or_else(|| failed("no such output device"))?, output: None, generation: Arc::default() })
+    }
+}
+
+impl Sink for DeviceSink {
+    fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<()> {
+        // A device that is held exclusively has to be let go before it opens again
+        self.output = None;
+        let supported: Vec<SampleFormat> = self
+            .device
+            .supported_output_configs()
+            .map_err(failed)?
+            .filter(|range| range.channels() == channels && (range.min_sample_rate()..=range.max_sample_rate()).contains(&sample_rate))
+            .map(|range| range.sample_format())
+            .collect();
+        let format = pick_format(&supported, bits).ok_or_else(|| failed(format!("the device does not play {sample_rate} Hz with {channels} channels")))?;
+        let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
+        let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
+        let generation = self.generation.clone();
+        let stream = match format {
+            SampleFormat::F32 => build::<f32>(&self.device, config, queue, generation),
+            SampleFormat::I32 => build::<i32>(&self.device, config, queue, generation),
+            SampleFormat::I24 => build::<cpal::I24>(&self.device, config, queue, generation),
+            _ => build::<i16>(&self.device, config, queue, generation),
+        }
+        .map_err(failed)?;
+        stream.pause().ok();
+        eprintln!("device: {sample_rate} Hz, {channels} channels, {format}");
+        self.output = Some(Output { stream, chunks });
+        Ok(())
+    }
+
+    fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
+        let output = self.output.as_ref().ok_or_else(|| failed("the device is not open"))?;
+        output.chunks.send((self.generation.load(Ordering::Acquire), samples)).map_err(failed)
+    }
+
+    fn pause(&mut self) {
+        if let Some(output) = &self.output {
+            output.stream.pause().ok();
+        }
+    }
+
+    fn resume(&mut self) {
+        if let Some(output) = &self.output {
+            output.stream.play().ok();
+        }
+    }
+
+    fn discard(&mut self) {
+        self.generation.fetch_add(1, Ordering::AcqRel);
+    }
+}
+
+impl Drop for DeviceSink {
+    /// Lets the end of the last file be heard before the process exits
+    fn drop(&mut self) {
+        if self.output.is_some() {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn takes_16_bits_only_for_a_16_bit_file() {
+        let formats = [SampleFormat::I16, SampleFormat::I32];
+        assert_eq!(pick_format(&formats, 24), Some(SampleFormat::I32));
+        assert_eq!(pick_format(&formats[..1], 24), None);
+        assert_eq!(pick_format(&formats[..1], 16), Some(SampleFormat::I16));
+    }
+}

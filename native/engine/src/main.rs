@@ -1,14 +1,17 @@
-//! `tunelle-engine --output file:<path> [--realtime]`: commands as JSON lines on stdin, events as JSON lines on stdout.
-//! The samples go to the file as `f32` little endian, interleaved, so a test can compare them with the file that was decoded.
+//! `tunelle-engine --output file:<path>|device|device:<id> [--realtime]`: commands as JSON lines on stdin, events on stdout.
+//! A file gets `f32` little endian, interleaved, so a test can compare it with the file that was decoded.
 //! See docs/app/native-engine.md.
+#[cfg(feature = "device")]
+mod device;
 mod player;
 mod protocol;
+mod sink;
 mod wav;
 
 use player::Player;
 use protocol::{Command, Event};
-use std::fs::File;
-use std::io::{self, BufRead, BufWriter, Write};
+use sink::Sink;
+use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -27,7 +30,7 @@ fn error(message: impl ToString) {
     emit(&Event::Error { message: message.to_string() });
 }
 
-fn run(mut sink: impl Write, realtime: bool) {
+fn run(mut sink: Box<dyn Sink>, realtime: bool) {
     let (sender, receiver) = mpsc::channel::<Command>();
     std::thread::spawn(move || {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
@@ -50,25 +53,39 @@ fn run(mut sink: impl Write, realtime: bool) {
         let command = if player.playing { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
         match command {
             Some(Command::Quit) => break,
-            Some(Command::Load { path }) => match player.load(&path) {
-                Ok(info) => emit(&Event::Loaded {
-                    path,
-                    duration: info.duration(),
-                    sample_rate: info.sample_rate,
-                    channels: info.channels,
-                    bits_per_sample: info.bits,
-                    float: info.float,
-                }),
-                Err(problem) => error(format!("cannot load {path}: {problem}")),
-            },
-            Some(Command::Play) if player.loaded() => player.playing = !player.at_end(),
+            Some(Command::Load { path }) => {
+                sink.discard();
+                match player.load(&path).and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|()| info)) {
+                    Ok(info) => emit(&Event::Loaded {
+                        path,
+                        duration: info.duration(),
+                        sample_rate: info.sample_rate,
+                        channels: info.channels,
+                        bits_per_sample: info.bits,
+                        float: info.float,
+                    }),
+                    Err(problem) => {
+                        player.stop();
+                        error(format!("cannot load {path}: {problem}"));
+                    }
+                }
+            }
+            Some(Command::Play) if player.loaded() => {
+                player.playing = !player.at_end();
+                sink.resume();
+            }
             Some(Command::Play) => error("nothing is loaded"),
             Some(Command::Pause) => {
                 player.playing = false;
+                sink.pause();
                 emit(&Event::Position { seconds: player.position() });
             }
-            Some(Command::Stop) => player.stop(),
+            Some(Command::Stop) => {
+                sink.discard();
+                player.stop();
+            }
             Some(Command::Seek { seconds }) => {
+                sink.discard();
                 player.seek(seconds);
                 emit(&Event::Position { seconds: player.position() });
             }
@@ -82,8 +99,7 @@ fn run(mut sink: impl Write, realtime: bool) {
         let chunk_seconds = CHUNK_FRAMES as f64 / player.sample_rate();
         match player.render(CHUNK_FRAMES) {
             Ok(samples) => {
-                let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
-                if let Err(problem) = sink.write_all(&bytes).and_then(|()| sink.flush()) {
+                if let Err(problem) = sink.write(samples) {
                     error(format!("cannot write: {problem}"));
                     player.playing = false;
                 }
@@ -111,14 +127,17 @@ fn run(mut sink: impl Write, realtime: bool) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let realtime = args.iter().any(|arg| arg == "--realtime");
-    let Some(target) = args.iter().position(|arg| arg == "--output").and_then(|at| args.get(at + 1)).and_then(|value| value.strip_prefix("file:")) else {
-        eprintln!("usage: tunelle-engine --output file:<path> [--realtime]");
+    if args.iter().any(|arg| arg == "--list-devices") {
+        return sink::list_devices();
+    }
+    let Some(target) = args.iter().position(|arg| arg == "--output").and_then(|at| args.get(at + 1)) else {
+        eprintln!("usage: tunelle-engine --output file:<path>|device|device:<id> [--realtime] | --list-devices");
         std::process::exit(2);
     };
-    match File::create(target) {
-        Ok(file) => run(BufWriter::new(file), realtime),
+    match sink::create(target) {
+        Ok(sink) => run(sink, realtime),
         Err(problem) => {
-            eprintln!("cannot create {target}: {problem}");
+            eprintln!("cannot open {target}: {problem}");
             std::process::exit(1);
         }
     }

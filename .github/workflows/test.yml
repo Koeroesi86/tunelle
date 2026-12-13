@@ -142,6 +142,15 @@ jobs:
           platform: ${{ matrix.platform }}
           arch: ${{ matrix.arch }}
       - run: npm run test:coverage
+      # the headers that cpal builds against (docs/app/native-engine.md); no sound device is opened here
+      - name: Install the ALSA headers
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          install() { sudo timeout 10m apt-get install -y -o Acquire::Retries=3 libasound2-dev; }
+          install || { sudo timeout 10m apt-get update && install; }
+      - name: Engine tests with the device output
+        timeout-minutes: 20
+        run: cargo test --locked --manifest-path native/engine/Cargo.toml --features device
       # real SQLite, real files and the real ffmpeg of this system, without Electron (docs/development/integration-tests.md)
       - name: Integration tests
         timeout-minutes: 20

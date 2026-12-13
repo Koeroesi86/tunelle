@@ -1,0 +1,44 @@
+//! Where the rendered samples go: a file that a test compares, or a sound device (the `device` feature).
+use std::fs::File;
+use std::io::{self, BufWriter, Write};
+
+pub trait Sink {
+    /// Called for each file that is loaded, before its first samples
+    fn open(&mut self, _sample_rate: u32, _channels: u16, _bits: u16) -> io::Result<()> {
+        Ok(())
+    }
+    /// Takes the next interleaved samples, and blocks while the output has enough of them
+    fn write(&mut self, samples: Vec<f32>) -> io::Result<()>;
+    fn pause(&mut self) {}
+    fn resume(&mut self) {}
+    /// Drops the samples that were taken and not played yet
+    fn discard(&mut self) {}
+}
+
+struct FileSink(BufWriter<File>);
+
+impl Sink for FileSink {
+    fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
+        let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
+        self.0.write_all(&bytes)?;
+        self.0.flush()
+    }
+}
+
+pub fn create(target: &str) -> io::Result<Box<dyn Sink>> {
+    if let Some(path) = target.strip_prefix("file:") {
+        return Ok(Box::new(FileSink(BufWriter::new(File::create(path)?))));
+    }
+    #[cfg(feature = "device")]
+    if target == "device" || target.starts_with("device:") {
+        return Ok(Box::new(crate::device::DeviceSink::new(target.strip_prefix("device:"))?));
+    }
+    Err(io::Error::new(io::ErrorKind::Unsupported, "this output is not built into the engine"))
+}
+
+pub fn list_devices() {
+    #[cfg(feature = "device")]
+    crate::device::list();
+    #[cfg(not(feature = "device"))]
+    eprintln!("this engine is built without the device feature");
+}
