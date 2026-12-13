@@ -10,6 +10,8 @@ It does load, play and pause, seek, volume, the end of a track, a file that does
 
 ## Media controls
 
+On macOS the app stays running after its window closes, so the main process stops the engine with the window.
+
 On Linux the MPRIS service ([mpris.md](mpris.md)) is fed by the state of the page, so the engine changes nothing. On macOS and Windows the main process shows them while the engine is on, see [native-media-controls.md](native-media-controls.md).
 
 ## Spectrum

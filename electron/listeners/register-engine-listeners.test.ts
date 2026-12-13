@@ -35,7 +35,7 @@ vi.mock('../utils/log-error', () => ({ logError: mocks.logError }));
 
 const command = (payload: unknown) => mocks.handlers.get('ENGINE_COMMAND')?.({}, payload);
 const settle = () => new Promise((resolve) => setTimeout(resolve));
-const window = { webContents: { send: mocks.send, isDestroyed: () => false } };
+const window = { once: vi.fn(), off: vi.fn(), webContents: { send: mocks.send, isDestroyed: () => false } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -66,6 +66,16 @@ describe('registerEngineListeners', () => {
     expect(mocks.player.unqueue).toHaveBeenCalledOnce();
     expect(mocks.player.stop).toHaveBeenCalledOnce();
     expect(mocks.player.control).toHaveBeenCalledWith({ cmd: 'seek', seconds: 3 });
+  });
+
+  it('stops the engine with its window, and starts another one for the next command', () => {
+    command({ cmd: 'play' });
+    const closed = window.once.mock.calls[0][1];
+    closed();
+    command({ cmd: 'play' });
+
+    expect(mocks.player.close).toHaveBeenCalledOnce();
+    expect(mocks.starts).toHaveBeenCalledTimes(2);
   });
 
   it('refuses what is not a command', () => {

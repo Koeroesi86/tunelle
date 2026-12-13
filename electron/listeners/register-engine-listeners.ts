@@ -16,10 +16,20 @@ const registerEngineListeners = ({ database, windows, radio, radioArt, sources }
     if (windows.main) sendIfAlive(windows.main.webContents, 'ENGINE_EVENT', enginePlayerEventSchema.parse(event));
   };
 
+  const stop = () => {
+    const closing = player;
+    player = undefined;
+    closing?.close();
+  };
+
   const start = () => {
+    // macOS keeps the app running without a window, where nothing is left to steer the engine
+    const window = windows.main;
+    window?.once('closed', stop);
     const engine = startEngine();
     const started = createEnginePlayer(engine, { database, sources, radio: createRadioStreamDeps(radio, radioArt, windows) }, tell);
     engine.exited.then(() => {
+      window?.off('closed', stop);
       // closed by the app: nobody has to hear of it
       if (player !== started) return;
       player = undefined;
@@ -63,11 +73,7 @@ const registerEngineListeners = ({ database, windows, radio, radioArt, sources }
     run(command.data);
   });
 
-  app.on('will-quit', () => {
-    const closing = player;
-    player = undefined;
-    closing?.close();
-  });
+  app.on('will-quit', stop);
 };
 
 export default registerEngineListeners;
