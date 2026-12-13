@@ -65,7 +65,7 @@ describe('createEnginePlayer', () => {
     const first = player.load(track.path, true);
     const second = player.load(track.path, false);
 
-    await expect(first).resolves.toBe(false);
+    await expect(first).resolves.toBeUndefined();
     await expect(second).resolves.toBe(true);
     expect(sent()).toEqual(['stop', 'stop']);
   });

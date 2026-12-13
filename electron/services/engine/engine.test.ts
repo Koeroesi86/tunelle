@@ -24,6 +24,14 @@ describe('startEngine', () => {
     vi.stubEnv('TUNELLE_ENGINE_REALTIME', '');
   });
 
+  it('plays to the default device without an output of its own', () => {
+    vi.stubEnv('TUNELLE_ENGINE_OUTPUT', undefined);
+    fakeChild();
+    startEngine();
+
+    expect(vi.mocked(spawn).mock.calls[0][1]).toEqual(['--output', 'device']);
+  });
+
   it('starts the binary with the output', () => {
     fakeChild();
     startEngine();
