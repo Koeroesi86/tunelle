@@ -1,7 +1,8 @@
 import type { Track } from '@shared/types/library';
 import type { RadioStation } from '@shared/types/radio';
+import { radioPrefix } from '@shared/utils/radio-path';
 
-const radioPrefix = 'radio:';
+export { radioUuidOf } from '@shared/utils/radio-path';
 
 /** A station is a track whose path names the station, the audio component plays it through the local server */
 export const toRadioTrack = ({ uuid, name, country, tags, codec, bitrate }: RadioStation): Track => ({
@@ -19,6 +20,3 @@ export const toRadioTrack = ({ uuid, name, country, tags, codec, bitrate }: Radi
   bitrate: bitrate * 1000 || null,
   lossless: Number(codec.toUpperCase() === 'FLAC'),
 });
-
-/** The station of a track, undefined for any other track */
-export const radioUuidOf = (path: string) => (path.startsWith(radioPrefix) ? path.slice(radioPrefix.length) : undefined);
