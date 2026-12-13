@@ -252,7 +252,8 @@ const AudioComponent = ({
   useEffect(() => {
     connectNode(gapless.elements.current[0]);
     connectStandbyNode(gapless.elements.current[1]);
-    const pending = resume.current;
+    // also on a mount with a track already there, as when the native engine is switched off
+    const pending = resume.current ?? (generation === 0 && currentSong ? { position: pausedAt ?? 0, wasPlaying: isPlaying } : undefined);
     resume.current = undefined;
     const node = pending && currentSong ? gapless.load(addressToLoad(currentSong, pending.wasPlaying)) : undefined;
     if (!pending || !node) return;

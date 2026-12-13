@@ -17,6 +17,7 @@ import FolderManagement from '../../settings/folder-management';
 import LanguageSelect from '../../settings/language-select';
 import LauncherIntegration from '../../settings/launcher-integration';
 import LoudnessNormalization from '../../settings/loudness-normalization';
+import NativeEngine from '../../settings/native-engine';
 import MeasureLoudness from '../../settings/measure-loudness';
 import NotifyLibraryChanges from '../../settings/notify-library-changes';
 import OutputDevice from '../../settings/output-device';
@@ -47,6 +48,7 @@ const settings = (
     <ThemeSelect />
     <LanguageSelect />
     <OutputDevice />
+    <NativeEngine />
     <LoudnessNormalization />
     <MeasureLoudness />
     <WatchFolders />

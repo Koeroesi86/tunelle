@@ -47,25 +47,7 @@ The unit test compares with samples that an `OfflineAudioContext` of the app's E
 
 ## Device output
 
-The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file). A rate or channel count that the device does not have is converted to (below). The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail (a queued track does not).
-
-### Tried on Linux
-
-A laptop with an ALC298 codec, PipeWire 1.6.12, cpal 0.18.2, silent files of 2.5 seconds or more, the hardware read from `/proc/asound/card*/pcm*p/sub0/hw_params`:
-
-| Output | File | Hardware | A second process |
-|---|---|---|---|
-| `alsa:hw:CARD=3,DEV=0` | 44.1 kHz, 16 bit | 44.1 kHz, `S32_LE` | device busy |
-| `alsa:hw:CARD=3,DEV=0` | 48 kHz, 24 bit | 48 kHz, `S32_LE` | device busy |
-| `alsa:hw:CARD=3,DEV=0` | 96 kHz, 24 bit | refused by the engine: the device does not offer it | |
-
-So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using, macOS and Windows.
-
-## Choosing and losing a device
-
-`devices` is answered by `devices {devices: [{id, label}]}`, empty for the file output. `device {id}` plays on that device from then on, `device` without an `id` on the default one; an id that is not there is an `error` and the old device stays. A loaded track goes on from where it was rendered to, so what was still queued for the old device is skipped. cpal does not tell that a device was plugged in, so the app asks for the list again when it shows it.
-
-When the stream says that its device is gone, the engine says `deviceLost` and stops playing; `play` opens the same device again, and `device` another one first. Saving the choice and finding it again by its name is the app's ([audio context](audio-context.md) does that today). On the Linux laptop below, `device` to `alsa:default` in the middle of a silent file went on at the same position, and an id that is not there left it playing. Unplugging has not been tried, and no switch was listened to.
+Playing to a sound device, what was measured, and choosing or losing a device: [native-engine-device.md](native-engine-device.md).
 
 ## Channels and rate
 
@@ -76,7 +58,13 @@ When the stream says that its device is gone, the engine says `deviceLost` and s
 
 ## In the package
 
-`npm run dist` builds the release binary with the `device` feature (`scripts/release/build-engine.js`), and `extraResources` copies it into `resources/engine/` with `THIRD-PARTY-LICENSES.txt`, the license files of its crates. It is built on the system it is for, so nothing is cross-compiled. `npm run check:dist` fails when either file is missing or the binary does not start with its device output. The app does not start it yet.
+`npm run dist` builds the release binary with the `device` feature (`scripts/release/build-engine.js`), and `extraResources` copies it into `resources/engine/` with `THIRD-PARTY-LICENSES.txt`, the license files of its crates. It is built on the system it is for, so nothing is cross-compiled. `npm run check:dist` fails when either file is missing or the binary does not start with its device output. The app starts it when the setting below is on.
+
+## The page as a remote control
+
+"Native audio engine (experimental)" in the settings is off by default. When it is on, `EngineAudioComponent` renders in place of the audio elements and `setTransport` of the [audio context](audio-context.md) hands play, pause and seek to it, so the player controls stay as they are. Switching pauses, as the other player holds nothing yet.
+
+It does load, play and pause, seek, volume, the end of a track, a file that does not load and an engine that exits (the next play loads again where it was). Not done: the equalizer, normalization, gapless playback, the output device, reconnecting a station, and `navigator.mediaSession` on macOS and Windows, which needs a playing element. It was not listened to.
 
 ## Why a process and not an addon
 
@@ -85,4 +73,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- Reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 5 to 9 of the issue. The page does not send the engine a command yet.
+- Reconnecting a station, the media controls and the spectrum. The page as a remote control does not send the gain, the equalizer, the queue or the output device yet.

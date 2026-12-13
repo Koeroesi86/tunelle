@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
+import type { EnginePlayerEvent } from '@shared/schemas/engine';
+import type { Track } from '@shared/types/library';
+import EngineAudioComponent from './EngineAudioComponent';
+
+const transport = { set: vi.fn(), playing: vi.fn(), failed: vi.fn(), time: vi.fn() };
+const setTransport = (next: unknown) => {
+  transport.set(next);
+  return { playing: transport.playing, failed: transport.failed, time: transport.time };
+};
+
+const track = (path: string) => ({ path }) as Track;
+const send = vi.fn();
+let hear: (event: EnginePlayerEvent) => void;
+const listen = (listener: ((event: EnginePlayerEvent) => void) | undefined) => {
+  if (listener) hear = listener;
+};
+
+beforeEach(() => vi.clearAllMocks());
+
+const emit = (event: EnginePlayerEvent) => act(() => hear(event));
+const sent = () => send.mock.calls.map(([command]) => command);
+const player = () => transport.set.mock.calls[0][0];
+
+const setup = (props: Partial<Parameters<typeof EngineAudioComponent>[0]> = {}) => {
+  const all = {
+    currentSong: track('/a.flac'),
+    isPlaying: true,
+    volume: 0.5,
+    trackEnded: vi.fn(),
+    stopPlaying: vi.fn(),
+    keepPosition: vi.fn(),
+    send,
+    listen,
+    setTransport,
+    ...props,
+  };
+  const view = render(<EngineAudioComponent {...all} />);
+  return { ...all, ...view, update: (next: typeof props) => view.rerender(<EngineAudioComponent {...all} {...next} />) };
+};
+
+describe('EngineAudioComponent', () => {
+  it('loads the track at its volume, a paused one at its position', () => {
+    setup({ isPlaying: false, pausedAt: 7 });
+
+    expect(sent()).toEqual([
+      { cmd: 'load', path: '/a.flac', play: false },
+      { cmd: 'volume', value: 0.5 },
+      { cmd: 'seek', seconds: 7 },
+    ]);
+  });
+
+  it('sends play, pause, a seek that is one and the volume', () => {
+    const { update } = setup();
+    send.mockClear();
+
+    player().play();
+    player().pause();
+    player().seek(30);
+    player().seek(30);
+    update({ volume: 1 });
+
+    expect(sent()).toEqual([{ cmd: 'play' }, { cmd: 'pause' }, { cmd: 'seek', seconds: 30 }, { cmd: 'volume', value: 1 }]);
+    expect(transport.playing.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('tells the position, keeps it once a second and steps on at the end', () => {
+    const { keepPosition, trackEnded } = setup();
+
+    emit({ event: 'position', seconds: 1.2 });
+    emit({ event: 'position', seconds: 1.4 });
+    emit({ event: 'ended' });
+
+    expect(transport.time).toHaveBeenLastCalledWith(1.4);
+    expect(keepPosition).toHaveBeenCalledExactlyOnceWith(1.2);
+    expect(trackEnded).toHaveBeenCalledOnce();
+  });
+
+  it('passes over a file that does not load, and stops after too many', () => {
+    const { trackEnded, stopPlaying } = setup();
+
+    emit({ event: 'loadFailed', path: '/other.flac' });
+    Array.from({ length: 11 }, () => emit({ event: 'loadFailed', path: '/a.flac' }));
+
+    expect(trackEnded).toHaveBeenCalledTimes(10);
+    expect(stopPlaying).toHaveBeenCalledOnce();
+  });
+
+  it('stops when the engine exits, and loads again where it was on the next play', () => {
+    const { stopPlaying, update } = setup();
+    emit({ event: 'position', seconds: 12 });
+
+    emit({ event: 'exited' });
+    update({ isPlaying: false });
+    send.mockClear();
+    update({ isPlaying: true });
+
+    expect(stopPlaying).toHaveBeenCalledOnce();
+    expect(sent()).toContainEqual({ cmd: 'seek', seconds: 12 });
+  });
+
+  it('connects to a station only to play it, and lets go of it on a pause', () => {
+    const station = track('radio:96062a9b-0601-11e8-ae97-52543be04c81');
+    const { update } = setup({ currentSong: station, isPlaying: false });
+    expect(sent()).toEqual([{ cmd: 'stop' }]);
+
+    update({ isPlaying: true });
+    update({ isPlaying: false });
+
+    expect(sent().map(({ cmd }) => cmd)).toEqual(['stop', 'load', 'volume', 'stop']);
+  });
+
+  it('gives play and pause back when it goes', () => {
+    const { unmount } = setup();
+
+    unmount();
+
+    expect(transport.set).toHaveBeenLastCalledWith(undefined);
+    expect(sent().at(-1)).toEqual({ cmd: 'stop' });
+  });
+});

@@ -26,6 +26,8 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
   /** Settles once the current track is in the engine, as a queued one that arrives before it would be dropped */
   let loading: Promise<boolean> | undefined;
   let wantsPlay = false;
+  /** A seek that came while the current track loaded, which the engine would drop */
+  let startAt: number | undefined;
 
   const loadInto = async (path: string, signal: AbortSignal, next?: NextTrack) => {
     const station = radioUuidOf(path);
@@ -62,12 +64,14 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
       current = new AbortController();
       const { signal } = current;
       wantsPlay = play;
+      startAt = undefined;
       const load = loadInto(path, signal);
       loading = load;
       const loaded = await load;
       if (signal.aborted) return undefined;
 
       loading = undefined;
+      if (loaded && startAt !== undefined) engine.send({ cmd: 'seek', seconds: startAt });
       if (loaded && wantsPlay) engine.send({ cmd: 'play' });
       return loaded;
     },
@@ -96,7 +100,13 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
       wantsPlay = false;
       abortAll();
     },
-    control: (command: EngineControl) => engine.send(command),
+    control: (command: EngineControl) => {
+      if (command.cmd === 'seek' && loading) {
+        startAt = command.seconds;
+        return;
+      }
+      engine.send(command);
+    },
     close: () => {
       abortAll();
       engine.close();
