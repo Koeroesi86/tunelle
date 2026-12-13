@@ -21,3 +21,5 @@ electron/schemas/database
 
 # Hermes plan of a branch (docs/development/plugin-development.md)
 .hermes/plans/
+
+native/engine/target
