@@ -91,4 +91,5 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The performance summary](docs/development/performance-summary.md)
 - [The soak run](docs/development/soak-run.md)
 - [Media controls on Linux (MPRIS)](docs/app/mpris.md)
+- [The native audio engine (spike of #287)](docs/app/native-engine.md)
 - [Trying a Flatpak of the current code](docs/development/try-flatpak.md)

@@ -4,7 +4,7 @@
 
 ## Why the app does not force a rate
 
-`audioContext.sampleRate` is read-only and the output stream of Chromium opens at the default rate of the device, so `new AudioContext({ sampleRate: trackRate })` only adds a resample between the context and the device. There is no web API that sets the rate of the device; that needs a native output path (issue #287). The app reads the rate of the device and never asks for one. A rate of the OS (Windows Sound settings, macOS Audio MIDI Setup, PipeWire `allowed-rates`) is the listener's to set.
+`audioContext.sampleRate` is read-only and the output stream of Chromium opens at the default rate of the device, so `new AudioContext({ sampleRate: trackRate })` only adds a resample between the context and the device. There is no web API that sets the rate of the device; that needs a native output path (issue #287, first step in [native-engine.md](native-engine.md)). The app reads the rate of the device and never asks for one. A rate of the OS (Windows Sound settings, macOS Audio MIDI Setup, PipeWire `allowed-rates`) is the listener's to set.
 
 ## What the app does
 

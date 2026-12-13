@@ -3,6 +3,8 @@
   // hidden folders that only hold hooks and workflow tests, and the plugin of OpenCode, whose @opencode/plugin the program provides
   "ignorePatterns": [".claude/**", ".github/**", ".opencode/**", "electron/schemas/database/**"],
   "entry": [
+    // the engine of #287 is not called by the app yet, its integration test runs it (docs/app/native-engine.md)
+    "electron/services/engine/engine.ts",
     // run by node, not imported
     "scripts/**/*",
     "index.ts",

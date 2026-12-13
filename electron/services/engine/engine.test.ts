@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventEmitter, PassThrough } from 'stream';
+import { spawn } from 'child_process';
+import { logError } from '../../utils/log-error';
+import { startEngine } from './engine';
+
+vi.mock('child_process');
+vi.mock('../../utils/log-error');
+
+const fakeChild = () => {
+  const stdin = new PassThrough();
+  const written: string[] = [];
+  stdin.on('data', (chunk: Buffer) => written.push(chunk.toString()));
+  const child = Object.assign(new EventEmitter(), { stdin, stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() });
+  vi.mocked(spawn).mockReturnValue(Object.assign(child));
+  return { child, written };
+};
+
+describe('startEngine', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubEnv('TUNELLE_ENGINE', '/engine/tunelle-engine');
+    vi.stubEnv('TUNELLE_ENGINE_OUTPUT', 'file:/tmp/out.pcm');
+    vi.stubEnv('TUNELLE_ENGINE_REALTIME', '');
+  });
+
+  it('starts the binary with the output', () => {
+    fakeChild();
+    startEngine();
+    expect(spawn).toHaveBeenCalledWith(
+      '/engine/tunelle-engine',
+      ['--output', 'file:/tmp/out.pcm'],
+      expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] })
+    );
+  });
+
+  it('asks for the real time when the variable says so', () => {
+    vi.stubEnv('TUNELLE_ENGINE_REALTIME', '1');
+    fakeChild();
+    startEngine();
+    expect(vi.mocked(spawn).mock.calls[0][1]).toEqual(['--output', 'file:/tmp/out.pcm', '--realtime']);
+  });
+
+  it('writes a command as a line and refuses one that is not valid', () => {
+    const { written } = fakeChild();
+    const engine = startEngine();
+    engine.send({ cmd: 'seek', seconds: 2 });
+    expect(written).toEqual(['{"cmd":"seek","seconds":2}\n']);
+    expect(() => engine.send({ cmd: 'volume', value: 3 })).toThrow();
+  });
+
+  it('gives the events that are valid and logs the rest', () => {
+    const { child } = fakeChild();
+    const heard = vi.fn();
+    startEngine().onEvent(heard);
+    child.stdout.write('{"event":"position","seconds":1.5}\n{"event":"nonsense"}\nnot json\n');
+    return vi.waitFor(() => {
+      expect(heard).toHaveBeenCalledExactlyOnceWith({ event: 'position', seconds: 1.5 });
+      expect(logError).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('stops giving events to a listener that left', () => {
+    const { child } = fakeChild();
+    const heard = vi.fn();
+    const stop = startEngine().onEvent(heard);
+    stop();
+    child.stdout.write('{"event":"ended"}\n');
+    return vi.waitFor(() => expect(heard).not.toHaveBeenCalled());
+  });
+
+  it('settles with the exit code and with null when it can not start', async () => {
+    const first = fakeChild();
+    const engine = startEngine();
+    first.child.emit('exit', 3);
+    await expect(engine.exited).resolves.toBe(3);
+    const second = fakeChild();
+    const failed = startEngine();
+    second.child.emit('error', new Error('ENOENT'));
+    await expect(failed.exited).resolves.toBeNull();
+    expect(logError).toHaveBeenCalled();
+  });
+
+  it('quits, and kills the process that does not', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const { child, written } = fakeChild();
+    startEngine().close();
+    expect(written).toEqual(['{"cmd":"quit"}\n']);
+    vi.advanceTimersByTime(2000);
+    expect(child.kill).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});
