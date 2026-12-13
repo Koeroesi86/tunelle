@@ -1,4 +1,5 @@
 //! The lines on stdin and stdout, one JSON object each; the shapes are the same as `shared/schemas/engine.ts`.
+use crate::effects::Band;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -24,6 +25,9 @@ pub enum Command {
     Stop,
     Seek { seconds: f64 },
     Volume { value: f64 },
+    /// The factor of the normalization of the track
+    Gain { value: f64 },
+    Equalizer { bands: Vec<Band> },
     Quit,
 }
 

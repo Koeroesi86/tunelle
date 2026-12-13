@@ -5,7 +5,7 @@
 ## What exists
 
 - **`native/engine/`** (`cargo test` runs its tests): reads the WAV that the [decoder](decoder-proxy.md) writes (RIFF or RF64; 16, 24 and 32 bit integer, 32 bit float), renders it as `f32` (`sample / 2^(bits - 1)`, the value Chromium gives, see [bit-exact output](bit-exact-output.md)), and applies the volume. Playing, pausing, seeking and stopping work on that state. The output is a file of interleaved little endian `f32`, so a test compares every sample, or a sound device (below).
-- **`shared/schemas/engine.ts`**: the lines of the protocol. A command is one JSON line on stdin (`load`, `play`, `pause`, `stop`, `seek`, `volume`, `data`, `quit`), an event one JSON line on stdout (`ready`, `loaded`, `need`, `position`, `ended`, `error`). The Rust types in `native/engine/src/protocol.rs` are the same shapes.
+- **`shared/schemas/engine.ts`**: the lines of the protocol. A command is one JSON line on stdin (`load`, `play`, `pause`, `stop`, `seek`, `volume`, `gain`, `equalizer`, `data`, `quit`), an event one JSON line on stdout (`ready`, `loaded`, `need`, `position`, `ended`, `error`). The Rust types in `native/engine/src/protocol.rs` are the same shapes.
 - **`electron/services/engine/engine.ts`**: starts the binary in a process of its own, so a failure in the driver of a device does not reach the window, and gives `send`, `onEvent` and `close`. It is not called by the app yet.
 
 ## Where the samples come from
@@ -22,6 +22,12 @@
 ### Radio
 
 `load {path, live: true}` is a WAV of no set length: `load-station.ts` opens the station as the [radio proxy](decoder-sources.md) does and `path` is its uuid. The sizes in the header that ffmpeg writes to a pipe (`0xFFFFFFFF`) say nothing, so the engine reads until an answer of no bytes. `loaded` has no `duration` and a `seek` does nothing. Aborting the signal of the load closes the connection to the station. A paused station stops being read once 512 KiB are held, so the server or the idle timeout may drop it: the live edge and reconnecting are part 6 of the issue.
+
+## Gain and equalizer
+
+`effects.rs` does to the samples what the [audio context](audio-context.md) does, after the volume: `gain {value}` is the normalization factor of the track (`client/audio/loudness.ts` computes it), glided to with a time constant of 50 ms while playing and taken at once otherwise. `equalizer {bands}` is the chain of filters with the formulas of the `BiquadFilterNode` (Q 1, shelf slope 1), `f32` between the bands; the bands are the caller's, so the frequencies stay in `client/constants/equalizer.ts`. A flat band leaves every bit. Both stay across loads, the history of the filters does not. Nothing clips the output: a boost can go over full scale, which the device path cuts.
+
+The unit test compares with samples that an `OfflineAudioContext` of the app's Electron made of three impulses at 48 kHz with the bass preset (ten `BiquadFilterNode`s in a row, run with `electron --no-sandbox` from a script outside the repository). Other rates and a whole file were not compared.
 
 ## Running it
 
@@ -54,4 +60,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- Gapless, the equalizer, the normalization gain, resampling, the device list, reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Nothing in the app calls the engine yet.
+- Gapless, resampling, the downmix of more than two channels, the device list, reconnecting a station, the media controls, the spectrum, and the page as a remote control: parts 4 to 9 of the issue. Nothing in the app calls the engine yet.
