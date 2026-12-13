@@ -10,6 +10,12 @@ export const engineCommandSchema = z.discriminatedUnion('cmd', [
   z.object({ cmd: z.literal('stop') }),
   z.object({ cmd: z.literal('seek'), seconds: z.number().min(0) }),
   z.object({ cmd: z.literal('volume'), value: z.number().min(0).max(1) }),
+  // the factor of the normalization of the track, glided to while playing
+  z.object({ cmd: z.literal('gain'), value: z.number().min(0) }),
+  z.object({
+    cmd: z.literal('equalizer'),
+    bands: z.array(z.object({ type: z.enum(['lowshelf', 'peaking', 'highshelf']), frequency: z.number().positive(), gain: z.number() })),
+  }),
   z.object({ cmd: z.literal('quit') }),
 ]);
 

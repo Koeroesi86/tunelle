@@ -1,4 +1,5 @@
 //! The state of the player and the samples it renders. It knows nothing of the output: the file sink and, later, the device call `render`.
+use crate::effects::Effects;
 use crate::source::HostSource;
 use crate::wav::{read_header, sample_to_f32, WavInfo};
 use std::fs::File;
@@ -21,13 +22,14 @@ pub struct Player {
     loads: u64,
     /// A stream of no set length: it has no duration and can not be sought
     pub live: bool,
+    pub effects: Effects,
     pub playing: bool,
     volume: f32,
 }
 
 impl Player {
     pub fn new() -> Self {
-        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, live: false, playing: false, volume: 1.0 }
+        Player { source: None, info: None, position: 0, seek_to: 0.0, loads: 0, live: false, effects: Effects::new(), playing: false, volume: 1.0 }
     }
 
     pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
@@ -84,6 +86,7 @@ impl Player {
         self.position = 0;
         self.seek_to = 0.0;
         self.live = false;
+        self.effects.reset();
         self.playing = false;
     }
 
@@ -148,7 +151,9 @@ impl Player {
         };
         self.position += (bytes.len() / frame_size) as u64;
         let width = usize::from(info.bits / 8);
-        Ok(bytes.chunks_exact(width).map(|sample| sample_to_f32(sample, info.bits, info.float) * self.volume).collect())
+        let mut samples: Vec<f32> = bytes.chunks_exact(width).map(|sample| sample_to_f32(sample, info.bits, info.float) * self.volume).collect();
+        self.effects.process(&mut samples, f64::from(info.sample_rate), usize::from(info.channels));
+        Ok(samples)
     }
 }
 

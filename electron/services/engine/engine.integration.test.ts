@@ -90,6 +90,12 @@ describe('the engine', () => {
     expect(Array.from(samples)).toEqual(Array.from(expected(0), (value) => value * 0.5));
   });
 
+  it('applies the normalization gain and the equalizer that are sent', async () => {
+    const bands = [{ type: 'lowshelf' as const, frequency: 100, gain: 0 }];
+    const { samples } = await play('effects', [{ cmd: 'gain', value: 0.25 }, { cmd: 'equalizer', bands }, { cmd: 'load', path: wav }, { cmd: 'play' }]);
+    expect(Array.from(samples)).toEqual(Array.from(expected(0), (value) => value * 0.25));
+  });
+
   it('asks for the bytes of a track that is not a file, also after a seek, and writes the same samples', async () => {
     const bytes = fs.readFileSync(wav);
     // chunks that do not end on a frame

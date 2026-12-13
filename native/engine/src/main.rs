@@ -3,6 +3,7 @@
 //! See docs/app/native-engine.md.
 #[cfg(feature = "device")]
 mod device;
+mod effects;
 mod player;
 mod protocol;
 mod sink;
@@ -131,6 +132,8 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 emit(&Event::Position { seconds: player.position() });
             }
             Some(Command::Volume { value }) => player.set_volume(value),
+            Some(Command::Gain { value }) => player.effects.set_gain(value, player.playing),
+            Some(Command::Equalizer { bands }) => player.effects.set_bands(bands),
             None => {}
         }
         waiting = false;
