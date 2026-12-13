@@ -460,7 +460,8 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
       return { ...state, shuffle: !state.shuffle };
     // the other player holds nothing yet, so the switch pauses
     case 'TOGGLE_NATIVE_ENGINE':
-      return { ...state, nativeEngine: !state.nativeEngine, isPlaying: false };
+      // each player lists the devices with ids of its own
+      return { ...state, nativeEngine: !state.nativeEngine, isPlaying: false, outputDevices: [] };
     case 'TOGGLE_REDUCE_MOTION':
       return { ...state, reduceMotion: !state.reduceMotion };
     case 'TOGGLE_DESKTOP_BLUR':

@@ -31,6 +31,9 @@ const setup = (props: Partial<Parameters<typeof EngineAudioComponent>[0]> = {}) 
     equalizer: [3],
     normalization: 'track' as const,
     upNext: null as Track | null,
+    outputDevice: undefined,
+    devices: [],
+    setOutputDevices: vi.fn(),
     readFormat: vi.fn().mockResolvedValue(undefined),
     trackEnded: vi.fn(),
     stopPlaying: vi.fn(),
@@ -49,6 +52,7 @@ describe('EngineAudioComponent', () => {
     setup({ isPlaying: false, pausedAt: 7 });
 
     expect(sent()).toEqual([
+      { cmd: 'devices' },
       { cmd: 'load', path: '/a.flac', play: false },
       { cmd: 'volume', value: 0.5 },
       { cmd: 'gain', value: 1 },
@@ -106,15 +110,54 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toContainEqual({ cmd: 'seek', seconds: 12 });
   });
 
+  const dac = { id: 'hw:1', label: 'USB DAC' };
+
+  it('keeps the devices of the engine, and plays on the saved one once it is there, found by its name', () => {
+    const { setOutputDevices, update } = setup({ outputDevice: { id: 'old', label: 'USB DAC' } });
+    emit({ event: 'devices', devices: [dac] });
+    send.mockClear();
+
+    update({ devices: [dac] });
+    update({ devices: [{ ...dac }] });
+    update({ devices: [{ id: 'hw:0', label: 'Speakers' }] });
+
+    expect(setOutputDevices).toHaveBeenCalledExactlyOnceWith([dac]);
+    expect(sent()).toEqual([{ cmd: 'device', id: 'hw:1' }, { cmd: 'device' }]);
+  });
+
+  it('asks for the list when the device is gone, and stops', () => {
+    const { stopPlaying } = setup();
+    send.mockClear();
+
+    emit({ event: 'deviceLost' });
+
+    expect(sent()).toEqual([{ cmd: 'devices' }]);
+    expect(stopPlaying).toHaveBeenCalledOnce();
+  });
+
+  it('chooses the device again in an engine that was started anew, before the load', () => {
+    const { update } = setup({ outputDevice: dac, devices: [dac] });
+    emit({ event: 'exited' });
+    update({ isPlaying: false });
+    send.mockClear();
+
+    update({ isPlaying: true });
+
+    expect(sent().slice(0, 2)).toEqual([
+      { cmd: 'device', id: 'hw:1' },
+      { cmd: 'load', path: '/a.flac', play: true },
+    ]);
+  });
+
   it('connects to a station only to play it, and lets go of it on a pause', () => {
     const station = track('radio:96062a9b-0601-11e8-ae97-52543be04c81');
     const { update } = setup({ currentSong: station, isPlaying: false });
-    expect(sent()).toEqual([{ cmd: 'stop' }]);
+    expect(sent()).toEqual([{ cmd: 'devices' }, { cmd: 'stop' }]);
 
     update({ isPlaying: true });
     update({ isPlaying: false });
 
-    expect(sent().map(({ cmd }) => cmd)).toEqual(['stop', 'load', 'volume', 'gain', 'equalizer', 'stop']);
+    expect(sent().map(({ cmd }) => cmd)).toEqual(['devices', 'stop', 'load', 'volume', 'gain', 'equalizer', 'stop']);
   });
 
   it('sends the gain of the loudness and the equalizer as they change', async () => {

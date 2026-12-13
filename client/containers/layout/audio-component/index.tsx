@@ -5,6 +5,7 @@ import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { fetchTrackFormat } from '../../../services/library-api';
 import AudioComponent from '../../../components/layout/audio-component/AudioComponent';
+import type { OutputDevice } from '../../../audio/output-device';
 import EngineAudioComponent from '../../../components/layout/audio-component/EngineAudioComponent';
 import { listenToEngine, sendEngineCommand } from '../../../audio/engine';
 import { Audio } from '../../../audio/context';
@@ -30,6 +31,7 @@ const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
   stopPlaying: () => dispatch({ type: 'SET_PLAYING', payload: { isPlaying: false } }),
   keepPosition: (currentTime: number) => dispatch({ type: 'KEEP_POSITION', payload: { currentTime } }),
   readFormat: fetchTrackFormat,
+  setOutputDevices: (devices: OutputDevice[]) => dispatch({ type: 'OUTPUT_DEVICES_LOADED', payload: { devices } }),
 });
 
 const connector = connect(mapState, mapDispatch);

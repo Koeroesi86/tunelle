@@ -12,6 +12,8 @@ import type { NormalizationMode } from '../../../audio/loudness';
 import type { ReadFormat } from '../../../hooks/use-track-loudness';
 import { useTrackLoudness } from '../../../hooks/use-track-loudness';
 import type { setTransport } from '../../../audio/context';
+import { resolveOutputId } from '../../../audio/output-device';
+import type { OutputDevice } from '../../../audio/output-device';
 
 interface EngineAudioComponentProps {
   currentSong: Track | null;
@@ -22,6 +24,11 @@ interface EngineAudioComponentProps {
   /** The gains of the equalizer in dB, by band */
   equalizer: number[];
   normalization: NormalizationMode;
+  /** The device picked in the settings, undefined follows the system default */
+  outputDevice: OutputDevice | undefined;
+  /** The output devices of the engine, empty until it has said them */
+  devices: OutputDevice[];
+  setOutputDevices: (devices: OutputDevice[]) => void;
   /** The track that follows the current one, which the engine takes over to without a gap */
   upNext: Track | null;
   readFormat: ReadFormat;
@@ -41,7 +48,8 @@ const bandsOf = (gains: number[]) => equalizerBands.map(({ frequency }, index) =
 
 /** The player of the native engine in place of the audio elements: it sends the commands and follows the events. See docs/app/native-engine.md */
 const EngineAudioComponent = (props: EngineAudioComponentProps) => {
-  const { currentSong, isPlaying, volume, equalizer, normalization, upNext, readFormat, loudnessStatus, send, listen, setTransport } = props;
+  const { currentSong, isPlaying, volume, equalizer, normalization, outputDevice, devices, upNext, readFormat, loudnessStatus, send, listen, setTransport } =
+    props;
   const withLoudness = useTrackLoudness([currentSong, upNext], readFormat, loudnessStatus);
   const gainOf = (track: Track | null) => normalizationGain(withLoudness(track ?? undefined), normalization);
   const gain = gainOf(currentSong);
@@ -56,6 +64,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const queued = useRef<{ path: string; gain: number } | undefined>(undefined);
   const advanced = useRef<string | undefined>(undefined);
   const notify = useRef<ReturnType<typeof setTransport> | undefined>(undefined);
+  // the device the engine plays on, '' is the default one, which it starts on
+  const outputId = useRef('');
   const isRadio = () => radioUuidOf(latest.current.currentSong?.path ?? '') !== undefined;
 
   // a station has no end, so nothing follows it and it follows nothing
@@ -68,6 +78,15 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
 
     queued.current = path === undefined ? undefined : { path, gain: factor };
     send(path === undefined ? { cmd: 'unqueue' } : { cmd: 'queue', path, gain: factor });
+  };
+
+  // only a change is sent, as the engine opens the device again for each one
+  const selectDevice = () => {
+    const id = resolveOutputId(latest.current.outputDevice, latest.current.devices);
+    if (id === outputId.current) return;
+
+    outputId.current = id;
+    send(id ? { cmd: 'device', id } : { cmd: 'device' });
   };
 
   // the engine plays the track already, so the state only catches up; anything else is loaded
@@ -90,6 +109,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     advanced.current = undefined;
     if (!song || !loaded.current) return send({ cmd: 'stop' });
 
+    selectDevice();
     send({ cmd: 'load', path: song.path, play });
     // an engine that starts with this command is at full volume, with no gain and a flat equalizer
     send({ cmd: 'volume', value });
@@ -157,8 +177,13 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         return handleLoadFailed(event.path);
       case 'exited':
         fail();
+        outputId.current = '';
         return latest.current.stopPlaying();
+      case 'devices':
+        return latest.current.setOutputDevices(event.devices);
       case 'deviceLost':
+        // a list without the lost device moves the engine to the default one
+        send({ cmd: 'devices' });
         return latest.current.stopPlaying();
       case 'error':
         return console.warn('engine:', event.message);
@@ -185,12 +210,18 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
       },
     });
     listen(handleEvent);
+    send({ cmd: 'devices' });
     return () => {
       listen(undefined);
       setTransport(undefined);
       send({ cmd: 'stop' });
     };
   }, []);
+
+  // without a list there is nothing to find the saved device in, which is not the same as it being gone
+  useEffect(() => {
+    if (devices.length) selectDevice();
+  }, [outputDevice, devices]);
 
   useEffect(changeTrack, [currentSong]);
 

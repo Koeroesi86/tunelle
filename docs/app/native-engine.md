@@ -64,7 +64,7 @@ Playing to a sound device, what was measured, and choosing or losing a device: [
 
 "Native audio engine (experimental)" in the settings is off by default. When it is on, `EngineAudioComponent` renders in place of the audio elements and `setTransport` of the [audio context](audio-context.md) hands play, pause and seek to it, so the player controls stay as they are. Switching pauses, as the other player holds nothing yet.
 
-It does load, play and pause, seek, volume, the end of a track, a file that does not load and an engine that exits (the next play loads again where it was). It sends the normalization gain and the equalizer, and queues the track that follows. On `advanced` it steps the queue without a load, and drops the seek to 0 that the new track brings, which would rewind it. Not done: the output device, reconnecting a station, and `navigator.mediaSession` on macOS and Windows, which needs a playing element. It was not listened to.
+It does load, play and pause, seek, volume, the end of a track, a file that does not load and an engine that exits (the next play loads again where it was). It sends the normalization gain and the equalizer, and queues the track that follows, and plays on the chosen [output device](native-engine-device.md). On `advanced` it steps the queue without a load, and drops the seek to 0 that the new track brings, which would rewind it. Not done: reconnecting a station, and `navigator.mediaSession` on macOS and Windows, which needs a playing element. It was not listened to.
 
 ## Why a process and not an addon
 
@@ -73,4 +73,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 ## What is not done
 
 - The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
-- Reconnecting a station, the media controls and the spectrum. The page as a remote control does not send the output device yet.
+- Reconnecting a station, the media controls and the spectrum.
