@@ -40,4 +40,17 @@ describe('OutputDevice', () => {
     expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('');
     expect(screen.getByText(/not connected/)).toBeTruthy();
   });
+
+  it('marks the direct ALSA devices as exclusive, and says which to choose', () => {
+    const direct = { id: 'alsa:hw:CARD=3,DEV=0', label: 'Analog' };
+    const converting = { id: 'alsa:plughw:CARD=3,DEV=0', label: 'Analog' };
+    const { rerender } = render(<OutputDevice devices={[direct, converting]} setDevice={vi.fn()} />);
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['System default', 'Analog (exclusive)', 'Analog']);
+    expect(screen.getByText(/Choose a device marked as exclusive/)).toBeTruthy();
+
+    rerender(<OutputDevice device={direct} devices={[direct, converting]} setDevice={vi.fn()} />);
+
+    expect(screen.getByText(/straight to this device/)).toBeTruthy();
+  });
 });
