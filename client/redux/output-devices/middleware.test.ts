@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMiddleware, createStore } from 'redux';
+import { sendEngineCommand } from '../../audio/engine';
 import reducers from '../reducers';
 import middleware from './middleware';
+
+vi.mock('../../audio/engine', () => ({ sendEngineCommand: vi.fn() }));
 
 const info = (kind: string, deviceId: string, label: string) => ({ kind, deviceId, label });
 
@@ -65,6 +68,22 @@ describe('output devices middleware', () => {
 
     await vi.waitFor(() => expect(error).toHaveBeenCalled());
     error.mockRestore();
+  });
+
+  it('leaves the list to the native engine while that plays, and takes it back after', async () => {
+    const { addEventListener } = stubDevices([info('audiooutput', 'a1', 'USB DAC')]);
+    const store = start();
+    store.dispatch({ type: 'TOGGLE_NATIVE_ENGINE', payload: {} });
+
+    addEventListener.mock.calls[0][1]();
+
+    expect(sendEngineCommand).toHaveBeenCalledExactlyOnceWith({ cmd: 'devices' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.getState().uiState.outputDevices).toEqual([]);
+
+    store.dispatch({ type: 'TOGGLE_NATIVE_ENGINE', payload: {} });
+
+    await vi.waitFor(() => expect(store.getState().uiState.outputDevices).toEqual([{ id: 'a1', label: 'USB DAC' }]));
   });
 
   it('does nothing in a page without media devices', () => {
