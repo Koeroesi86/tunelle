@@ -124,4 +124,13 @@ describe('createEnginePlayer', () => {
     expect(signalOf(0).aborted).toBe(true);
     expect(engine.close).toHaveBeenCalled();
   });
+
+  it('seeks once the track is loaded, where the seek came while it was loading', async () => {
+    const { player, sent } = setup();
+    const load = player.load(track.path, true);
+    player.control({ cmd: 'seek', seconds: 2 });
+    await load;
+
+    expect(sent()).toEqual(['stop', 'seek', 'play']);
+  });
 });

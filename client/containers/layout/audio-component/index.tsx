@@ -5,6 +5,8 @@ import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { fetchTrackFormat } from '../../../services/library-api';
 import AudioComponent from '../../../components/layout/audio-component/AudioComponent';
+import EngineAudioComponent from '../../../components/layout/audio-component/EngineAudioComponent';
+import { listenToEngine, sendEngineCommand } from '../../../audio/engine';
 import { Audio } from '../../../audio/context';
 
 const mapState = (state: RootState) => ({
@@ -19,6 +21,7 @@ const mapState = (state: RootState) => ({
   normalization: state.uiState.normalization,
   outputDevice: state.uiState.outputDevice,
   devices: state.uiState.outputDevices,
+  nativeEngine: state.uiState.nativeEngine,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
@@ -30,20 +33,33 @@ const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
 
 const connector = connect(mapState, mapDispatch);
 
-const ContextualAudioComponent = (props: ConnectedProps<typeof connector>) => (
+const ContextualAudioComponent = ({ nativeEngine, ...props }: ConnectedProps<typeof connector>) => (
   <Audio.Consumer>
-    {({ connectNode, connectStandbyNode, activateNode, setNormalization, setOutputDevice, addOutputChangeListener, removeOutputChangeListener }) => (
-      <AudioComponent
-        {...props}
-        connectNode={connectNode}
-        connectStandbyNode={connectStandbyNode}
-        activateNode={activateNode}
-        setNormalization={setNormalization}
-        setOutputDevice={setOutputDevice}
-        addOutputChangeListener={addOutputChangeListener}
-        removeOutputChangeListener={removeOutputChangeListener}
-      />
-    )}
+    {({
+      connectNode,
+      connectStandbyNode,
+      activateNode,
+      setNormalization,
+      setOutputDevice,
+      addOutputChangeListener,
+      removeOutputChangeListener,
+      setTransport,
+    }) =>
+      nativeEngine ? (
+        <EngineAudioComponent {...props} send={sendEngineCommand} listen={listenToEngine} setTransport={setTransport} />
+      ) : (
+        <AudioComponent
+          {...props}
+          connectNode={connectNode}
+          connectStandbyNode={connectStandbyNode}
+          activateNode={activateNode}
+          setNormalization={setNormalization}
+          setOutputDevice={setOutputDevice}
+          addOutputChangeListener={addOutputChangeListener}
+          removeOutputChangeListener={removeOutputChangeListener}
+        />
+      )
+    }
   </Audio.Consumer>
 );
 

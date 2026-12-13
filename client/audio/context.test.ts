@@ -690,4 +690,23 @@ describe('audio context', () => {
       expect(listener).toHaveBeenCalledTimes(5);
     });
   });
+
+  it('hands play, pause and seek to another player and takes them back', async () => {
+    const { audio } = await setup();
+    const transport = { play: vi.fn(), pause: vi.fn(), seek: vi.fn() };
+    const listener = vi.fn();
+    audio.addPlayStatusListener(listener);
+
+    audio.setTransport(transport).playing(true);
+    audio.play();
+    audio.pause();
+    audio.seek(4);
+    audio.setTransport(undefined);
+    audio.seek(5);
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith(true);
+    expect(transport.play).toHaveBeenCalledOnce();
+    expect(transport.pause).toHaveBeenCalledOnce();
+    expect(transport.seek).toHaveBeenCalledExactlyOnceWith(4);
+  });
 });

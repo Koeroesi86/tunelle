@@ -10,6 +10,13 @@ export interface ContextResume {
   wasPlaying: boolean;
 }
 
+/** Who plays in place of the elements: the native engine. See docs/app/native-engine.md */
+interface Transport {
+  play: () => void;
+  pause: () => void;
+  seek: (to: number) => void;
+}
+
 const createListeners = <T>() => {
   const listeners = new Set<(value: T) => void>();
 
@@ -48,6 +55,7 @@ const playFailure = createListeners<undefined>();
 const timeChange = createListeners<number>();
 const audioMountListeners = new Set<() => void>();
 const outputChange = createListeners<ContextResume>();
+let transport: Transport | undefined;
 let timeChangeTimer: ReturnType<typeof setInterval> | undefined;
 const currentTimeFPS = 5;
 let currentTime = 0;
@@ -58,6 +66,8 @@ const onAudioMounted = (listener: () => void) => {
 };
 
 const seek = (to: number) => {
+  if (transport) return transport.seek(to);
+
   currentTime = to;
   if (audioNode && audioNode.duration && needsSeek(audioNode.currentTime, to)) {
     audioNode.currentTime = to;
@@ -85,7 +95,8 @@ const startTimeChanges = () => {
   if (document.hidden) return;
 
   timeChangeTimer = setInterval(() => {
-    if (!audioNode) return;
+    // the elements are gone while the engine plays, and it tells the time itself
+    if (!audioNode || transport) return;
 
     currentTime = audioNode.currentTime;
     timeChange.notify(currentTime);
@@ -236,6 +247,8 @@ const connectToSource = (item: AudioNode) => {
 };
 
 const play = () => {
+  if (transport) return transport.play();
+
   // a track change asks for play more than once; a started element is not asked again, as a request that a new source interrupts is rejected
   if (!audioNode?.paused) return;
 
@@ -249,7 +262,14 @@ const play = () => {
 };
 
 // the element that takes over is paused too, as it may be starting
-const pause = () => wrappedElements.forEach((node) => node.pause());
+const pause = () => (transport ? transport.pause() : wrappedElements.forEach((node) => node.pause()));
+
+/** Hands play, pause and seek to another player, undefined takes them back; what it returns tells the listeners of the context what that player does */
+export const setTransport = (next: Transport | undefined) => {
+  transport = next;
+
+  return { playing: playStatus.notify, failed: () => playFailure.notify(undefined), time: timeChange.notify };
+};
 
 const createAnalyser = (): AnalyserNode | undefined => {
   if (!mounted) return undefined;
@@ -285,6 +305,7 @@ export const Audio = createContext({
   activateNode,
   setNormalization,
   setOutputDevice,
+  setTransport,
   getSampleRate,
   addOutputChangeListener: (listener: (resume: ContextResume) => void) => void outputChange.add(listener),
   removeOutputChangeListener: (listener: (resume: ContextResume) => void) => void outputChange.remove(listener),

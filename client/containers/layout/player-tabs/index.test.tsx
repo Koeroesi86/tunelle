@@ -18,6 +18,7 @@ import LoudnessNormalization from '../../settings/loudness-normalization';
 import MeasureLoudness from '../../settings/measure-loudness';
 import NotifyLibraryChanges from '../../settings/notify-library-changes';
 import OutputDevice from '../../settings/output-device';
+import NativeEngine from '../../settings/native-engine';
 import MissingDecodersNotice from '../missing-decoders-notice';
 import PowerSaving from '../../settings/power-saving';
 import ReduceMotion from '../../settings/reduce-motion';
@@ -204,6 +205,7 @@ describe('the container of PlayerTabs', () => {
         <ThemeSelect />
         <LanguageSelect />
         <OutputDevice />
+        <NativeEngine />
         <LoudnessNormalization />
         <MeasureLoudness />
         <WatchFolders />

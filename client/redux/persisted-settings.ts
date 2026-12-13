@@ -24,6 +24,8 @@ const persistedShape = {
   volume: z.number().min(0).max(1),
   /** Whether the tracks are levelled by their ReplayGain tags, and by which of them */
   normalization: z.enum(normalizationModes),
+  /** Whether the native engine plays in place of Web Audio */
+  nativeEngine: z.boolean(),
   /** The output device picked in the settings, undefined follows the system default */
   outputDevice: z.object({ id: z.string(), label: z.string() }).optional(),
   selectedAlbum: albumSchema.nullable(),

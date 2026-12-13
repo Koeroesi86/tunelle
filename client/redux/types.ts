@@ -85,6 +85,8 @@ export interface UiState extends PersistedSettings {
   selectedTracks: Record<string, Track>;
   /** The outputs that are there, kept up to date as they are plugged and unplugged; not saved */
   outputDevices: OutputDevice[];
+  /** Whether the native engine plays in place of Web Audio, which is experimental. See docs/app/native-engine.md */
+  nativeEngine: boolean;
   /** The playlist the playlist tab shows */
   playlistId: number | null;
   scanningFolder: string | null;
@@ -139,6 +141,7 @@ export type AppAction =
   | EmptyAction<'TOGGLE_SHUFFLE'>
   | EmptyAction<'TOGGLE_DESKTOP_BLUR'>
   | EmptyAction<'TOGGLE_REDUCE_MOTION'>
+  | EmptyAction<'TOGGLE_NATIVE_ENGINE'>
   | EmptyAction<'CLEAR_PLAYED'>
   | EmptyAction<'POP_PLAYED'>
   | EmptyAction<'LOAD_RADIO_TAGS'>
