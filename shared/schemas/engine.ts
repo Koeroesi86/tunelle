@@ -86,6 +86,8 @@ export const enginePlayerCommandSchema = z.discriminatedUnion('cmd', [
 export const enginePlayerEventSchema = z.discriminatedUnion('event', [
   ...engineNotices,
   z.object({ event: z.literal('loadFailed'), path: z.string() }),
+  // the bytes of the current track stopped before its end
+  z.object({ event: z.literal('readFailed'), path: z.string() }),
   // the engine ended on its own; the next command starts another one, with nothing loaded
   z.object({ event: z.literal('exited') }),
 ]);

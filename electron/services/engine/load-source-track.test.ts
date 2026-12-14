@@ -16,6 +16,8 @@ const playerOf = vi.fn();
 const path = 'subsonic:96062a9b-0601-11e8-ae97-52543be04c81:42';
 const format = { codec: 'FLAC', bitDepth: 16 };
 
+const failed = vi.fn();
+
 describe('loadSourceTrack', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -28,8 +30,8 @@ describe('loadSourceTrack', () => {
     vi.mocked(downloadSource).mockResolvedValue('/cache/track.src');
     const load = new AbortController();
 
-    await expect(loadSourceTrack(engine, path, load.signal, { playerOf })).resolves.toBe(true);
-    expect(loadTrack).toHaveBeenCalledWith(engine, { path: '/cache/track.src', ...format }, load.signal, undefined);
+    await expect(loadSourceTrack(engine, path, load.signal, { playerOf }, failed)).resolves.toBe(true);
+    expect(loadTrack).toHaveBeenCalledWith(engine, { path: '/cache/track.src', ...format }, load.signal, failed, undefined);
     expect(isHeld('/cache/track.src')).toBe(true);
     load.abort();
     expect(isHeld('/cache/track.src')).toBe(false);
@@ -39,9 +41,9 @@ describe('loadSourceTrack', () => {
     const { signal } = new AbortController();
     vi.mocked(downloadSource).mockRejectedValueOnce(new Error('gone')).mockResolvedValueOnce(stalled).mockResolvedValueOnce(undefined);
 
-    await expect(loadSourceTrack(engine, path, signal, { playerOf })).resolves.toBe(false);
-    await expect(loadSourceTrack(engine, path, signal, { playerOf })).resolves.toBe(false);
-    await expect(loadSourceTrack(engine, path, signal, { playerOf })).resolves.toBe(false);
+    await expect(loadSourceTrack(engine, path, signal, { playerOf }, failed)).resolves.toBe(false);
+    await expect(loadSourceTrack(engine, path, signal, { playerOf }, failed)).resolves.toBe(false);
+    await expect(loadSourceTrack(engine, path, signal, { playerOf }, failed)).resolves.toBe(false);
     expect(loadTrack).not.toHaveBeenCalled();
   });
 
@@ -49,8 +51,8 @@ describe('loadSourceTrack', () => {
     playerOf.mockResolvedValue(undefined);
     const { signal } = new AbortController();
 
-    await expect(loadSourceTrack(engine, path, signal, { playerOf })).resolves.toBe(false);
-    await expect(loadSourceTrack(engine, '/music/song.flac', signal, { playerOf })).resolves.toBe(false);
+    await expect(loadSourceTrack(engine, path, signal, { playerOf }, failed)).resolves.toBe(false);
+    await expect(loadSourceTrack(engine, '/music/song.flac', signal, { playerOf }, failed)).resolves.toBe(false);
     expect(downloadSource).not.toHaveBeenCalled();
   });
 });

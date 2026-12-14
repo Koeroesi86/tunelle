@@ -12,6 +12,8 @@ vi.mock('./serve-bytes');
 const engine = { send: vi.fn(), sendData: vi.fn(), onEvent: vi.fn(), exited: Promise.resolve(0), close: vi.fn() };
 const track = { path: '/music/song.flac', codec: 'FLAC', bitDepth: 16, sampleRate: 44100 };
 
+const failed = vi.fn();
+
 describe('loadTrack', () => {
   beforeEach(() => vi.resetAllMocks());
 
@@ -20,8 +22,8 @@ describe('loadTrack', () => {
     vi.mocked(windowedTrack).mockResolvedValue(windowed);
     const { signal } = new AbortController();
 
-    await expect(loadTrack(engine, track, signal)).resolves.toBe(true);
-    expect(serveBytes).toHaveBeenCalledWith(engine, track.path, windowed, signal, undefined);
+    await expect(loadTrack(engine, track, signal, failed)).resolves.toBe(true);
+    expect(serveBytes).toHaveBeenCalledWith(engine, track.path, windowed, signal, undefined, failed);
     expect(playableFile).not.toHaveBeenCalled();
   });
 
@@ -29,7 +31,7 @@ describe('loadTrack', () => {
     vi.mocked(playableFile).mockResolvedValue('/cache/copy.wav');
     const load = new AbortController();
 
-    await expect(loadTrack(engine, track, load.signal)).resolves.toBe(true);
+    await expect(loadTrack(engine, track, load.signal, failed)).resolves.toBe(true);
     expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: '/cache/copy.wav' });
     expect(isHeld('/cache/copy.wav')).toBe(true);
     load.abort();
@@ -37,9 +39,9 @@ describe('loadTrack', () => {
   });
 
   it('loads nothing when no decoder plays the track or the load is over', async () => {
-    await expect(loadTrack(engine, track, new AbortController().signal)).resolves.toBe(false);
+    await expect(loadTrack(engine, track, new AbortController().signal, failed)).resolves.toBe(false);
     vi.mocked(playableFile).mockResolvedValue('/cache/copy.wav');
-    await expect(loadTrack(engine, track, AbortSignal.abort())).resolves.toBe(false);
+    await expect(loadTrack(engine, track, AbortSignal.abort(), failed)).resolves.toBe(false);
     expect(engine.send).not.toHaveBeenCalled();
     expect(serveBytes).not.toHaveBeenCalled();
   });

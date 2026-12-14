@@ -1,6 +1,6 @@
 import type { DatabaseSync as Database } from 'node:sqlite';
 import { sourcePathSchema } from '@shared/schemas/sources';
-import type { EngineControl, EngineEvent } from '@shared/schemas/engine';
+import type { EngineControl, EngineEvent, EnginePlayerEvent } from '@shared/schemas/engine';
 import { radioUuidOf } from '@shared/utils/radio-path';
 import type { RadioStreamDeps } from '../../protocols/radio-proxy';
 import { findServableTrack } from '../../protocols/serve-track';
@@ -20,7 +20,11 @@ interface EnginePlayerDeps {
  * The player of the main process: takes the track paths of the page, feeds the engine and owns the life of each load.
  * Every event of the engine but `need` goes to `listener`. See docs/app/native-engine.md
  */
-export const createEnginePlayer = (engine: Engine, { database, sources, radio }: EnginePlayerDeps, listener: (event: EngineEvent) => void) => {
+export const createEnginePlayer = (
+  engine: Engine,
+  { database, sources, radio }: EnginePlayerDeps,
+  listener: (event: EngineEvent | EnginePlayerEvent) => void
+) => {
   let current = new AbortController();
   let queued = new AbortController();
   /** Settles once the current track is in the engine, as a queued one that arrives before it would be dropped */
@@ -35,10 +39,12 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
     const station = radioUuidOf(path);
     // a station has no end, so nothing follows it and it follows nothing
     if (station !== undefined) return !next && loadStation(engine, station, signal, radio);
-    if (sourcePathSchema.safeParse(path).success) return loadSourceTrack(engine, path, signal, sources, next);
+    // the page loads the current track again; a queued one is dropped, to be loaded when its turn comes
+    const failed = () => (signal === current.signal ? listener({ event: 'readFailed', path }) : engine.send({ cmd: 'unqueue' }));
+    if (sourcePathSchema.safeParse(path).success) return loadSourceTrack(engine, path, signal, sources, failed, next);
 
     const track = await findServableTrack(database, path);
-    return track && !signal.aborted ? loadTrack(engine, track, signal, next) : false;
+    return track && !signal.aborted ? loadTrack(engine, track, signal, failed, next) : false;
   };
 
   const abortAll = () => {

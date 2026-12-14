@@ -137,6 +137,33 @@ describe('EngineAudioComponent', () => {
     expect(stopPlaying).toHaveBeenCalledOnce();
   });
 
+  it('loads a track whose read failed once more where it was, and passes over it when that fails too', () => {
+    const { trackEnded } = setup();
+    const loads = () => sent().filter(({ cmd }) => cmd === 'load').length;
+    emit({ event: 'position', seconds: 12 });
+    send.mockClear();
+
+    emit({ event: 'readFailed', path: '/other.flac' });
+    emit({ event: 'readFailed', path: '/a.flac' });
+    expect(loads()).toBe(1);
+    expect(sent()).toContainEqual({ cmd: 'seek', seconds: 12 });
+    expect(trackEnded).not.toHaveBeenCalled();
+
+    emit({ event: 'readFailed', path: '/a.flac' });
+    expect(loads()).toBe(1);
+    expect(trackEnded).toHaveBeenCalledOnce();
+  });
+
+  it('gives each play of a track its own second load', () => {
+    const { trackEnded } = setup();
+
+    emit({ event: 'readFailed', path: '/a.flac' });
+    emit({ event: 'ended' });
+    emit({ event: 'readFailed', path: '/a.flac' });
+
+    expect(trackEnded).toHaveBeenCalledOnce();
+  });
+
   it('stops when the engine exits, and loads again where it was on the next play', () => {
     const { stopPlaying, update } = setup();
     emit({ event: 'position', seconds: 12 });
