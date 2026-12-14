@@ -41,6 +41,7 @@ interface AudioComponentProps {
   connectNode: (node: HTMLAudioElement | null) => void;
   connectStandbyNode: (node: HTMLAudioElement | null) => void;
   activateNode: (node: HTMLAudioElement) => void;
+  releaseElements: () => void;
   setNormalization: (node: HTMLAudioElement, factor: number) => void;
   setOutputDevice: (id: string) => Promise<void>;
   /** Called when the audio context is replaced by one at the rate of another device: the elements belong to the old context and are made again */
@@ -73,6 +74,7 @@ const AudioComponent = ({
   connectNode,
   connectStandbyNode,
   activateNode,
+  releaseElements,
   setNormalization,
   setOutputDevice,
   addOutputChangeListener,
@@ -222,6 +224,9 @@ const AudioComponent = ({
   const addressToLoad = (song: Track | null, playing: boolean) => (song && (playing || !radioUuidOf(song.path)) ? loadAddressOf(song) : '');
 
   useEffect(() => stopReconnecting, []);
+
+  // the native engine takes over: see docs/app/audio-context.md
+  useEffect(() => releaseElements, []);
 
   useEffect(() => {
     skipped.current = 0;

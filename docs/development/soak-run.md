@@ -39,6 +39,15 @@ Symptom: `cacheFiles` was 0 in every round on macOS and 4 on Linux and Windows, 
 
 Symptom: a listener added to the audio element on every change of track did not fail a soak whose rounds ended with the changes of output. Cause: a change of output replaces the audio context, which makes the audio elements again, so whatever had built up on them was gone before the numbers were taken. How to check: add `node.addEventListener('timeupdate', () => {})` to `activateNode` (`client/audio/context.ts`), build and run with `SOAK_ROUNDS=3`; `listeners` has to fail for the changes of track (+94 on 2026-11-28). What builds up over the changes of track and is dropped by a change of output must be sampled before one happens.
 
+## The native engine
+
+A second test of `soak.spec.ts` runs the same rounds with the engine setting on, writing to a file in real time ([native engine](../app/native-engine.md)). It builds the engine with cargo. Its rounds are its own:
+
+- Changes of track: the same three albums, each track left after a seek. The mono albums after the stereo one open the output at another format.
+- Changes of output: to Web Audio and back, then bit-perfect on and off. The file output has no devices, so a change of device is not covered.
+
+Beside the numbers of the app, the engine is read from the system (`engineProcesses`, `e2e/support/engine.ts`): there is one, its pid stays the same for the whole run, and its memory and, on Linux, its open files do not build up. On Linux on 2026-12-14 it stayed at about 6 MB and 75 files over 10 rounds of each kind.
+
 ## What is judged
 
 Each kind of round is judged by itself. A number fails the run when the median of the last third of its rounds is over the median of the first third by more than its limit (`limits` in the spec, `scripts/tooling/soak-judge.ts`), so one high reading does not count: processes, active resources of the main process (its timers, sockets and child processes), open files of the main process (Linux only, from `/proc`), memory, DOM nodes, event listeners, open audio contexts and files of the decoder cache. The limits of the caches themselves are unit tested (`decoded-track.limits.test.ts`, `windowed-track.test.ts`, `source-download.test.ts`).
