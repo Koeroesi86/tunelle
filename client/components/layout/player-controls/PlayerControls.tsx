@@ -42,6 +42,8 @@ interface PlayerControlsProps {
   streamArt: string | null;
   currentTime: number;
   volume: number;
+  /** The output is bit-perfect, so the volume does not reach it */
+  volumeLocked: boolean;
   shuffle: boolean;
   repeat: boolean;
   isPlaying: boolean;
@@ -224,7 +226,12 @@ const SeekBar = ({ currentSong, currentTime, setCurrentTime }: Pick<PlayerContro
   );
 };
 
-const VolumeControls = ({ volume, setVolume, openEqualizer }: Pick<PlayerControlsProps, 'volume' | 'setVolume' | 'openEqualizer'>) => {
+const VolumeControls = ({
+  volume,
+  volumeLocked,
+  setVolume,
+  openEqualizer,
+}: Pick<PlayerControlsProps, 'volume' | 'volumeLocked' | 'setVolume' | 'openEqualizer'>) => {
   const { t } = useTranslation();
   const volumeBeforeMute = useRef(0.5);
 
@@ -238,23 +245,25 @@ const VolumeControls = ({ volume, setVolume, openEqualizer }: Pick<PlayerControl
       <IconButton label={t('player.equalizer')} onClick={openEqualizer}>
         <EQIcon size={'16px'} aria-hidden="true" />
       </IconButton>
-      <IconButton label={volume > 0 ? t('player.mute') : t('player.unmute')} onClick={toggleMute}>
-        <VolumeOffIcon size={'16px'} aria-hidden="true" />
-      </IconButton>
-      <div className={style.slider}>
-        <Slider
-          min={0}
-          max={1}
-          step={0.01}
-          value={volume}
-          label={t('player.volume')}
-          valueText={`${round(volume)}%`}
-          onInput={(e) => setVolume(e.currentTarget.value)}
-        />
-      </div>
-      <IconButton label={t('player.fullVolume')} onClick={() => setVolume(1)}>
-        <VolumeFullIcon size={'16px'} aria-hidden="true" />
-      </IconButton>
+      <fieldset className={style.level} disabled={volumeLocked} title={volumeLocked ? t('engine.bitPerfectLocked') : undefined}>
+        <IconButton label={volume > 0 ? t('player.mute') : t('player.unmute')} onClick={toggleMute}>
+          <VolumeOffIcon size={'16px'} aria-hidden="true" />
+        </IconButton>
+        <div className={style.slider}>
+          <Slider
+            min={0}
+            max={1}
+            step={0.01}
+            value={volume}
+            label={t('player.volume')}
+            valueText={`${round(volume)}%`}
+            onInput={(e) => setVolume(e.currentTarget.value)}
+          />
+        </div>
+        <IconButton label={t('player.fullVolume')} onClick={() => setVolume(1)}>
+          <VolumeFullIcon size={'16px'} aria-hidden="true" />
+        </IconButton>
+      </fieldset>
     </div>
   );
 };
@@ -361,7 +370,7 @@ const PlayerControls = (props: PlayerControlsProps) => {
       </div>
       {props.hostName && <Following hostName={props.hostName} leave={props.leaveRemoteHost} />}
       <div className={style.right}>
-        <VolumeControls volume={props.volume} setVolume={props.setVolume} openEqualizer={props.openEqualizer} />
+        <VolumeControls volume={props.volume} volumeLocked={props.volumeLocked} setVolume={props.setVolume} openEqualizer={props.openEqualizer} />
       </div>
     </div>
   );

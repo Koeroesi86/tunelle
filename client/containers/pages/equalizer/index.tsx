@@ -8,6 +8,7 @@ import Equalizer from '../../../components/pages/equalizer/Equalizer';
 
 const mapState = (state: RootState) => ({
   gains: state.uiState.equalizer,
+  locked: state.uiState.nativeEngine && state.uiState.bitPerfect,
   showFaders: state.uiState.showFaders,
 });
 

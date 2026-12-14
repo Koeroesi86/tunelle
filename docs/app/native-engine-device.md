@@ -18,7 +18,7 @@ A laptop with an ALC298 codec, PipeWire 1.6.12, cpal 0.18.2, silent files of 2.5
 
 So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using, macOS and Windows.
 
-The output device setting marks the `alsa:hw:` ids as exclusive, as `hw:` and `plughw:` carry the same name. `plughw:` is not marked, as ALSA may convert there. The mark does not mean bit-perfect: the gain, the equalizer and the volume still change the samples. The Flatpak cannot reach ALSA, so it lists none.
+The output device setting marks the `alsa:hw:` ids as exclusive, as `hw:` and `plughw:` carry the same name. `plughw:` is not marked, as ALSA may convert there. The mark does not mean bit-perfect: the gain, the equalizer and the volume still change the samples unless [bit-perfect output](native-engine-page.md#bit-perfect-output) is on. The Flatpak cannot reach ALSA, so it lists none.
 
 ## Choosing and losing a device
 

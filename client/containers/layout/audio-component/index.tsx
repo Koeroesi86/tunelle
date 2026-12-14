@@ -24,6 +24,7 @@ const mapState = (state: RootState) => ({
   outputDevice: state.uiState.outputDevice,
   devices: state.uiState.outputDevices,
   nativeEngine: state.uiState.nativeEngine,
+  bitPerfect: state.uiState.nativeEngine && state.uiState.bitPerfect,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({

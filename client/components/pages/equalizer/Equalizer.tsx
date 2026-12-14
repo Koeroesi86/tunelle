@@ -20,6 +20,8 @@ const presetNames: Record<string, MessageKey> = {
 
 interface EqualizerProps {
   gains: number[];
+  /** The output is bit-perfect, so the equalizer does not reach it */
+  locked: boolean;
   createBiquadFilter: () => BiquadFilterNode;
   connectDestination: (node: AudioNode) => void;
   connectToSource: (node: AudioNode) => void;
@@ -32,6 +34,7 @@ interface EqualizerProps {
 
 const Equalizer = ({
   gains,
+  locked,
   createBiquadFilter,
   connectDestination,
   connectToSource,
@@ -76,7 +79,12 @@ const Equalizer = ({
 
   return (
     <div className={style.equalizer}>
-      <div className={style.content}>
+      {locked && (
+        <p role="status" className={style.notice}>
+          {t('engine.bitPerfectLocked')}
+        </p>
+      )}
+      <div className={style.content} inert={locked}>
         <div className={style.presets} role="group" aria-label={t('equalizer.presets')}>
           {equalizerPresets.map(({ id, gains: presetGains }) => (
             <button

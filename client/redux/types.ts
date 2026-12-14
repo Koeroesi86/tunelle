@@ -87,6 +87,8 @@ export interface UiState extends PersistedSettings {
   outputDevices: OutputDevice[];
   /** Whether the native engine plays in place of Web Audio, which is experimental. See docs/app/native-engine.md */
   nativeEngine: boolean;
+  /** The native engine plays without equalizer, normalization gain and software volume */
+  bitPerfect: boolean;
   /** The playlist the playlist tab shows */
   playlistId: number | null;
   scanningFolder: string | null;
@@ -142,6 +144,7 @@ export type AppAction =
   | EmptyAction<'TOGGLE_DESKTOP_BLUR'>
   | EmptyAction<'TOGGLE_REDUCE_MOTION'>
   | EmptyAction<'TOGGLE_NATIVE_ENGINE'>
+  | EmptyAction<'TOGGLE_BIT_PERFECT'>
   | EmptyAction<'CLEAR_PLAYED'>
   | EmptyAction<'POP_PLAYED'>
   | EmptyAction<'LOAD_RADIO_TAGS'>

@@ -5,12 +5,24 @@ import NativeEngine from './NativeEngine';
 describe('NativeEngine', () => {
   it('asks to play with the engine, and shows that it does', () => {
     const toggle = vi.fn();
-    render(<NativeEngine enabled toggle={toggle} />);
+    render(<NativeEngine enabled toggle={toggle} bitPerfect={false} toggleBitPerfect={vi.fn()} />);
     const control = screen.getByRole('switch', { name: 'Native audio engine (experimental)' });
 
     fireEvent.click(control);
 
     expect(control.getAttribute('aria-checked')).toBe('true');
     expect(toggle).toHaveBeenCalledOnce();
+  });
+
+  it('offers bit-perfect output only with the engine on', () => {
+    const toggleBitPerfect = vi.fn();
+    const props = { toggle: vi.fn(), bitPerfect: false, toggleBitPerfect };
+    const { rerender } = render(<NativeEngine enabled={false} {...props} />);
+    expect(screen.queryByRole('switch', { name: 'Bit-perfect output' })).toBeNull();
+
+    rerender(<NativeEngine enabled {...props} />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Bit-perfect output' }));
+
+    expect(toggleBitPerfect).toHaveBeenCalledOnce();
   });
 });

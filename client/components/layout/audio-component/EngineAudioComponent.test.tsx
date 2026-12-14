@@ -29,6 +29,7 @@ const setup = (props: Partial<Parameters<typeof EngineAudioComponent>[0]> = {}) 
     currentSong: track('/a.flac'),
     isPlaying: true,
     volume: 0.5,
+    bitPerfect: false,
     equalizer: [3],
     normalization: 'track' as const,
     upNext: null as Track | null,
@@ -60,6 +61,35 @@ describe('EngineAudioComponent', () => {
       { cmd: 'equalizer', bands: expect.arrayContaining([{ type: 'lowshelf', frequency: 70, gain: 3 }]) },
       { cmd: 'seek', seconds: 7 },
     ]);
+  });
+
+  it('sends full volume, no gain and a flat equalizer while bit-perfect, and the stored ones after it', async () => {
+    const loud = { ...track('/a.flac'), trackGain: -6 } as Track;
+    const next = { ...track('/b.flac'), trackGain: -6 } as Track;
+    const flatBands = expect.arrayContaining([{ type: 'lowshelf', frequency: 70, gain: 0 }]);
+    const { update } = setup({ currentSong: loud, upNext: next, bitPerfect: true });
+
+    expect(sent()).toContainEqual({ cmd: 'volume', value: 1 });
+    expect(sent()).toContainEqual({ cmd: 'gain', value: 1 });
+    expect(sent()).toContainEqual({ cmd: 'equalizer', bands: flatBands });
+    expect(sent()).toContainEqual({ cmd: 'queue', path: '/b.flac', gain: 1 });
+    send.mockClear();
+    update({ currentSong: loud, upNext: next, bitPerfect: true, volume: 0.2 });
+    expect(sent()).toEqual([]);
+
+    update({ currentSong: loud, upNext: next, bitPerfect: false });
+
+    expect(sent()).toContainEqual({ cmd: 'volume', value: 0.5 });
+    expect(sent()).toContainEqual({ cmd: 'gain', value: 10 ** (-6 / 20) });
+    expect(sent()).toContainEqual({ cmd: 'equalizer', bands: expect.arrayContaining([{ type: 'lowshelf', frequency: 70, gain: 3 }]) });
+    expect(sent()).toContainEqual({ cmd: 'queue', path: '/b.flac', gain: 10 ** (-6 / 20) });
+    send.mockClear();
+    update({ currentSong: loud, upNext: next, bitPerfect: true });
+
+    expect(sent()).toContainEqual({ cmd: 'volume', value: 1 });
+    expect(sent()).toContainEqual({ cmd: 'gain', value: 1 });
+    expect(sent()).toContainEqual({ cmd: 'equalizer', bands: flatBands });
+    expect(sent()).toContainEqual({ cmd: 'queue', path: '/b.flac', gain: 1 });
   });
 
   it('sends play, pause, a seek that is one and the volume', () => {

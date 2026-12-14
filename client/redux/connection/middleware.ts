@@ -210,6 +210,7 @@ const persistedKeys = [
   'normalization',
   'outputDevice',
   'nativeEngine',
+  'bitPerfect',
   'selectedAlbum',
   'maximized',
   'shuffle',
@@ -407,7 +408,9 @@ const handleActions = actionMiddleware((store) => [
   }),
   onAction('SET_NORMALIZATION', ({ payload }) => saveSettings({ ...store.getState().uiState, normalization: payload.mode })),
   onAction('SET_OUTPUT_DEVICE', ({ payload }) => saveSettings({ ...store.getState().uiState, outputDevice: payload.device })),
-  onAction('TOGGLE_NATIVE_ENGINE', () => saveSettings(store.getState().uiState)),
+  onAction('TOGGLE_NATIVE_ENGINE', () => saveSettings({ ...store.getState().uiState, nativeEngine: !store.getState().uiState.nativeEngine })),
+  // the handlers run before the reducer, so the new value is given
+  onAction('TOGGLE_BIT_PERFECT', () => saveSettings({ ...store.getState().uiState, bitPerfect: !store.getState().uiState.bitPerfect })),
   onAction('SET_LAUNCHER', ({ payload }) => send('SET_LAUNCHER', payload)),
   onAction('SET_REMOTE_HOST', ({ payload }) => send('SET_REMOTE_HOST', payload)),
   onAction('DECIDE_REMOTE_DEVICE', ({ payload }) => send('DECIDE_REMOTE_DEVICE', payload)),

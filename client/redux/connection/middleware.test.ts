@@ -31,6 +31,14 @@ const setup = async (
 };
 
 describe('connection middleware', () => {
+  it('saves bit-perfect output with the settings when it is switched', async () => {
+    const { store, send } = await setup();
+
+    store.dispatch({ type: 'TOGGLE_BIT_PERFECT', payload: {} });
+
+    expect(send).toHaveBeenCalledWith('SAVE_SETTINGS', expect.objectContaining({ bitPerfect: true }));
+  });
+
   it('asks the main process for the state when it starts', async () => {
     const { send } = await setup();
 
