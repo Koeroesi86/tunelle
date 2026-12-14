@@ -12,6 +12,7 @@ mod protocol;
 mod sink;
 mod source;
 mod spectrum;
+mod tail;
 mod wav;
 #[cfg(all(feature = "device", windows))]
 mod wasapi;
@@ -21,6 +22,7 @@ mod wave;
 use player::Player;
 use protocol::{Command, Event};
 use sink::Sink;
+use tail::Tail;
 use wav::WavInfo;
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
@@ -161,6 +163,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
     let mut waiting = false;
     // when the next chunk of `--realtime` is due, so an oversleep is made up. See docs/app/native-engine.md
     let mut due: Option<Instant> = None;
+    let mut tail = Tail::default();
     emit(&Event::Ready);
     loop {
         while let Some((id, offset, bytes)) = player.want() {
@@ -170,7 +173,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
         if !player.playing || waiting {
             due = None;
         }
-        let command = if player.playing && !waiting { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
+        let command = if player.playing && !waiting { receiver.try_recv().ok() } else { tail.wait(&receiver) };
         match command {
             Some(Command::Quit) => break,
             Some(Command::Load { path, id, size, next: Some(next) }) => {
@@ -179,6 +182,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 }
             }
             Some(Command::Load { path, id, size, next: None }) => {
+                tail.cancel();
                 sink.discard();
                 sink.pause();
                 match id {
@@ -199,18 +203,23 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 _ => {}
             },
             Some(Command::Play) if player.loaded() => {
-                if let Err(problem) = play(&mut player, sink.as_mut()) {
-                    player.playing = false;
-                    playback_failed(format!("cannot open the device: {problem}"));
+                match play(&mut player, sink.as_mut()) {
+                    Ok(()) => tail.resume(sink.tail()),
+                    Err(problem) => {
+                        player.playing = false;
+                        playback_failed(format!("cannot open the device: {problem}"));
+                    }
                 }
             }
             Some(Command::Play) => error("nothing is loaded"),
             Some(Command::Pause) => {
+                tail.pause();
                 player.playing = false;
                 sink.pause();
                 emit_position(&player);
             }
             Some(Command::Stop) => {
+                tail.cancel();
                 sink.discard();
                 player.stop();
             }
@@ -219,6 +228,8 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Seek { seconds }) => {
                 sink.discard();
                 player.seek(seconds);
+                // a track whose end is still heard plays on from there
+                player.playing |= tail.cancel();
                 emit_position(&player);
             }
             Some(Command::Volume { value }) => player.set_volume(value),
@@ -281,7 +292,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 }
             } else {
                 player.playing = false;
-                emit(&Event::Ended);
+                tail.start(sink.tail());
             }
         } else if since_position >= POSITION_EVERY {
             since_position = 0.0;

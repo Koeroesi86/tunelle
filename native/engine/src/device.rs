@@ -111,6 +111,8 @@ struct Output {
     stream: Box<dyn Playing>,
     format: Format,
     chunks: SyncSender<Chunk>,
+    /// The most samples of one chunk so far
+    longest: usize,
 }
 
 pub struct DeviceSink {
@@ -308,16 +310,17 @@ impl Sink for DeviceSink {
             None => std::env::remove_var("PULSE_PROP"),
         }
         let stream = self.backend.start(format, Queue::new(queue, self.generation.clone()), self.lost.clone())?;
-        self.output = Some(Output { stream, format, chunks });
+        self.output = Some(Output { stream, format, chunks, longest: 0 });
         Ok((sample_rate, channels))
     }
 
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
-        let output = self.output.as_ref().ok_or_else(|| failed("the device is not open"))?;
+        let output = self.output.as_mut().ok_or_else(|| failed("the device is not open"))?;
+        output.longest = output.longest.max(samples.len());
         let mut chunk = (self.generation.load(Ordering::Acquire), samples);
         // the callback of a lost device takes nothing more, so a full queue is not waited for without looking
         loop {
-            if self.lost() {
+            if self.lost.raised() {
                 return Err(failed("the device is gone"));
             }
             match output.chunks.try_send(chunk) {
@@ -339,6 +342,13 @@ impl Sink for DeviceSink {
         if let Some(output) = &self.output {
             output.stream.play();
         }
+    }
+
+    /// A full queue and the chunk the stream holds, then the buffer of the device
+    fn tail(&self) -> Duration {
+        let Some(Output { format: (rate, channels, _), longest, .. }) = &self.output else { return Duration::ZERO };
+        let queued = (QUEUED_CHUNKS + 1) * longest / usize::from(*channels);
+        TAIL + Duration::from_secs_f64(queued as f64 / f64::from(*rate))
     }
 
     fn discard(&mut self) {
@@ -384,6 +394,35 @@ impl Drop for DeviceSink {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Silent;
+
+    impl Playing for Silent {
+        fn play(&self) {}
+        fn pause(&self) {}
+    }
+
+    impl Backend for Silent {
+        fn format(&self, rate: u32, channels: u16, _bits: u16) -> io::Result<Format> {
+            Ok((rate, channels, SampleFormat::F32))
+        }
+
+        fn start(&self, _format: Format, _queue: Queue, _lost: Lost) -> io::Result<Box<dyn Playing>> {
+            Ok(Box::new(Silent))
+        }
+    }
+
+    #[test]
+    fn hears_the_queued_samples_out_before_the_tail_is_over() {
+        let mut sink =
+            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None };
+        assert_eq!(sink.tail(), Duration::ZERO);
+        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200 };
+        sink.output = Some(queued);
+        assert_eq!(sink.tail(), TAIL + Duration::from_millis(500));
+        // dropping it would wait for a tail that no stream plays
+        sink.output = None;
+    }
 
     #[test]
     fn takes_16_bits_only_for_a_16_bit_file() {
