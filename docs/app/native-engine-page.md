@@ -8,6 +8,12 @@ A part of [native-engine.md](native-engine.md).
 
 It does load, play and pause, seek, volume, the end of a track, a file that does not load and an engine that exits (the next play loads again where it was). It sends the normalization gain and the equalizer, and queues the track that follows, and plays on the chosen [output device](native-engine-device.md). On `advanced` it steps the queue without a load, and drops the seek to 0 that the new track brings, which would rewind it. It was not listened to.
 
+## Failures
+
+A file whose header the engine can not read gives `error` "cannot load {path}: …", which the page handles as `loadFailed`: the next track, or a reconnect for a station. A failure of the output (opening, writing, switching the device, rate matching) or of reading while playing gives `playbackFailed`: the page stops, shows a system notification and does not skip or reconnect, as the next attempt would meet the same device. The next play loads again from the kept position. So that it stays kept, the engine sends no `position` for a `pause` or a `seek` while it has no header of a track.
+
+The engine can outlive the page's player (the setting turned off and on, a window reload) with the device it was told before. The page therefore sends its first choice always, the system default as `device` without an `id`, which a file output takes as no change. A saved device is sent once the list has come.
+
 ## Bit-perfect output
 
 "Bit-perfect output" is a switch under the one of the engine, off by default and shown while the engine is on. It is the `bitPerfect` setting, and counts only with `nativeEngine` on. `EngineAudioComponent` then sends volume 1, gain 1 (also for the queued track) and a flat equalizer, on a load and when the switch changes during playback, and sends the stored values again when it is turned off. The mute, volume slider and full volume button and the equalizer page are disabled meanwhile. The keys, the media controls of the system and the remote control may still change the stored volume, which does not reach the engine. Switching it pauses, so the sound, which leaves at full level even if the volume was muted, starts only on play.

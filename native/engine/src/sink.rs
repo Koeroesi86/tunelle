@@ -20,8 +20,12 @@ pub trait Sink {
         Vec::new()
     }
     /// Plays on another device, which `open` has to be called for again
-    fn select(&mut self, _id: Option<&str>) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "this output has no devices"))
+    fn select(&mut self, id: Option<&str>) -> io::Result<()> {
+        // the default device is what is played on already
+        match id {
+            None => Ok(()),
+            Some(_) => Err(io::Error::new(io::ErrorKind::Unsupported, "this output has no devices")),
+        }
     }
     /// Whether the sound server is asked for the rate of each stream; true when `open` has to be called again for it
     fn match_rate(&mut self, _on: bool) -> bool {

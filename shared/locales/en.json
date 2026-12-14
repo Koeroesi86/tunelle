@@ -175,6 +175,7 @@
   "engine.bitPerfectHint": "Turns off the equalizer, loudness normalization and volume control, so sound leaves at full level: turn the amplifier or speakers down first. It is bit-perfect only on an exclusive output device and at a sample rate the device takes. On macOS the device also has to be set, in Audio MIDI Setup, to at least the bit depth of the file. On Linux with PipeWire it also asks for the hardware to run at the sample rate of the file, so other apps that play at the same time may be resampled.",
   "engine.missing": "Not available: there is no audio engine program here.",
   "engine.bitPerfectLocked": "Off while the output is bit-perfect",
+  "engine.playbackFailed": "Playback stopped",
   "language.title": "Language",
   "language.system": "System default",
   "theme.title": "Theme",

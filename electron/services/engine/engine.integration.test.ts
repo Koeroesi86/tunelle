@@ -57,7 +57,7 @@ const play = async (name: string, commands: Parameters<Engine['send']>[0][], loa
   await vi.waitFor(() => expect(events).toContainEqual({ event: 'ready' }), { timeout: 15000 });
   await load?.(engine);
   commands.forEach((command) => engine.send(command));
-  const finished = () => events.filter((event) => ['advanced', 'ended', 'error'].includes(event.event)).length;
+  const finished = () => events.filter((event) => ['advanced', 'ended', 'error', 'playbackFailed'].includes(event.event)).length;
   await vi.waitFor(() => expect(finished()).toBe(tracks), { timeout: 15000 });
   engine.close();
   await engine.exited;
@@ -148,9 +148,17 @@ describe('the engine', () => {
   });
 
   it('has no devices to list or choose when the output is a file', async () => {
-    const { events } = await play('devices', [{ cmd: 'devices' }, { cmd: 'device' }]);
+    const { events } = await play('devices', [{ cmd: 'devices' }, { cmd: 'device' }, { cmd: 'device', id: 'hw:1' }]);
     expect(events).toContainEqual({ event: 'devices', devices: [] });
-    expect(events).toContainEqual({ event: 'error', message: 'cannot change the device: this output has no devices' });
+    // the default device is taken without a word, so the only failure is that of the named one
+    expect(events.filter(({ event }) => event === 'playbackFailed')).toEqual([
+      { event: 'playbackFailed', message: 'cannot change the device: this output has no devices' },
+    ]);
+  });
+
+  it('tells no position without a track, which would replace the one that the page keeps', async () => {
+    const { events } = await play('nothing', [{ cmd: 'pause' }, { cmd: 'seek', seconds: 12 }, { cmd: 'load', path: path.join(temp, 'missing.wav') }]);
+    expect(events.map(({ event }) => event)).toEqual(['ready', 'error']);
   });
 
   it('says it when a file can not be loaded', async () => {

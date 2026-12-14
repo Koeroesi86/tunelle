@@ -55,6 +55,7 @@ describe('EngineAudioComponent', () => {
 
     expect(sent()).toEqual([
       { cmd: 'devices' },
+      { cmd: 'device' },
       { cmd: 'matchRate', on: false },
       { cmd: 'load', path: '/a.flac', play: false },
       { cmd: 'volume', value: 0.5 },
@@ -75,7 +76,7 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toContainEqual({ cmd: 'equalizer', bands: flatBands });
     expect(sent()).toContainEqual({ cmd: 'queue', path: '/b.flac', gain: 1 });
     // before the load, so the output is opened with it
-    expect(sent().slice(1, 3)).toEqual([
+    expect(sent().slice(2, 4)).toEqual([
       { cmd: 'matchRate', on: true },
       { cmd: 'load', path: '/a.flac', play: true },
     ]);
@@ -215,6 +216,101 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toEqual([{ cmd: 'device', id: 'hw:1' }, { cmd: 'device' }]);
   });
 
+  it('sends the system default once the list arrives, also with nothing to load', () => {
+    const { update } = setup({ currentSong: null });
+    expect(sent()).toEqual([{ cmd: 'devices' }, { cmd: 'stop' }]);
+    send.mockClear();
+
+    update({ currentSong: null, devices: [dac] });
+
+    expect(sent()).toEqual([{ cmd: 'device' }]);
+  });
+
+  it('does not choose the default while the saved device waits for the list', () => {
+    const { update } = setup({ outputDevice: dac });
+    expect(sent().map(({ cmd }) => cmd)).not.toContain('device');
+    send.mockClear();
+
+    update({ outputDevice: dac, devices: [dac] });
+
+    expect(sent()).toEqual([{ cmd: 'device', id: 'hw:1' }]);
+  });
+
+  it('sends the system default again to an engine that was started anew', () => {
+    const { update } = setup();
+    emit({ event: 'exited' });
+    update({ isPlaying: false });
+    send.mockClear();
+
+    update({ isPlaying: true });
+
+    expect(sent()[0]).toEqual({ cmd: 'device' });
+  });
+
+  it('stops on a failed output, says it, and loads again where it was on the next play', () => {
+    const notification = vi.fn();
+    vi.stubGlobal('Notification', notification);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { stopPlaying, trackEnded, update } = setup();
+    emit({ event: 'position', seconds: 12 });
+
+    emit({ event: 'playbackFailed', message: 'cannot write: busy' });
+    update({ isPlaying: false });
+    send.mockClear();
+    update({ isPlaying: true });
+
+    expect(stopPlaying).toHaveBeenCalledOnce();
+    expect(trackEnded).not.toHaveBeenCalled();
+    expect(transport.failed).toHaveBeenCalledOnce();
+    expect(notification).toHaveBeenCalledExactlyOnceWith('Playback stopped', { body: 'cannot write: busy' });
+    expect(console.warn).toHaveBeenCalledWith('engine:', 'cannot write: busy');
+    expect(sent()).toContainEqual({ cmd: 'load', path: '/a.flac', play: true });
+    expect(sent()).toContainEqual({ cmd: 'seek', seconds: 12 });
+  });
+
+  it('starts the track that took over from its start when the output fails on it', () => {
+    vi.stubGlobal('Notification', vi.fn());
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { update } = setup({ upNext: track('/b.flac') });
+    emit({ event: 'position', seconds: 200 });
+
+    emit({ event: 'advanced', path: '/b.flac' });
+    emit({ event: 'playbackFailed', message: 'cannot open the device: busy' });
+    update({ currentSong: track('/b.flac'), isPlaying: false });
+    send.mockClear();
+    update({ currentSong: track('/b.flac'), isPlaying: true });
+
+    expect(sent()).toContainEqual({ cmd: 'load', path: '/b.flac', play: true });
+    expect(sent().map(({ cmd }) => cmd)).not.toContain('seek');
+  });
+
+  it('does not reconnect a station after the output failed', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('Notification', vi.fn());
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { stopPlaying } = setup({ currentSong: track('radio:96062a9b-0601-11e8-ae97-52543be04c81') });
+    emit({ event: 'ended' });
+    send.mockClear();
+
+    emit({ event: 'playbackFailed', message: 'cannot open the device: busy' });
+    act(() => vi.advanceTimersByTime(60_000));
+
+    expect(sent()).toEqual([]);
+    expect(stopPlaying).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('passes over a file whose header can not be loaded', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { trackEnded } = setup();
+
+    emit({ event: 'error', message: 'cannot load /other.flac: no header' });
+    emit({ event: 'error', message: 'cannot load /a.flac: no header' });
+
+    expect(trackEnded).toHaveBeenCalledOnce();
+    expect(transport.failed).toHaveBeenCalledOnce();
+  });
+
   it('asks for the list when the device is gone, and stops', () => {
     const { stopPlaying } = setup();
     send.mockClear();
@@ -248,7 +344,7 @@ describe('EngineAudioComponent', () => {
     update({ isPlaying: true });
     update({ isPlaying: false });
 
-    expect(sent().map(({ cmd }) => cmd)).toEqual(['devices', 'stop', 'matchRate', 'load', 'volume', 'gain', 'equalizer', 'stop']);
+    expect(sent().map(({ cmd }) => cmd)).toEqual(['devices', 'stop', 'device', 'matchRate', 'load', 'volume', 'gain', 'equalizer', 'stop']);
   });
 
   it('sends the gain of the loudness and the equalizer as they change', async () => {
