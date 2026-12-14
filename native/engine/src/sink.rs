@@ -2,6 +2,7 @@
 use crate::protocol::DeviceInfo;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
+use std::time::Duration;
 
 pub trait Sink {
     /// Called for each file that is loaded, before its first samples: the rate and channel count that `write` takes for it
@@ -13,6 +14,10 @@ pub trait Sink {
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()>;
     fn pause(&mut self) {}
     fn resume(&mut self) {}
+    /// How long the samples that were taken go on being heard
+    fn tail(&self) -> Duration {
+        Duration::ZERO
+    }
     /// Drops the samples that were taken and not played yet
     fn discard(&mut self) {}
     /// The devices that `select` takes
