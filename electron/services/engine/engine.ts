@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { existsSync } from 'fs';
 import { join } from 'path';
 import { createInterface } from 'readline';
 import { engineCommandSchema, engineDataSchema, engineEventSchema } from '@shared/schemas/engine';
@@ -40,6 +41,9 @@ const parseEvent = (line: string): EngineEvent | undefined => {
 /** Where the engine is: `TUNELLE_ENGINE` in the tests and in development, the resources of the package otherwise. See docs/app/native-engine.md */
 const enginePath = () =>
   process.env.TUNELLE_ENGINE ?? join(process.resourcesPath, 'engine', process.platform === 'win32' ? 'tunelle-engine.exe' : 'tunelle-engine');
+
+/** Tells the preload script (`electronAPI.engineMissing`) through this argument that there is no binary to start */
+export const getEngineArguments = () => (existsSync(enginePath()) ? [] : ['--engine-missing']);
 
 /** Starts the engine in a process of its own, so a failure of the driver of a device does not reach the window. It plays to the default device; `TUNELLE_ENGINE_OUTPUT=file:<path>` writes the samples to that file. */
 export const startEngine = (): Engine => {

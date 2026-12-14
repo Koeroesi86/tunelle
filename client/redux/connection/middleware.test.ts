@@ -18,7 +18,7 @@ const setup = async (
     on,
     resolveUrl: (route: string) => `tunelle://app${route}`,
     pathForFile: () => '',
-    capabilities: { blur: false, opaque: false, mpris: false, engineControls: false },
+    capabilities: { blur: false, opaque: false, mpris: false, engineControls: false, engineMissing: false },
   });
 
   const { default: reducers } = await import('../reducers');

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter, PassThrough } from 'stream';
 import { spawn } from 'child_process';
+import { existsSync } from 'fs';
 import { logError } from '../../utils/log-error';
-import { startEngine } from './engine';
+import { getEngineArguments, startEngine } from './engine';
 
 vi.mock('child_process');
+vi.mock('fs');
 vi.mock('../../utils/log-error');
 
 const fakeChild = () => {
@@ -15,6 +17,19 @@ const fakeChild = () => {
   vi.mocked(spawn).mockReturnValue(Object.assign(child));
   return { child, written };
 };
+
+describe('getEngineArguments', () => {
+  it.each([
+    [true, []],
+    [false, ['--engine-missing']],
+  ])('looks for the binary: there %s gives %j', (there, expected) => {
+    vi.stubEnv('TUNELLE_ENGINE', '/engine/tunelle-engine');
+    vi.mocked(existsSync).mockReturnValue(there);
+
+    expect(getEngineArguments()).toEqual(expected);
+    expect(existsSync).toHaveBeenLastCalledWith('/engine/tunelle-engine');
+  });
+});
 
 describe('startEngine', () => {
   beforeEach(() => {

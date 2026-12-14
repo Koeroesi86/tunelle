@@ -5,10 +5,11 @@ import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { Audio } from '../../../audio/context';
 import Equalizer from '../../../components/pages/equalizer/Equalizer';
+import { playsWithEngine } from '../../../audio/native-engine';
 
 const mapState = (state: RootState) => ({
   gains: state.uiState.equalizer,
-  locked: state.uiState.nativeEngine && state.uiState.bitPerfect,
+  locked: playsWithEngine(state.uiState.nativeEngine) && state.uiState.bitPerfect,
   showFaders: state.uiState.showFaders,
 });
 

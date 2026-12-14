@@ -43,7 +43,15 @@ The unit test compares with samples that an `OfflineAudioContext` of the app's E
 
 ## Running it
 
-`npm run dev` builds the engine (release, with the device output) and sets `TUNELLE_ENGINE`, unless it is set; without `cargo` it warns and the app runs without the engine.
+`npm run dev` builds the engine (release, with the device output) and sets `TUNELLE_ENGINE`, unless it is set; when the build fails it warns and the app runs without the engine. `cargo` of `~/.cargo/bin` is used when none is on `PATH`. `npm start` does not build: it takes the release binary when `native/engine/target/release` has one.
+
+Without a binary (`TUNELLE_ENGINE` or the one of the package) the app plays with Web Audio and the switch in the settings is disabled; the stored setting stays. The main process looks when it opens the window, and tells the page with `--engine-missing`.
+
+### `npm run dev` warns that the engine was not built
+
+- **Symptom:** `rust-lld: unable to find library -lasound`. Before the fallback above, playback failed with `spawn .../resources/engine/tunelle-engine ENOENT`.
+- **Cause:** the ALSA headers are missing. Install `alsa-lib-devel` (Fedora) or `libasound2-dev` (Debian, Ubuntu).
+- **Still failing after that:** `native/engine/target` can be shared between an IDE in a Flatpak sandbox and the host, and keeps the link paths of `alsa-sys` of the other one. Run `cargo clean --manifest-path native/engine/Cargo.toml`.
 
 `TUNELLE_ENGINE=<path of the binary>` (`native/engine/target/debug/tunelle-engine` after `cargo build`; a package has it in `resources/engine/`), `TUNELLE_ENGINE_OUTPUT=file:<path>` for the samples and `TUNELLE_ENGINE_REALTIME=1` to render as fast as a device would take the samples (without it the file is written at once). The engine paces this against a running deadline, not with one sleep per chunk: the macOS CI runner oversleeps a 23 ms sleep to about 74 ms, which played at 0.3 times real time, so the end of a broken station came after the 30 s of the end to end test and it looked like a missing reconnect. To check, compare the growth of the output file with the clock (352,800 bytes a second at 44.1 kHz). `engine.integration.test.ts` builds the binary with `cargo build` and checks the bytes of a 24 bit file, a seek and the volume.
 

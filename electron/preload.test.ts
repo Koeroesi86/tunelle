@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const handlers = new Map<string, (event: unknown, payload: unknown) => void>();
 const send = vi.fn();
+const exposeInMainWorld = vi.hoisted(() => vi.fn());
 
 vi.mock('electron', () => ({
-  contextBridge: { exposeInMainWorld: vi.fn() },
+  contextBridge: { exposeInMainWorld },
   ipcRenderer: { send, on: (channel: string, handler: (event: unknown, payload: unknown) => void) => handlers.set(channel, handler) },
   webUtils: { getPathForFile: vi.fn() },
 }));
@@ -73,5 +74,18 @@ describe('preload splash', () => {
       emit('SPLASH_PROGRESS', { text: 'late', percent: 1 });
       emit('SPLASH_QUESTION', { text: 'late', download: 'a', notNow: 'b' });
     }).not.toThrow();
+  });
+});
+
+describe('preload capabilities', () => {
+  it.each([
+    [['--engine-missing'], true],
+    [[], false],
+  ])('with the arguments %j says that the engine is missing: %s', async (args, engineMissing) => {
+    vi.spyOn(process, 'argv', 'get').mockReturnValue(args);
+    vi.resetModules();
+    await import('./preload');
+
+    expect(exposeInMainWorld).toHaveBeenLastCalledWith('electronAPI', expect.objectContaining({ engineMissing }));
   });
 });
