@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getBackend } from '../../../backend/backend';
+import { hasDesktopControls } from './desktop-controls';
 
 interface MediaSessionInfo {
   title: string;
@@ -9,9 +9,20 @@ interface MediaSessionInfo {
 }
 
 /** Tells the OS media controls what plays */
-export const useMediaSession = (info: MediaSessionInfo | undefined) => {
+export const useMediaSession = (info: MediaSessionInfo | undefined, nativeEngine: boolean) => {
+  const desktop = hasDesktopControls(nativeEngine);
+
+  // what the page showed goes away when the main process takes over
   useEffect(() => {
-    if (getBackend().capabilities.mpris || !('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+    if (desktop || !('mediaSession' in navigator)) return;
+
+    return () => {
+      navigator.mediaSession.metadata = null;
+    };
+  }, [desktop]);
+
+  useEffect(() => {
+    if (desktop || !('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
 
     if (!info) {
       navigator.mediaSession.metadata = null;
@@ -44,7 +55,7 @@ export const useMediaSession = (info: MediaSessionInfo | undefined) => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [info?.title, info?.artist, info?.album, info?.cover]);
+  }, [desktop, info?.title, info?.artist, info?.album, info?.cover]);
 };
 
 interface MediaSessionActions {
@@ -55,9 +66,11 @@ interface MediaSessionActions {
 }
 
 /** Lets the media keys and the OS media controls drive the player, as without a handler they have nothing to call */
-export const useMediaSessionActions = ({ play, pause, previousSong, nextSong }: MediaSessionActions) => {
+export const useMediaSessionActions = ({ play, pause, previousSong, nextSong }: MediaSessionActions, nativeEngine: boolean) => {
+  const desktop = hasDesktopControls(nativeEngine);
+
   useEffect(() => {
-    if (getBackend().capabilities.mpris || !('mediaSession' in navigator)) return;
+    if (desktop || !('mediaSession' in navigator)) return;
 
     const handlers: [MediaSessionAction, () => void][] = [
       ['play', play],
@@ -68,5 +81,5 @@ export const useMediaSessionActions = ({ play, pause, previousSong, nextSong }: 
     handlers.forEach(([action, handler]) => navigator.mediaSession.setActionHandler(action, handler));
 
     return () => handlers.forEach(([action]) => navigator.mediaSession.setActionHandler(action, null));
-  }, [play, pause, previousSong, nextSong]);
+  }, [desktop, play, pause, previousSong, nextSong]);
 };

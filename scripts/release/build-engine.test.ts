@@ -17,13 +17,16 @@ describe('buildEngine', () => {
             ],
           })
         : '') as never);
-    vi.spyOn(fs, 'readdirSync').mockReturnValue(['Cargo.toml', 'LICENSE'] as never);
-    vi.spyOn(fs, 'readFileSync').mockReturnValue('the license text\n');
+    vi.spyOn(fs, 'readdirSync').mockImplementation(((folder: string) => ['Cargo.toml', folder.includes('native') ? 'NOTICE' : 'LICENSE']) as never);
+    vi.spyOn(fs, 'readFileSync').mockImplementation(((path: string) => (path.endsWith('NOTICE') ? 'the adapted code\n' : 'the license text\n')) as never);
     const write = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => undefined);
 
     buildEngine();
 
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['build', '--release', '--locked', 'device']));
-    expect(write).toHaveBeenCalledWith(expect.stringContaining('THIRD-PARTY-LICENSES.txt'), '## cpal 0.18.2 (Apache-2.0)\n\nthe license text\n');
+    expect(write).toHaveBeenCalledWith(
+      expect.stringContaining('THIRD-PARTY-LICENSES.txt'),
+      '## cpal 0.18.2 (Apache-2.0)\n\nthe license text\n\nthe adapted code\n'
+    );
   });
 });

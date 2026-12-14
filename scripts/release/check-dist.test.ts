@@ -68,6 +68,11 @@ describe('check-dist', () => {
     put(join(resources, 'engine', 'THIRD-PARTY-LICENSES.txt'));
   };
 
+  const controls = (resources: string) => {
+    put(join(resources, 'media-controls', 'media-controls.node'));
+    put(join(resources, 'media-controls', 'THIRD-PARTY-LICENSES.txt'));
+  };
+
   /** A package that has everything: the archive, the ffmpeg with its notices, the update metadata and the AppImage that it lists */
   const complete = () => {
     put(archive());
@@ -321,11 +326,36 @@ describe('check-dist', () => {
   });
 
   describe('on other systems', () => {
+    // a returned mock would run as the teardown of the test
+    beforeEach(() => {
+      vi.spyOn(process, 'dlopen').mockImplementation(() => undefined);
+    });
+
+    it('wants the media controls with their licenses, and that they load', async () => {
+      system('darwin', 'arm64');
+      const folder = at('dist', 'mac-arm64', 'Tunelle.app', 'Contents', 'Resources', 'media-controls');
+      put(at('dist', 'mac-arm64', 'Tunelle.app', 'Contents', 'Resources', 'app.asar'));
+      await check();
+
+      expect(errors).toContain(`missing: ${join(folder, 'media-controls.node')}`);
+      expect(errors).toContain(`missing: ${join(folder, 'THIRD-PARTY-LICENSES.txt')}`);
+
+      put(join(folder, 'media-controls.node'));
+      errors.length = 0;
+      vi.mocked(process.dlopen).mockImplementation(() => {
+        throw new Error('wrong architecture');
+      });
+      await check();
+
+      expect(errors).toContain('the packaged media controls do not load: wrong architecture');
+    });
+
     it('wants the app-update.yml of the packaged app on macOS', async () => {
       system('darwin', 'arm64');
       const resources = at('dist', 'mac-arm64', 'Tunelle.app', 'Contents', 'Resources');
       put(join(resources, 'app.asar'));
       engine(resources);
+      controls(resources);
       put(join(resources, 'ffmpeg', 'ffmpeg'));
       put(join(resources, 'ffmpeg', 'ffprobe'));
       put(join(resources, 'ffmpeg', 'NOTICE.txt'));
@@ -343,6 +373,7 @@ describe('check-dist', () => {
       put(join(resources, 'app.asar'));
       put(join(resources, 'app-update.yml'));
       engine(resources, 'tunelle-engine.exe');
+      controls(resources);
       put(join(resources, 'ffmpeg', 'ffmpeg.exe'));
       put(join(resources, 'ffmpeg', 'ffprobe.exe'));
       put(join(resources, 'ffmpeg', 'NOTICE.txt'));

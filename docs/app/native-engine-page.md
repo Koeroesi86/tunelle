@@ -10,9 +10,7 @@ It does load, play and pause, seek, volume, the end of a track, a file that does
 
 ## Media controls
 
-On Linux the MPRIS service ([mpris.md](mpris.md)) is fed by the state of the page, so the engine changes nothing. On macOS and Windows `navigator.mediaSession` shows controls only for a media element that plays: `use-silent-media-session.ts` plays a silent WAV in a loop while the engine plays, and gives the position of the engine to `setPositionState`. The metadata and the play, pause, previous and next keys are those of `use-media-session.ts`. Seeking from the controls of the system moves the silent element only.
-
-SMTC and `MPNowPlayingInfoCenter` of our own would need a native addon, as Electron has no API for them and the engine is a process without a window. The silent element holds an output stream of Chromium on the default device, which has to be solved before exclusive mode. Nothing of this was tried on macOS or Windows.
+On Linux the MPRIS service ([mpris.md](mpris.md)) is fed by the state of the page, so the engine changes nothing. On macOS and Windows the main process shows them while the engine is on, see [native-media-controls.md](native-media-controls.md).
 
 ## Spectrum
 

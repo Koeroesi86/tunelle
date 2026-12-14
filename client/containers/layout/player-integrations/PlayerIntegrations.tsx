@@ -17,6 +17,7 @@ interface PlayerIntegrationsProps {
   isPlaying: boolean;
   currentTime: number;
   volume: number;
+  nativeEngine: boolean;
   play: () => void;
   pause: () => void;
   setCurrentTime: (currentTime: number) => void;
@@ -34,6 +35,7 @@ const PlayerIntegrations = ({
   isPlaying,
   currentTime,
   volume,
+  nativeEngine,
   play,
   pause,
   setCurrentTime,
@@ -47,13 +49,14 @@ const PlayerIntegrations = ({
   // a station, a track of another host and a track of a server of the user are not files of this library, so a listener is not given a path to ask for
   const hostedFile = shown !== undefined && !radioUuidOf(shown.track.path) && !isRemoteTrack(shown.track.path) && !isSourcePath(shown.track.path);
 
-  useMediaSession(shown && { title: shown.track.title, artist: shown.track.artist, album: shown.track.album, cover });
-  useMediaSessionActions({ play, pause, previousSong, nextSong });
-  useMprisCommands({ play, pause, isPlaying, previousSong, nextSong, setCurrentTime });
-  useMpris(shown && { title: shown.track.title, artist: shown.track.artist, album: shown.track.album, cover, duration }, {
-    isPlaying,
-    currentTime,
-  });
+  useMediaSession(shown && { title: shown.track.title, artist: shown.track.artist, album: shown.track.album, cover }, nativeEngine);
+  useMediaSessionActions({ play, pause, previousSong, nextSong }, nativeEngine);
+  useMprisCommands({ play, pause, isPlaying, previousSong, nextSong, setCurrentTime }, nativeEngine);
+  useMpris(
+    shown && { title: shown.track.title, artist: shown.track.artist, album: shown.track.album, cover, duration },
+    { isPlaying, currentTime },
+    nativeEngine
+  );
   useRemoteHost(
     shown && {
       title: shown.track.title,

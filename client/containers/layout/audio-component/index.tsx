@@ -7,7 +7,6 @@ import { fetchTrackFormat } from '../../../services/library-api';
 import AudioComponent from '../../../components/layout/audio-component/AudioComponent';
 import type { OutputDevice } from '../../../audio/output-device';
 import EngineAudioComponent from '../../../components/layout/audio-component/EngineAudioComponent';
-import { getBackend } from '../../../backend/backend';
 import { listenToEngine, sendEngineCommand } from '../../../audio/engine';
 import { Audio } from '../../../audio/context';
 
@@ -50,13 +49,7 @@ const ContextualAudioComponent = ({ nativeEngine, ...props }: ConnectedProps<typ
       setTransport,
     }) =>
       nativeEngine ? (
-        <EngineAudioComponent
-          {...props}
-          silentElement={!getBackend().capabilities.mpris}
-          send={sendEngineCommand}
-          listen={listenToEngine}
-          setTransport={setTransport}
-        />
+        <EngineAudioComponent {...props} send={sendEngineCommand} listen={listenToEngine} setTransport={setTransport} />
       ) : (
         <AudioComponent
           {...props}

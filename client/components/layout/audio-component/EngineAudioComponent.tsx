@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { Track } from '@shared/types/library';
 import type { LoudnessProgress } from '@shared/types/loudness';
 import type { EnginePlayerCommand, EnginePlayerEvent } from '@shared/schemas/engine';
-import { useSilentMediaSession } from '../../../hooks/use-silent-media-session';
 import { useLatest } from '../../../hooks/use-latest';
 import { useUpdateEffect } from '../../../hooks/use-update-effect';
 import { radioUuidOf } from '../../../domain/radio-track';
@@ -32,8 +31,6 @@ interface EngineAudioComponentProps {
   /** The output devices of the engine, empty until it has said them */
   devices: OutputDevice[];
   setOutputDevices: (devices: OutputDevice[]) => void;
-  /** The media controls of the system need a media element to play, so not where the app has a service of its own */
-  silentElement: boolean;
   /** The track that follows the current one, which the engine takes over to without a gap */
   upNext: Track | null;
   readFormat: ReadFormat;
@@ -74,7 +71,6 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const attempts = useRef(0);
   const playingSince = useRef<number | undefined>(undefined);
-  const mediaSession = useSilentMediaSession(isPlaying, props.silentElement);
   const [spectrum] = useState(() => createEngineSpectrum(() => send({ cmd: 'spectrum' })));
   const isRadio = () => radioUuidOf(latest.current.currentSong?.path ?? '') !== undefined;
 
@@ -157,7 +153,6 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const handlePosition = (seconds: number) => {
     position.current = seconds;
     notify.current?.time(seconds);
-    mediaSession.position(seconds);
     if (isRadio()) playingSince.current ??= Date.now();
     else attempts.current = 0;
     if (isRadio() || Math.floor(seconds) === keptSecond.current) return;
@@ -203,7 +198,6 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const handleEvent = (event: EnginePlayerEvent) => {
     switch (event.event) {
       case 'loaded':
-        mediaSession.loaded(event.duration);
         skipped.current = 0;
         return;
       case 'position':

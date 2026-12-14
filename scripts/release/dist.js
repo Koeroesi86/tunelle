@@ -4,6 +4,7 @@ const rimraf = require('rimraf')
 const fs = require('fs')
 const cache = require('../tooling/config/cache')
 const { buildEngine } = require('./build-engine')
+const { buildMediaControls } = require('./build-media-controls')
 const { buildsAppImage, builtFfmpeg, linuxBuilds } = require('./dist-layout')
 const { embedUpdateInformation, updateInformation } = require('./appimage-update-info')
 
@@ -30,6 +31,7 @@ if (!fs.existsSync(resolve(cwd, builtFfmpeg(process.platform)))) {
 }
 
 buildEngine()
+if (!isLinux) buildMediaControls()
 
 const distPath = resolve(cwd, './dist')
 if (fs.existsSync(distPath)) {

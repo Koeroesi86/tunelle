@@ -46,6 +46,13 @@ describe('ffmpeg', () => {
     ]);
   });
 
+  it.each(['mac', 'win'])('copies the media controls and the licenses of their crates into the package of %s only', (platform) => {
+    expect(build[platform].extraResources).toEqual([
+      { from: 'native/media-controls/target/release', to: 'media-controls', filter: ['media-controls.node', 'THIRD-PARTY-LICENSES.txt'] },
+    ]);
+    expect(build.linux.extraResources).toBeUndefined();
+  });
+
   it('has the notice name the pinned source and the license file is the LGPL', () => {
     const source = JSON.parse(readFileSync(new URL('../ffmpeg/ffmpeg-source.json', import.meta.url), 'utf8'));
     const notice = readFileSync(new URL('../../packaging/ffmpeg/NOTICE.txt', import.meta.url), 'utf8');

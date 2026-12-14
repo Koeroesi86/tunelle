@@ -16,7 +16,7 @@ describe('useFfmpegStatus', () => {
       on: (_channel, listener) => void heard.push(listener as (payload: unknown) => void),
       resolveUrl: (route) => route,
       pathForFile: () => '',
-      capabilities: { blur: false, opaque: false, mpris: false },
+      capabilities: { blur: false, opaque: false, mpris: false, engineControls: false },
     });
   });
 

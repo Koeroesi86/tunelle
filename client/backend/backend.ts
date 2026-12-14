@@ -13,6 +13,8 @@ export interface Backend {
     opaque: boolean;
     /** The host shows the player in the media controls of the desktop, so the page does not use navigator.mediaSession */
     mpris: boolean;
+    /** The same on macOS and Windows while the native engine plays */
+    engineControls: boolean;
   };
 }
 
@@ -22,7 +24,7 @@ const detachedBackend: Backend = {
   on: () => undefined,
   resolveUrl: (route) => `tunelle://app${route}`,
   pathForFile: () => '',
-  capabilities: { blur: false, opaque: false, mpris: false },
+  capabilities: { blur: false, opaque: false, mpris: false, engineControls: false },
 };
 
 let current: Backend = detachedBackend;
