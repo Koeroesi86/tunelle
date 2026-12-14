@@ -41,6 +41,19 @@ describe('OutputDevice', () => {
     expect(screen.getByText(/not connected/)).toBeTruthy();
   });
 
+  it('says that a saved exclusive device is not available, and does not take the shared one of the same name', () => {
+    render(<OutputDevice device={{ id: 'exclusive:wasapi:a1', label: 'USB DAC' }} devices={[dac]} setDevice={vi.fn()} />);
+
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('');
+    expect(screen.getByText(/exclusive device is not available/)).toBeTruthy();
+  });
+
+  it('marks the entries the engine holds for itself as exclusive', () => {
+    render(<OutputDevice devices={[dac, { id: 'exclusive:wasapi:a1', label: 'USB DAC' }]} setDevice={vi.fn()} />);
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['System default', 'USB DAC', 'USB DAC (exclusive)']);
+  });
+
   it('marks the direct ALSA devices as exclusive, and says which to choose', () => {
     const direct = { id: 'alsa:hw:CARD=3,DEV=0', label: 'Analog' };
     const converting = { id: 'alsa:plughw:CARD=3,DEV=0', label: 'Analog' };

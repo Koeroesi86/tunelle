@@ -21,6 +21,24 @@ describe('resolveOutputId', () => {
     expect(resolveOutputId(dac, [speakers])).toBe('');
   });
 
+  it.each([
+    ['an exclusive', 'exclusive:wasapi:old', ['wasapi:new', 'exclusive:wasapi:new'], 'exclusive:wasapi:new'],
+    ['a shared', 'wasapi:old', ['exclusive:wasapi:new', 'wasapi:new'], 'wasapi:new'],
+    ['an ALSA hw:', 'alsa:hw:CARD=1,DEV=0', ['alsa:plughw:CARD=2,DEV=0', 'alsa:hw:CARD=2,DEV=0'], 'alsa:hw:CARD=2,DEV=0'],
+  ])('finds %s device by its name only among its own kind', (_kind, old, ids, expected) => {
+    const devices = ids.map((id) => ({ id, label: 'DAC' }));
+
+    expect(resolveOutputId({ id: old, label: 'DAC' }, devices)).toBe(expected);
+  });
+
+  it('never plays a saved exclusive device on the shared one of the same name, or the other way round', () => {
+    const shared = { id: 'coreaudio:x', label: 'DAC' };
+    const exclusive = { id: 'exclusive:coreaudio:x', label: 'DAC' };
+
+    expect(resolveOutputId(exclusive, [shared])).toBe('');
+    expect(resolveOutputId(shared, [exclusive])).toBe('');
+  });
+
   it('does not match devices by an empty name', () => {
     expect(resolveOutputId({ id: 'old', label: '' }, [{ id: 'x', label: '' }])).toBe('');
   });

@@ -4,6 +4,8 @@
 mod convert;
 #[cfg(feature = "device")]
 mod device;
+#[cfg(all(feature = "device", target_os = "macos"))]
+mod hog;
 mod effects;
 mod player;
 mod protocol;
@@ -11,6 +13,10 @@ mod sink;
 mod source;
 mod spectrum;
 mod wav;
+#[cfg(all(feature = "device", windows))]
+mod wasapi;
+#[cfg(all(feature = "device", any(windows, test)))]
+mod wave;
 
 use player::Player;
 use protocol::{Command, Event};

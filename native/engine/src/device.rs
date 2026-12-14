@@ -1,4 +1,5 @@
-//! Output to a sound device through cpal, at the rate and channel count of the file where the device has them. See docs/app/native-engine.md.
+//! Output to a sound device, at the rate and channel count of the file where the device has them. Shared output goes through cpal,
+//! exclusive output through `hog` (macOS) and `wasapi` (Windows). See docs/app/native-engine-device.md.
 use crate::protocol::{DeviceInfo, Event};
 use crate::sink::Sink;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -16,23 +17,109 @@ const QUEUED_CHUNKS: usize = 4;
 const TAIL: Duration = Duration::from_millis(200);
 /// How often a full queue is tried again
 const FULL: Duration = Duration::from_millis(5);
+/// In front of the id of a device that is held for the engine alone
+const EXCLUSIVE: &str = "exclusive:";
+/// Whether this system lists its devices a second time as exclusive ones; on Linux ALSA's `hw:` devices are that already
+const HAS_EXCLUSIVE: bool = cfg!(any(windows, target_os = "macos"));
 
 /// Samples with the generation they belong to
 type Chunk = (u64, Vec<f32>);
 
+/// The rate, channel count and sample format of a stream
+pub type Format = (u32, u16, SampleFormat);
+
+/// A device that streams can be started on, one implementation for each way of holding it
+pub trait Backend {
+    /// What to open for a file of this format
+    fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format>;
+    /// A paused stream that plays what comes out of the queue
+    fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>>;
+}
+
+/// A stream that is let go of when it is dropped
+pub trait Playing {
+    fn play(&self);
+    fn pause(&self);
+}
+
+impl Playing for Stream {
+    fn play(&self) {
+        StreamTrait::play(self).ok();
+    }
+
+    fn pause(&self) {
+        StreamTrait::pause(self).ok();
+    }
+}
+
+/// The samples on their way to a stream, which its thread takes
+pub struct Queue {
+    chunks: Receiver<Chunk>,
+    /// Raised to drop what is queued
+    generation: Arc<AtomicU64>,
+    pending: VecDeque<f32>,
+    current: u64,
+}
+
+impl Queue {
+    fn new(chunks: Receiver<Chunk>, generation: Arc<AtomicU64>) -> Self {
+        let current = generation.load(Ordering::Acquire);
+        Queue { chunks, generation, pending: VecDeque::new(), current }
+    }
+
+    /// Fills the buffer of a device, with silence where there are no samples
+    pub fn fill<T: SizedSample + FromSample<f32>>(&mut self, data: &mut [T]) {
+        let wanted = self.generation.load(Ordering::Acquire);
+        if wanted != self.current {
+            self.pending.clear();
+            self.current = wanted;
+        }
+        while self.pending.len() < data.len() {
+            let Ok((of, chunk)) = self.chunks.try_recv() else { break };
+            if of == self.current {
+                self.pending.extend(chunk);
+            }
+        }
+        for sample in data {
+            *sample = T::from_sample(self.pending.pop_front().unwrap_or(0.0));
+        }
+    }
+}
+
+/// Raised by a stream when its device is gone
+#[derive(Clone, Default)]
+pub struct Lost(Arc<AtomicBool>);
+
+impl Lost {
+    /// Says `deviceLost` once
+    pub fn report(&self) {
+        if !self.0.swap(true, Ordering::AcqRel) {
+            crate::emit(&Event::DeviceLost);
+        }
+    }
+
+    fn raised(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
+    fn clear(&self) -> bool {
+        self.0.swap(false, Ordering::AcqRel)
+    }
+}
+
 struct Output {
-    stream: Stream,
-    format: (u32, u16, SampleFormat),
+    stream: Box<dyn Playing>,
+    format: Format,
     chunks: SyncSender<Chunk>,
 }
 
 pub struct DeviceSink {
-    device: Device,
+    // before the backend, so the stream is dropped before the device is let go
     output: Option<Output>,
-    /// Raised to make the callback drop what is queued
+    backend: Box<dyn Backend>,
+    /// Raised to make the stream drop what is queued
     generation: Arc<AtomicU64>,
-    /// Raised by the stream when its device is gone
-    lost: Arc<AtomicBool>,
+    lost: Lost,
     /// Whether PipeWire is asked to run the hardware at the rate of the stream
     match_rate: bool,
     /// The `PULSE_PROP` the process was started with
@@ -50,22 +137,56 @@ fn pulse_props(user: Option<OsString>, rate: Option<u32>) -> Option<OsString> {
     Some(props)
 }
 
-fn failed(problem: impl ToString) -> io::Error {
+pub fn failed(problem: impl ToString) -> io::Error {
     io::Error::other(problem.to_string())
+}
+
+/// Each device followed by its exclusive entry, where the system has them
+fn entries(devices: impl Iterator<Item = DeviceInfo>, exclusive: bool) -> Vec<DeviceInfo> {
+    devices
+        .flat_map(|device| {
+            let held = exclusive.then(|| DeviceInfo { id: format!("{EXCLUSIVE}{}", device.id), label: device.label.clone() });
+            [Some(device), held].into_iter().flatten()
+        })
+        .collect()
 }
 
 pub fn list() -> Vec<DeviceInfo> {
     let Ok(devices) = cpal::default_host().output_devices() else { return Vec::new() };
-    devices.filter_map(|device| device.id().ok().map(|id| DeviceInfo { id: id.to_string(), label: device.to_string() })).collect()
+    entries(devices.filter_map(|device| device.id().ok().map(|id| DeviceInfo { id: id.to_string(), label: device.to_string() })), HAS_EXCLUSIVE)
 }
 
-fn find(id: Option<&str>) -> io::Result<Device> {
+fn find_device(id: Option<&str>) -> io::Result<Device> {
     let host = cpal::default_host();
     let device = match id {
         Some(id) => host.device_by_id(&id.parse().map_err(failed)?),
         None => host.default_output_device(),
     };
     device.ok_or_else(|| failed("no such output device"))
+}
+
+/// The default device, which has no id, is never an exclusive one
+fn find(id: Option<&str>) -> io::Result<Box<dyn Backend>> {
+    match id.and_then(|id| id.strip_prefix(EXCLUSIVE)) {
+        Some(id) => exclusive(id),
+        None => Ok(Box::new(Shared(find_device(id)?))),
+    }
+}
+
+#[cfg(windows)]
+fn exclusive(id: &str) -> io::Result<Box<dyn Backend>> {
+    find_device(Some(id))?;
+    Ok(Box::new(crate::wasapi::Exclusive::new(id)?))
+}
+
+#[cfg(target_os = "macos")]
+fn exclusive(id: &str) -> io::Result<Box<dyn Backend>> {
+    Ok(Box::new(crate::hog::Hogged::new(Shared(find_device(Some(id))?), id)?))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn exclusive(_id: &str) -> io::Result<Box<dyn Backend>> {
+    Err(failed("no such output device"))
 }
 
 /// Float as the samples are rendered, else the widest integer: exact up to 24 bits, and 16 bit only for a 16 bit file
@@ -77,17 +198,17 @@ fn pick_format(supported: &[SampleFormat], bits: u16) -> Option<SampleFormat> {
 
 /// What one configuration of a device plays
 #[derive(Debug, Clone, Copy)]
-struct Range {
-    channels: u16,
-    min: u32,
-    max: u32,
-    format: SampleFormat,
+pub struct Range {
+    pub channels: u16,
+    pub min: u32,
+    pub max: u32,
+    pub format: SampleFormat,
 }
 
 /// The rate, channel count and sample format to open for a file: its own where the device has them, else the rate of the device
 /// (as Chromium does) or the nearest one, and two channels
-fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16) -> Option<(u32, u16, SampleFormat)> {
-    [channels.min(2), 2].into_iter().find_map(|channels| {
+pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
+    let picked = [channels.min(2), 2].into_iter().find_map(|channels| {
         let fitting: Vec<&Range> = ranges.iter().filter(|range| range.channels == channels).collect();
         let mut rates = vec![rate, default_rate];
         let mut nearest: Vec<u32> = fitting.iter().map(|range| rate.clamp(range.min, range.max)).collect();
@@ -98,72 +219,81 @@ fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16
                 fitting.iter().filter(|range| (range.min..=range.max).contains(&rate)).map(|range| range.format).collect();
             pick_format(&supported, bits).map(|format| (rate, channels, format))
         })
-    })
+    });
+    picked.ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))
 }
 
 fn build<T: SizedSample + FromSample<f32>>(
     device: &Device,
     config: StreamConfig,
-    queue: Receiver<Chunk>,
-    generation: Arc<AtomicU64>,
-    lost: Arc<AtomicBool>,
+    mut queue: Queue,
+    mut on_lost: impl FnMut() + Send + 'static,
 ) -> Result<Stream, cpal::Error> {
-    let mut pending: VecDeque<f32> = VecDeque::new();
-    let mut current = generation.load(Ordering::Acquire);
     device.build_output_stream(
         config,
-        move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-            let wanted = generation.load(Ordering::Acquire);
-            if wanted != current {
-                pending.clear();
-                current = wanted;
-            }
-            while pending.len() < data.len() {
-                let Ok((of, chunk)) = queue.try_recv() else { break };
-                if of == current {
-                    pending.extend(chunk);
-                }
-            }
-            for sample in data {
-                *sample = T::from_sample(pending.pop_front().unwrap_or(0.0));
-            }
-        },
+        move |data: &mut [T], _: &cpal::OutputCallbackInfo| queue.fill(data),
         move |problem| match problem.kind() {
-            ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => {
-                if !lost.swap(true, Ordering::AcqRel) {
-                    crate::emit(&Event::DeviceLost);
-                }
-            }
+            ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => on_lost(),
             _ => eprintln!("stream: {problem}"),
         },
         None,
     )
 }
 
+/// A device that other applications play on too, through cpal
+pub struct Shared(Device);
+
+impl Shared {
+    /// A paused stream of cpal, which calls `on_lost` when its device is gone
+    pub fn stream(&self, format: Format, queue: Queue, on_lost: impl FnMut() + Send + 'static) -> io::Result<Box<dyn Playing>> {
+        let (sample_rate, channels, format) = format;
+        let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
+        let stream = match format {
+            SampleFormat::F32 => build::<f32>(&self.0, config, queue, on_lost),
+            SampleFormat::I32 => build::<i32>(&self.0, config, queue, on_lost),
+            SampleFormat::I24 => build::<cpal::I24>(&self.0, config, queue, on_lost),
+            _ => build::<i16>(&self.0, config, queue, on_lost),
+        }
+        .map_err(failed)?;
+        Playing::pause(&stream);
+        Ok(Box::new(stream))
+    }
+}
+
+impl Backend for Shared {
+    fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
+        let ranges: Vec<Range> = self
+            .0
+            .supported_output_configs()
+            .map_err(failed)?
+            .map(|range| Range { channels: range.channels(), min: range.min_sample_rate(), max: range.max_sample_rate(), format: range.sample_format() })
+            .collect();
+        let default_rate = self.0.default_output_config().map_or(rate, |config| config.sample_rate());
+        pick(&ranges, default_rate, rate, channels, bits)
+    }
+
+    fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
+        self.stream(format, queue, move || lost.report())
+    }
+}
+
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
         let user_props = std::env::var_os("PULSE_PROP");
-        Ok(DeviceSink { device: find(id)?, output: None, generation: Arc::default(), lost: Arc::default(), match_rate: false, user_props })
+        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props })
     }
 }
 
 impl Sink for DeviceSink {
     fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
-        let ranges: Vec<Range> = self
-            .device
-            .supported_output_configs()
-            .map_err(failed)?
-            .map(|range| Range { channels: range.channels(), min: range.min_sample_rate(), max: range.max_sample_rate(), format: range.sample_format() })
-            .collect();
-        let default_rate = self.device.default_output_config().map_or(sample_rate, |config| config.sample_rate());
-        let (sample_rate, channels, format) = pick(&ranges, default_rate, sample_rate, channels, bits)
-            .ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))?;
+        let format = self.backend.format(sample_rate, channels, bits)?;
+        let (sample_rate, channels, _) = format;
         // the stream of a lost device is dead, the same device may be back
-        if self.lost.swap(false, Ordering::AcqRel) {
+        if self.lost.clear() {
             self.output = None;
         }
         // the stream of the same format goes on, so a queued track follows without a gap
-        if self.output.as_ref().is_some_and(|output| output.format == (sample_rate, channels, format)) {
+        if self.output.as_ref().is_some_and(|output| output.format == format) {
             return Ok((sample_rate, channels));
         }
         // the end of the last track is heard before the device is let go, which one held exclusively has to be before it opens again
@@ -171,23 +301,14 @@ impl Sink for DeviceSink {
             std::thread::sleep(TAIL);
         }
         self.output = None;
-        let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
         let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
-        let (generation, lost) = (self.generation.clone(), self.lost.clone());
         // read by the PulseAudio plugin of ALSA for each stream it opens. See docs/app/native-engine-device.md
         match pulse_props(self.user_props.clone(), self.match_rate.then_some(sample_rate)) {
             Some(props) => std::env::set_var("PULSE_PROP", props),
             None => std::env::remove_var("PULSE_PROP"),
         }
-        let stream = match format {
-            SampleFormat::F32 => build::<f32>(&self.device, config, queue, generation, lost),
-            SampleFormat::I32 => build::<i32>(&self.device, config, queue, generation, lost),
-            SampleFormat::I24 => build::<cpal::I24>(&self.device, config, queue, generation, lost),
-            _ => build::<i16>(&self.device, config, queue, generation, lost),
-        }
-        .map_err(failed)?;
-        stream.pause().ok();
-        self.output = Some(Output { stream, format: (sample_rate, channels, format), chunks });
+        let stream = self.backend.start(format, Queue::new(queue, self.generation.clone()), self.lost.clone())?;
+        self.output = Some(Output { stream, format, chunks });
         Ok((sample_rate, channels))
     }
 
@@ -210,13 +331,13 @@ impl Sink for DeviceSink {
 
     fn pause(&mut self) {
         if let Some(output) = &self.output {
-            output.stream.pause().ok();
+            output.stream.pause();
         }
     }
 
     fn resume(&mut self) {
         if let Some(output) = &self.output {
-            output.stream.play().ok();
+            output.stream.play();
         }
     }
 
@@ -230,8 +351,9 @@ impl Sink for DeviceSink {
 
     fn select(&mut self, id: Option<&str>) -> io::Result<()> {
         // one that is not found leaves the current device
-        self.device = find(id)?;
+        let backend = find(id)?;
         self.output = None;
+        self.backend = backend;
         Ok(())
     }
 
@@ -246,7 +368,7 @@ impl Sink for DeviceSink {
     }
 
     fn lost(&self) -> bool {
-        self.lost.load(Ordering::Acquire)
+        self.lost.raised()
     }
 }
 
@@ -283,11 +405,35 @@ mod tests {
     #[test]
     fn keeps_the_rate_of_the_file_where_the_device_has_it() {
         let ranges = [44100, 48000].map(|rate| Range { channels: 2, min: rate, max: rate, format: SampleFormat::I32 });
-        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24).map(|(rate, channels, _)| (rate, channels));
+        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24).map(|(rate, channels, _)| (rate, channels)).ok();
         assert_eq!(picked(44100, 2), Some((44100, 2)));
         assert_eq!(picked(96000, 6), Some((48000, 2)));
         assert_eq!(picked(22050, 1), Some((48000, 2)));
-        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24).map(|(rate, ..)| rate), Some(44100));
-        assert_eq!(pick(&[], 48000, 44100, 2, 16), None);
+        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24).map(|(rate, ..)| rate).ok(), Some(44100));
+        assert!(pick(&[], 48000, 44100, 2, 16).is_err());
+    }
+
+    #[test]
+    fn lists_the_exclusive_entry_after_each_device() {
+        let devices = || ["a", "b"].map(|id| DeviceInfo { id: id.into(), label: id.to_uppercase() }).into_iter();
+        let ids = |exclusive| entries(devices(), exclusive).into_iter().map(|device| (device.id, device.label)).collect::<Vec<_>>();
+        let pair = |id: &str, label: &str| (id.to_string(), label.to_string());
+        assert_eq!(ids(false), [pair("a", "A"), pair("b", "B")]);
+        assert_eq!(ids(true), [pair("a", "A"), pair("exclusive:a", "A"), pair("b", "B"), pair("exclusive:b", "B")]);
+    }
+
+    #[test]
+    fn drops_what_was_queued_before_a_discard() {
+        let (chunks, queued) = sync_channel(QUEUED_CHUNKS);
+        let generation = Arc::<AtomicU64>::default();
+        let mut queue = Queue::new(queued, generation.clone());
+        let mut data = [1.0_f32; 2];
+        chunks.send((0, vec![0.5, 0.5, 0.5, 0.5])).unwrap();
+        queue.fill(&mut data);
+        assert_eq!(data, [0.5, 0.5]);
+        generation.fetch_add(1, Ordering::AcqRel);
+        chunks.send((1, vec![0.25])).unwrap();
+        queue.fill(&mut data);
+        assert_eq!(data, [0.25, 0.0]);
     }
 }
