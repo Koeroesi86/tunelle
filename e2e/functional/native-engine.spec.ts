@@ -43,7 +43,7 @@ test.describe('the native engine', () => {
 
   test.afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
-  test('plays, skips, pauses and resumes what the player controls say', async ({ start, music }) => {
+  test('plays, skips, pauses and resumes what the player controls say', async ({ music, start }) => {
     const output = join(folder, 'out.pcm');
     const { page } = await start({
       env: { TUNELLE_ENGINE: binary, TUNELLE_ENGINE_OUTPUT: `file:${output}`, TUNELLE_ENGINE_REALTIME: '1' },
