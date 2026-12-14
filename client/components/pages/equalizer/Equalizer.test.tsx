@@ -28,6 +28,7 @@ const setup = (gains = defaultGains) => {
   let mounted = () => {};
   const props = {
     gains,
+    locked: false,
     createBiquadFilter: () => {
       const filter = createFilter();
       filters.push(filter);
@@ -46,6 +47,17 @@ const setup = (gains = defaultGains) => {
 };
 
 describe('Equalizer', () => {
+  it('says that it is off and takes no input while the output is bit-perfect', () => {
+    const { props, view } = setup();
+    const content = () => screen.getByRole('group', { name: 'Presets' }).parentElement;
+    expect(content()?.hasAttribute('inert')).toBe(false);
+
+    view.rerender(<StatefulEqualizer {...props} locked />);
+
+    expect(screen.getByRole('status').textContent).toBe('Off while the output is bit-perfect');
+    expect(content()?.hasAttribute('inert')).toBe(true);
+  });
+
   it('chains the filters in series from the source to the destination', () => {
     const { props, filters, mount } = setup();
     mount();

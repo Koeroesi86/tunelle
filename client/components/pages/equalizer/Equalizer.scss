@@ -68,6 +68,17 @@
     gap: 12px;
   }
 
+  .notice {
+    margin: 0;
+    padding: 12px 20px 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .content[inert] {
+    opacity: .4;
+  }
+
   .presets {
     display: flex;
     flex-wrap: wrap;

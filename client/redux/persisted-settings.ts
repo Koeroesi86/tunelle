@@ -26,6 +26,8 @@ const persistedShape = {
   normalization: z.enum(normalizationModes),
   /** Whether the native engine plays in place of Web Audio */
   nativeEngine: z.boolean(),
+  /** Whether the native engine leaves out equalizer, normalization gain and software volume */
+  bitPerfect: z.boolean(),
   /** The output device picked in the settings, undefined follows the system default */
   outputDevice: z.object({ id: z.string(), label: z.string() }).optional(),
   selectedAlbum: albumSchema.nullable(),

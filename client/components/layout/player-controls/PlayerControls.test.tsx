@@ -13,6 +13,7 @@ const renderControls = (volume: number, currentSong: Track | null = null, curren
     streamArt: null,
     currentTime,
     volume,
+    volumeLocked: false,
     shuffle: false,
     repeat: false,
     isPlaying: false,
@@ -40,6 +41,22 @@ const renderControls = (volume: number, currentSong: Track | null = null, curren
 };
 
 describe('PlayerControls', () => {
+  it('disables mute, the slider and full volume while the output is bit-perfect, and says why', () => {
+    const { props, rerender } = renderControls(0.5);
+    const controls = () => [
+      screen.getByRole('button', { name: 'Mute' }),
+      screen.getByRole('slider', { name: 'Volume' }),
+      screen.getByRole('button', { name: 'Full volume' }),
+    ];
+    expect(controls().filter((control) => control.matches(':disabled'))).toHaveLength(0);
+
+    rerender(<PlayerControls {...props} volumeLocked />);
+
+    expect(controls().filter((control) => control.matches(':disabled'))).toHaveLength(3);
+    expect(screen.getByTitle('Off while the output is bit-perfect').contains(controls()[1])).toBe(true);
+    expect(screen.getByRole('button', { name: 'Equalizer' }).matches(':disabled')).toBe(false);
+  });
+
   it('says in an alert that a track does not play, and stops saying it with the next track', () => {
     const song: Track = {
       ...toRadioTrack({ uuid: 'u9', name: 'Jazz FM', country: '', tags: [], codec: 'MP3', bitrate: 128 }),

@@ -304,6 +304,24 @@
     .slider {
       width: 96px;
     }
+
+    .level {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      &:disabled {
+        opacity: .35;
+
+        .icon {
+          cursor: default;
+        }
+      }
+    }
   }
 }
 

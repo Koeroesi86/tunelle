@@ -23,6 +23,8 @@ interface EngineAudioComponentProps {
   /** The position of a track that is loaded paused, as a restored one is; undefined while it plays */
   pausedAt?: number;
   volume: number;
+  /** Full volume, no gain and a flat equalizer, whatever is stored */
+  bitPerfect: boolean;
   /** The gains of the equalizer in dB, by band */
   equalizer: number[];
   normalization: NormalizationMode;
@@ -46,17 +48,21 @@ interface EngineAudioComponentProps {
 /** After this many files in a row that cannot be played, the player stops instead of cycling through the whole queue */
 const maxSkippedFiles = 10;
 
+const flat: number[] = [];
+
 const bandsOf = (gains: number[]) => equalizerBands.map(({ frequency }, index) => ({ type: bandType(index), frequency, gain: gains[index] ?? 0 }));
 
 /** The player of the native engine in place of the audio elements: it sends the commands and follows the events. See docs/app/native-engine.md */
 const EngineAudioComponent = (props: EngineAudioComponentProps) => {
-  const { currentSong, isPlaying, volume, equalizer, normalization, outputDevice, devices, upNext, readFormat, loudnessStatus, send, listen, setTransport } =
-    props;
+  const { currentSong, isPlaying, bitPerfect, normalization, outputDevice, devices, upNext, readFormat, loudnessStatus, send, listen, setTransport } = props;
+  // what the engine gets, which is not what is stored while the output is bit-perfect
+  const volume = bitPerfect ? 1 : props.volume;
+  const equalizer = bitPerfect ? flat : props.equalizer;
   const withLoudness = useTrackLoudness([currentSong, upNext], readFormat, loudnessStatus);
-  const gainOf = (track: Track | null) => normalizationGain(withLoudness(track ?? undefined), normalization);
+  const gainOf = (track: Track | null) => (bitPerfect ? 1 : normalizationGain(withLoudness(track ?? undefined), normalization));
   const gain = gainOf(currentSong);
   const nextGain = gainOf(upNext);
-  const latest = useLatest({ ...props, gain, nextGain });
+  const latest = useLatest({ ...props, volume, equalizer, gain, nextGain });
   // false where the engine holds nothing that play would go on with: before a load, after the end of a track and after the engine exited
   const loaded = useRef(false);
   const position = useRef(0);

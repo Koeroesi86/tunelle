@@ -53,6 +53,7 @@ const initialState: UiState = {
   normalization: defaultNormalization,
   outputDevice: undefined,
   nativeEngine: false,
+  bitPerfect: false,
   selectedAlbum: null,
   scanningFolder: null,
   progress: 0,
@@ -462,6 +463,9 @@ const reducer: Reducer<UiState> = (state = initialState, action) => {
     case 'TOGGLE_NATIVE_ENGINE':
       // each player lists the devices with ids of its own
       return { ...state, nativeEngine: !state.nativeEngine, isPlaying: false, outputDevices: [] };
+    case 'TOGGLE_BIT_PERFECT':
+      // turning it on sends the track out at full level, so it waits for play
+      return { ...state, bitPerfect: !state.bitPerfect, isPlaying: false };
     case 'TOGGLE_REDUCE_MOTION':
       return { ...state, reduceMotion: !state.reduceMotion };
     case 'TOGGLE_DESKTOP_BLUR':

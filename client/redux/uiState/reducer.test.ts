@@ -305,6 +305,13 @@ describe('uiState reducer', () => {
     expect(run({ type: 'TOGGLE_REPEAT' }, { ...initial, repeat: true }).repeat).toBe(false);
   });
 
+  it('toggles bit-perfect output, off until it is turned on, and restores it', () => {
+    expect(initial.bitPerfect).toBe(false);
+    expect(run({ type: 'TOGGLE_BIT_PERFECT' }, { ...initial, isPlaying: true })).toMatchObject({ bitPerfect: true, isPlaying: false });
+    expect(run({ type: 'TOGGLE_BIT_PERFECT' }, { ...initial, bitPerfect: true }).bitPerfect).toBe(false);
+    expect(run({ type: 'RESTORE_SETTINGS', payload: { settings: { bitPerfect: true } } }).bitPerfect).toBe(true);
+  });
+
   it('toggles whether the desktop blurs behind the window, off until it is turned on', () => {
     expect(initial.desktopBlur).toBe(false);
     expect(run({ type: 'TOGGLE_DESKTOP_BLUR' }).desktopBlur).toBe(true);

@@ -11,6 +11,7 @@ import { hostNameOf } from '../../../domain/remote-host-name';
 const mapState = (state: RootState) => ({
   isPlaying: state.uiState.isPlaying,
   volume: state.uiState.volume,
+  volumeLocked: state.uiState.nativeEngine && state.uiState.bitPerfect,
   shuffle: state.uiState.shuffle,
   repeat: state.uiState.repeat,
   currentTime: state.uiState.currentTime,

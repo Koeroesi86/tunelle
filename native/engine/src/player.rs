@@ -275,6 +275,7 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::effects::{Band, BandType};
     use crate::wav::build_wav;
 
     fn player_with(frames: &[i16]) -> (Player, std::path::PathBuf) {
@@ -377,6 +378,37 @@ mod tests {
         player.set_volume(7.0);
         assert_eq!(player.render(1).unwrap(), vec![0.5]);
         std::fs::remove_file(path).ok();
+    }
+
+    /// What the bit-perfect output of the app sends: volume 1, gain 1, and no bands or flat ones, also after a glide from another gain
+    #[test]
+    fn leaves_16_and_24_bit_samples_as_they_are_at_full_volume_and_no_gain() {
+        let flat = [(BandType::Lowshelf, 70.0), (BandType::Peaking, 1000.0), (BandType::Highshelf, 16000.0)];
+        let flat: Vec<Band> = flat.map(|(kind, frequency)| Band { kind, frequency, gain: 0.0 }).to_vec();
+        for bits in [16u16, 24] {
+            let max = (1i32 << (bits - 1)) - 1;
+            let ends = [0, 1, -1, max, -max - 1, max - 1];
+            // two seconds of them, which is enough for a glide to end
+            let values: Vec<i32> = ends.into_iter().chain((0..88_200).map(|index| (index * 7919) % max - max / 2)).collect();
+            let data: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()[..usize::from(bits / 8)].to_vec()).collect();
+            let path = std::env::temp_dir().join(format!("tunelle-engine-exact-{}-{bits}.wav", std::process::id()));
+            std::fs::write(&path, build_wav(1, 44100, bits, false, &data)).unwrap();
+            let expected: Vec<f32> = values.iter().map(|value| *value as f32 / (max + 1) as f32).collect();
+            let render = |bands: Vec<Band>, from: f64| {
+                let mut player = Player::new();
+                player.load(path.to_str().unwrap()).unwrap();
+                player.set_volume(1.0);
+                player.effects.set_bands(bands);
+                player.effects.set_gain(from, false);
+                player.effects.set_gain(1.0, true);
+                player.render(values.len()).unwrap()
+            };
+            assert!(render(Vec::new(), 1.0) == expected, "{bits} bit without bands");
+            assert!(render(flat.clone(), 1.0) == expected, "{bits} bit with flat bands");
+            let glided = render(flat.clone(), 0.5);
+            assert!(glided[66_150..] == expected[66_150..], "{bits} bit after a glide");
+            std::fs::remove_file(path).ok();
+        }
     }
 
     #[test]
