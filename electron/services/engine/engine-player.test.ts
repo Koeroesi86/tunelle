@@ -72,6 +72,16 @@ describe('createEnginePlayer', () => {
     expect(sent()).toEqual(['stop', 'play', 'stop']);
   });
 
+  it('does not start a track whose output failed while it was loading', async () => {
+    const { player, sent, emit } = setup();
+
+    const loaded = player.load(track.path, true);
+    emit({ event: 'playbackFailed', message: 'cannot open the device: busy' });
+    await loaded;
+
+    expect(sent()).toEqual(['stop']);
+  });
+
   it('ends a load that another one replaces', async () => {
     const { player, sent } = setup();
 

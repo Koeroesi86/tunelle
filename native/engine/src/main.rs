@@ -41,6 +41,18 @@ fn error(message: impl ToString) {
     emit(&Event::Error { message: message.to_string() });
 }
 
+/// The output failed, so what was played is not heard: the host stops playing
+fn playback_failed(message: impl ToString) {
+    emit(&Event::PlaybackFailed { message: message.to_string() });
+}
+
+/// Without a header there is no position, and a 0 would replace the one that the host keeps
+fn emit_position(player: &Player) {
+    if player.info().is_some() {
+        emit(&Event::Position { seconds: player.position() });
+    }
+}
+
 fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::Result<()> {
     let mut line = String::new();
     while input.read_line(&mut line)? > 0 {
@@ -87,27 +99,33 @@ fn match_rate(player: &mut Player, sink: &mut dyn Sink, on: bool) -> io::Result<
 /// Opens the output for a track whose format is known, and says so
 fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
     let path = player.path().to_string();
-    match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|output| (info, output))) {
-        Ok((info, (rate, channels))) => {
-            player.set_output(rate, channels);
-            // a `play` can come before the header of a track that the host sends, and the output is opened paused
-            if player.playing {
-                sink.resume();
-            }
-            emit(&Event::Loaded {
-                path,
-                duration: (!player.live()).then(|| info.duration()),
-                sample_rate: info.sample_rate,
-                channels: info.channels,
-                bits_per_sample: info.bits,
-                float: info.float,
-            });
-        }
+    let info = match info {
+        Ok(info) => info,
         Err(problem) => {
             player.stop();
-            error(format!("cannot load {path}: {problem}"));
+            return error(format!("cannot load {path}: {problem}"));
         }
+    };
+    let (rate, channels) = match sink.open(info.sample_rate, info.channels, info.bits) {
+        Ok(output) => output,
+        Err(problem) => {
+            player.stop();
+            return playback_failed(format!("cannot open the device: {problem}"));
+        }
+    };
+    player.set_output(rate, channels);
+    // a `play` can come before the header of a track that the host sends, and the output is opened paused
+    if player.playing {
+        sink.resume();
     }
+    emit(&Event::Loaded {
+        path,
+        duration: (!player.live()).then(|| info.duration()),
+        sample_rate: info.sample_rate,
+        channels: info.channels,
+        bits_per_sample: info.bits,
+        float: info.float,
+    });
 }
 
 /// Nothing is rendered while the header is awaited, when the output may not be open yet
@@ -174,7 +192,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 // a device that was lost is opened again
                 let reopened = if sink.lost() { player.info().map(|info| sink.open(info.sample_rate, info.channels, info.bits)) } else { None };
                 match reopened {
-                    Some(Err(problem)) => error(format!("cannot open the device: {problem}")),
+                    Some(Err(problem)) => playback_failed(format!("cannot open the device: {problem}")),
                     _ => {
                         player.playing = !player.at_end();
                         sink.resume();
@@ -185,7 +203,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Pause) => {
                 player.playing = false;
                 sink.pause();
-                emit(&Event::Position { seconds: player.position() });
+                emit_position(&player);
             }
             Some(Command::Stop) => {
                 sink.discard();
@@ -196,7 +214,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Seek { seconds }) => {
                 sink.discard();
                 player.seek(seconds);
-                emit(&Event::Position { seconds: player.position() });
+                emit_position(&player);
             }
             Some(Command::Volume { value }) => player.set_volume(value),
             Some(Command::Gain { value }) => player.effects.set_gain(value, player.playing),
@@ -206,13 +224,13 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             Some(Command::Device { id }) => {
                 if let Err(problem) = switch(&mut player, sink.as_mut(), id.as_deref()) {
                     player.playing = false;
-                    error(format!("cannot change the device: {problem}"));
+                    playback_failed(format!("cannot change the device: {problem}"));
                 }
             }
             Some(Command::MatchRate { on }) => {
                 if let Err(problem) = match_rate(&mut player, sink.as_mut(), on) {
                     player.playing = false;
-                    error(format!("cannot open the device: {problem}"));
+                    playback_failed(format!("cannot open the device: {problem}"));
                 }
             }
             None => {}
@@ -231,13 +249,13 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 if let Err(problem) = write(sink.as_mut(), samples) {
                     // `deviceLost` has said it
                     if !sink.lost() {
-                        error(format!("cannot write: {problem}"));
+                        playback_failed(format!("cannot write: {problem}"));
                     }
                     player.playing = false;
                 }
             }
             Err(problem) => {
-                error(format!("cannot read: {problem}"));
+                playback_failed(format!("cannot read: {problem}"));
                 player.playing = false;
             }
         }

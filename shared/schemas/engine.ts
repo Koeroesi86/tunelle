@@ -58,6 +58,8 @@ const engineNotices = [
   // the queued track took over; its `loaded` follows
   z.object({ event: z.literal('advanced'), path: z.string() }),
   z.object({ event: z.literal('error'), message: z.string() }),
+  // the output or the reading failed while it was to play, so playing stopped
+  z.object({ event: z.literal('playbackFailed'), message: z.string() }),
   z.object({ event: z.literal('devices'), devices: z.array(z.object({ id: z.string(), label: z.string() })) }),
   z.object({ event: z.literal('deviceLost') }),
   // the bytes of an `AnalyserNode`, one per frequency bin

@@ -74,6 +74,8 @@ pub enum Event {
     /// The queued track took over; its `loaded` follows
     Advanced { path: String },
     Error { message: String },
+    /// The output or the reading failed while it was to play, so playing stopped
+    PlaybackFailed { message: String },
     Devices { devices: Vec<DeviceInfo> },
     Spectrum { bins: Vec<u8> },
     /// The device that was played on is gone; playing stops until `play`, after a `device` where it does not come back
@@ -103,5 +105,7 @@ mod tests {
         );
         assert_eq!(serde_json::to_string(&Event::Ended).unwrap(), r#"{"event":"ended"}"#);
         assert_eq!(serde_json::to_string(&Event::DeviceLost).unwrap(), r#"{"event":"deviceLost"}"#);
+        let failed = Event::PlaybackFailed { message: "busy".into() };
+        assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"event":"playbackFailed","message":"busy"}"#);
     }
 }

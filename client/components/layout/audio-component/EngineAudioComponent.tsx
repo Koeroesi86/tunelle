@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../../../i18n';
 import type { Track } from '@shared/types/library';
 import type { LoudnessProgress } from '@shared/types/loudness';
 import type { EnginePlayerCommand, EnginePlayerEvent } from '@shared/schemas/engine';
@@ -62,7 +63,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const gainOf = (track: Track | null) => (bitPerfect ? 1 : normalizationGain(withLoudness(track ?? undefined), normalization));
   const gain = gainOf(currentSong);
   const nextGain = gainOf(upNext);
-  const latest = useLatest({ ...props, volume, equalizer, gain, nextGain });
+  const { t } = useTranslation();
+  const latest = useLatest({ ...props, t, volume, equalizer, gain, nextGain });
   // false where the engine holds nothing that play would go on with: before a load, after the end of a track and after the engine exited
   const loaded = useRef(false);
   const position = useRef(0);
@@ -72,8 +74,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const queued = useRef<{ path: string; gain: number } | undefined>(undefined);
   const advanced = useRef<string | undefined>(undefined);
   const notify = useRef<ReturnType<typeof setTransport> | undefined>(undefined);
-  // the device the engine plays on, '' is the default one, which it starts on
-  const outputId = useRef('');
+  // the device the engine was told to play on, '' is the default one; undefined while unknown, as it may keep the last one
+  const outputId = useRef<string | undefined>(undefined);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const attempts = useRef(0);
   const playingSince = useRef<number | undefined>(undefined);
@@ -94,7 +96,11 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
 
   // only a change is sent, as the engine opens the device again for each one
   const selectDevice = () => {
-    const id = resolveOutputId(latest.current.outputDevice, latest.current.devices);
+    const { outputDevice: saved, devices: known } = latest.current;
+    // the saved device is looked for in the list, so the default is not chosen before it has come
+    if (saved && !known.length) return;
+
+    const id = resolveOutputId(saved, known);
     if (id === outputId.current) return;
 
     outputId.current = id;
@@ -192,12 +198,24 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
 
   const handleError = (message: string) => {
     console.warn('engine:', message);
-    // a stream that stops before its header is complete gives no `ended`
-    if (isRadio() && message.startsWith(`cannot load ${latest.current.currentSong?.path}:`)) reconnect();
+    // a header that can not be read gives no `loadFailed` and no `ended`
+    const path = latest.current.currentSong?.path;
+    if (path && message.startsWith(`cannot load ${path}:`)) handleLoadFailed(path);
+  };
+
+  // no reconnect and no next track, as the output would fail for them too
+  const handlePlaybackFailed = (message: string) => {
+    console.warn('engine:', message);
+    stopReconnecting();
+    fail();
+    new window.Notification(latest.current.t('engine.playbackFailed'), { body: message });
+    latest.current.stopPlaying();
   };
 
   const handleAdvanced = () => {
     advanced.current = queued.current?.path;
+    // a failure before the new track tells its position must not load it at the end of the last one
+    position.current = 0;
     queued.current = undefined;
     skipped.current = 0;
     latest.current.trackEnded();
@@ -218,7 +236,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         return handleLoadFailed(event.path);
       case 'exited':
         fail();
-        outputId.current = '';
+        outputId.current = undefined;
         return latest.current.stopPlaying();
       case 'spectrum':
         return spectrum.receive(event.bins);
@@ -230,6 +248,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         return latest.current.stopPlaying();
       case 'error':
         return handleError(event.message);
+      case 'playbackFailed':
+        return handlePlaybackFailed(event.message);
       default:
     }
   };

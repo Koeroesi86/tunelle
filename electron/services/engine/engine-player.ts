@@ -56,7 +56,7 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
       current = queued;
       queued = new AbortController();
     }
-    if (event.event === 'ended' || event.event === 'deviceLost') wantsPlay = false;
+    if (['ended', 'deviceLost', 'playbackFailed'].includes(event.event)) wantsPlay = false;
     listener(event);
   });
 

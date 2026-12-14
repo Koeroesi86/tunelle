@@ -1,4 +1,4 @@
-// The development run has no packaged resources, so it builds the engine and says where it is (docs/app/native-engine.md)
+// The development run has no packaged resources, so it builds the engine and says where it is (docs/app/native-engine-running.md)
 const fs = require('fs')
 const { resolve } = require('path')
 const { buildEngine } = require('../release/build-engine')
