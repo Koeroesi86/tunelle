@@ -189,6 +189,9 @@ const replaceContext = (next: AudioContext) => {
   previous.close().catch((err) => console.warn('audio context not closed', err));
 };
 
+// an element that was wrapped stays in memory until its context is closed, so elements that leave the page take the context with them
+const releaseElements = () => replaceContext(new window.AudioContext());
+
 /** A context on the device with this id, or on the default when the device cannot be opened (unplugged) */
 const openContext = (id: string) =>
   Promise.resolve()
@@ -308,6 +311,7 @@ export const Audio = createContext({
   connectNode,
   connectStandbyNode,
   activateNode,
+  releaseElements,
   setNormalization,
   setOutputDevice,
   setTransport,

@@ -69,6 +69,19 @@ describe('audio context', () => {
     vi.useFakeTimers();
   });
 
+  it('closes the context of elements that left the page, so they are not kept', async () => {
+    const { audio, contexts } = await setup();
+    const node = document.createElement('audio');
+    const pause = vi.spyOn(node, 'pause').mockImplementation(() => undefined);
+    audio.connectNode(node);
+
+    audio.releaseElements();
+
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(contexts).toHaveLength(2);
+    expect(contexts[0].close).toHaveBeenCalledTimes(1);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

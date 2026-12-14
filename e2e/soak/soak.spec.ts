@@ -1,12 +1,13 @@
-// Needs the real app: what builds up over hundreds of changes of track in its processes, memory, handles, files and audio
+// Needs the real app: what builds up over hundreds of changes of track in its processes, the engine's too, memory, handles, files and audio
 import type { Page } from '@playwright/test';
-import { cpSync, mkdtempSync, rmSync } from 'fs';
+import { cpSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { longestSilence, overlapOf } from '../../scripts/tooling/audio-joins';
 import { joinFaults, leaksIn, type Joins, type Sample } from '../../scripts/tooling/soak-judge';
-import { addFolder, expect, navigate, test as base, type Session } from '../support/app';
+import { addFolder, expect, navigate, test as base, ui, type Session } from '../support/app';
 import { clearProbe, expectTone } from '../support/audio';
+import { buildEngine, engineEnv, engineProcesses, pitchOf, sizeOf, toggleEngine, whenStill } from '../support/engine';
 import { writeTrack } from '../support/library';
 import { player } from '../support/player';
 import { childProcesses, decodedFiles, takeSample, wholeDecodesFolder } from '../support/resources';
@@ -145,11 +146,11 @@ const changeOutputs = async (page: Page) => {
   await switchOutputs(page);
 };
 
-/** The numbers of the app at rest: paused, with no decoder running and no half written file left */
-const sampleAtRest = async ({ app, page }: Session) => {
+/** The numbers of the app at rest: paused, with no decoder running and no half written file left; `resident` is what stays running beside them */
+const sampleAtRest = async ({ app, page }: Session, resident = 0) => {
   const cache = await wholeDecodesFolder(app);
   await player(page).pause();
-  await expect.poll(() => childProcesses(app), { message: 'no decoder is left running', timeout: 60_000 }).toBe(0);
+  await expect.poll(() => childProcesses(app), { message: 'no decoder is left running', timeout: 60_000 }).toBe(resident);
   await expect.poll(() => decodedFiles(cache).filter((file) => file.endsWith('.part')), { timeout: 60_000 }).toEqual([]);
   await navigate(page, 'Albums');
   await page.evaluate(() => window.listenWithProbe?.(false));
@@ -158,15 +159,86 @@ const sampleAtRest = async ({ app, page }: Session) => {
 };
 
 /** Plays the rounds, each followed by a reading; the first one fills the caches and the pools, so it is not in the answer */
-const playRounds = async <T>(session: Session, play: (page: Page) => Promise<T>) => {
+const playRounds = async <T>(session: Session, play: (page: Page) => Promise<T>, takeNumbers: (session: Session) => Promise<Sample> = sampleAtRest) => {
   const results: { played: T; sample: Sample }[] = [];
   for (let round = 0; round <= rounds; round += 1) {
     const played = await play(session.page);
-    const sample = await sampleAtRest(session);
+    const sample = await takeNumbers(session);
     console.log(JSON.stringify({ round, ...sample, ...played }));
     results.push({ played, sample });
   }
   return results.slice(1);
+};
+
+const engineLimits: Sample = { ...limits, engineMb: 10, ...(process.platform === 'linux' ? { engineOpenFiles: 2 } : {}) };
+
+/** The position jumps to shortly before the end, and the next track takes over by itself */
+const playOutOnEngine = async (page: Page) => {
+  const title = player(page).title();
+  const before = (await title.textContent()) ?? '';
+  await player(page).seekTo(2.5);
+  await expect(title).not.toHaveText(before, { timeout: 30_000 });
+};
+
+const grows = async (output: string) => {
+  const written = sizeOf(output);
+  await expect.poll(() => sizeOf(output), { message: 'the engine writes', timeout: 30_000 }).toBeGreaterThan(written);
+};
+
+const changeEngineAlbum = async (page: Page, album: string, output: string) => {
+  const controls = player(page);
+  await controls.playAlbum(album);
+  await grows(output);
+  for (let skip = 0; skip < skipsPerAlbum; skip += 1) await playOutOnEngine(page);
+  await controls.next();
+  await controls.next();
+  await controls.next();
+  await controls.previous();
+  await grows(output);
+};
+
+/** Changes of track in every album, mono ones after stereo ones, so the output is opened at another format */
+const changeEngineTracks = (output: string) => async (page: Page) => {
+  for (const album of albums) await changeEngineAlbum(page, album, output);
+  await player(page).playAlbum(generated.title);
+  await expect.poll(() => frequencies.some((frequency) => Math.abs(pitchOf(output) - frequency) < 10), { timeout: 30_000 }).toBe(true);
+};
+
+const toggleBitPerfect = async (page: Page, output: string) => {
+  await page.getByRole('switch', { name: ui('Bit-perfect output') }).click();
+  await player(page).play();
+  await grows(output);
+};
+
+/** To Web Audio and back, and bit-perfect on and off: each pauses, and the same engine plays on */
+const changeEngineOutput = (output: string) => async (page: Page) => {
+  const controls = player(page);
+  await controls.playAlbum(generated.title);
+  await grows(output);
+  await toggleEngine(page);
+  await whenStill(output);
+  await controls.play();
+  await settled(page);
+  await controls.pause();
+  await toggleEngine(page);
+  await controls.play();
+  await grows(output);
+  // on, and off again for the next round
+  await toggleBitPerfect(page, output);
+  await toggleBitPerfect(page, output);
+};
+
+const engineSample = async (session: Session) => {
+  const sample = await sampleAtRest(session, 1);
+  const engines = await engineProcesses(session.app);
+  expect(engines, 'engines of the app').toHaveLength(1);
+  const [{ pid, mb }] = engines;
+  return {
+    ...sample,
+    enginePid: pid,
+    engineMb: mb,
+    ...(process.platform === 'linux' ? { engineOpenFiles: readdirSync(`/proc/${pid}/fd`).length } : {}),
+  };
 };
 
 // asked for before `start`, so the folders are removed after the app has quit: Windows does not remove a file that is held open
@@ -209,4 +281,49 @@ test(`holds on to nothing more over ${rounds} rounds of changes of track and as 
   expect.soft(leaksOf(tracksPlayed), 'what built up over the changes of track').toEqual([]);
   expect.soft(leaksOf(outputsChanged), 'what built up over the changes of output').toEqual([]);
   expect.soft(joinFaults(tracksPlayed.map(({ played }) => played)), 'the changes of track').toEqual([]);
+});
+
+test(`keeps one native engine that holds on to nothing more over ${rounds} rounds of changes of track and as many of output`, async ({
+  folders: { music, cache },
+  start,
+}) => {
+  buildEngine();
+  tracks.forEach((_, index) => writeTrack(music, { ...generated, tracks }, index, 4));
+  fixtures.forEach(({ format }) => cpSync(join(__dirname, '..', 'fixtures', format), join(music, format), { recursive: true }));
+  const output = join(cache, 'engine.pcm');
+
+  const session = await start({ env: { ...engineEnv(output), XDG_CACHE_HOME: cache, TEMP: cache, TMP: cache } });
+  const { page } = session;
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await addFolder(page, music, tracks.length + fixtures.length * 2);
+  await toggleEngine(page);
+  const controls = player(page);
+  await controls.playAlbum(generated.title);
+  await controls.repeat();
+
+  const tracksPlayed = await playRounds(session, changeEngineTracks(output), engineSample);
+  const outputsChanged = await playRounds(session, changeEngineOutput(output), engineSample);
+
+  expect(errors, 'errors of the page').toEqual([]);
+  const samples = [...tracksPlayed, ...outputsChanged].map(({ sample }) => sample);
+  expect(new Set(samples.map(({ enginePid }) => enginePid)).size, 'engines that were started').toBe(1);
+  expect
+    .soft(
+      leaksIn(
+        tracksPlayed.map(({ sample }) => sample),
+        engineLimits
+      ),
+      'what built up over the changes of track'
+    )
+    .toEqual([]);
+  expect
+    .soft(
+      leaksIn(
+        outputsChanged.map(({ sample }) => sample),
+        engineLimits
+      ),
+      'what built up over the changes of output'
+    )
+    .toEqual([]);
 });

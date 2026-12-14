@@ -43,6 +43,7 @@ const ContextualAudioComponent = ({ nativeEngine, ...props }: ConnectedProps<typ
       connectNode,
       connectStandbyNode,
       activateNode,
+      releaseElements,
       setNormalization,
       setOutputDevice,
       addOutputChangeListener,
@@ -57,6 +58,7 @@ const ContextualAudioComponent = ({ nativeEngine, ...props }: ConnectedProps<typ
           connectNode={connectNode}
           connectStandbyNode={connectStandbyNode}
           activateNode={activateNode}
+          releaseElements={releaseElements}
           setNormalization={setNormalization}
           setOutputDevice={setOutputDevice}
           addOutputChangeListener={addOutputChangeListener}

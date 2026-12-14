@@ -2,6 +2,10 @@
 
 `client/audio/context.ts` owns the one `AudioContext` of the player. Every element plays through `createMediaElementSource` into an input gain, the equalizer and the destination.
 
+## Elements that leave the page
+
+Switching the native engine on unmounts the elements, and `releaseElements` replaces the context. Symptom: the page grew by 264 DOM nodes and 56 event listeners each time the setting was turned on and off again. Cause: a `MediaElementAudioSourceNode` is a pending activity of an open context, which keeps its element (and the 130 nodes of its media controls) after the element is gone; disconnecting it does not free it. How to check: a heap snapshot lists detached `<audio>` elements, and `domNodes` of the engine [soak run](../development/soak-run.md) rises with each round of output changes.
+
 ## Why the app does not force a rate
 
 `audioContext.sampleRate` is read-only and the output stream of Chromium opens at the default rate of the device, so `new AudioContext({ sampleRate: trackRate })` only adds a resample between the context and the device. There is no web API that sets the rate of the device; that needs a native output path (issue #287, first step in [native-engine.md](native-engine.md)). The app reads the rate of the device and never asks for one. A rate of the OS (Windows Sound settings, macOS Audio MIDI Setup, PipeWire `allowed-rates`) is the listener's to set.
