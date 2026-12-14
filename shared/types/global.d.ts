@@ -7,6 +7,7 @@ export interface ElectronApi {
   on: <T = unknown>(channel: string, listener: (payload: T) => void) => void;
   getPathForFile: (file: File) => string;
   /** Something blurs behind the translucent parts of the window (see window-backdrop.ts) */
+  engineMissing: boolean;
   blurred: boolean;
   /** The window is not transparent, so there is nothing to blur behind it (Windows 10) */
   opaque: boolean;

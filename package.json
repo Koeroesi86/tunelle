@@ -24,7 +24,7 @@
     "pretest:coverage": "npm run generate:schemas",
     "dev": "npm run generate:schemas && node scripts/tooling/prebuild.js && node scripts/tooling/tsc.js tsconfig.main.json out && node --max_old_space_size=2048 scripts/tooling/start.js",
     "build": "node scripts/tooling/tsc.js tsconfig.main.json out && node scripts/tooling/build.js",
-    "start": "electron out/index.js",
+    "start": "node scripts/tooling/electron-start.js out/index.js",
     "ffmpeg": "node scripts/ffmpeg/ffmpeg-build.js .cache/ffmpeg",
     "ffmpeg:flatpak": "node scripts/ffmpeg/flatpak-module.js",
     "dist": "node scripts/release/dist.js",

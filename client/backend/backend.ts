@@ -15,6 +15,8 @@ export interface Backend {
     mpris: boolean;
     /** The same on macOS and Windows while the native engine plays */
     engineControls: boolean;
+    /** The host has no engine binary, so the page plays with Web Audio whatever the setting says */
+    engineMissing: boolean;
   };
 }
 
@@ -24,7 +26,7 @@ const detachedBackend: Backend = {
   on: () => undefined,
   resolveUrl: (route) => `tunelle://app${route}`,
   pathForFile: () => '',
-  capabilities: { blur: false, opaque: false, mpris: false, engineControls: false },
+  capabilities: { blur: false, opaque: false, mpris: false, engineControls: false, engineMissing: false },
 };
 
 let current: Backend = detachedBackend;

@@ -9,6 +9,7 @@ import type { OutputDevice } from '../../../audio/output-device';
 import EngineAudioComponent from '../../../components/layout/audio-component/EngineAudioComponent';
 import { listenToEngine, sendEngineCommand } from '../../../audio/engine';
 import { Audio } from '../../../audio/context';
+import { playsWithEngine } from '../../../audio/native-engine';
 
 const mapState = (state: RootState) => ({
   currentSong: state.uiState.currentSong,
@@ -23,8 +24,8 @@ const mapState = (state: RootState) => ({
   normalization: state.uiState.normalization,
   outputDevice: state.uiState.outputDevice,
   devices: state.uiState.outputDevices,
-  nativeEngine: state.uiState.nativeEngine,
-  bitPerfect: state.uiState.nativeEngine && state.uiState.bitPerfect,
+  nativeEngine: playsWithEngine(state.uiState.nativeEngine),
+  bitPerfect: playsWithEngine(state.uiState.nativeEngine) && state.uiState.bitPerfect,
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({

@@ -43,9 +43,7 @@ The unit test compares with samples that an `OfflineAudioContext` of the app's E
 
 ## Running it
 
-`npm run dev` builds the engine (release, with the device output) and sets `TUNELLE_ENGINE`, unless it is set; without `cargo` it warns and the app runs without the engine.
-
-`TUNELLE_ENGINE=<path of the binary>` (`native/engine/target/debug/tunelle-engine` after `cargo build`; a package has it in `resources/engine/`), `TUNELLE_ENGINE_OUTPUT=file:<path>` for the samples and `TUNELLE_ENGINE_REALTIME=1` to render as fast as a device would take the samples (without it the file is written at once). The engine paces this against a running deadline, not with one sleep per chunk: the macOS CI runner oversleeps a 23 ms sleep to about 74 ms, which played at 0.3 times real time, so the end of a broken station came after the 30 s of the end to end test and it looked like a missing reconnect. To check, compare the growth of the output file with the clock (352,800 bytes a second at 44.1 kHz). `engine.integration.test.ts` builds the binary with `cargo build` and checks the bytes of a 24 bit file, a seek and the volume.
+Starting the engine in development, the fallback without a binary and a failed build: [native-engine-running.md](native-engine-running.md).
 
 ## Device output
 

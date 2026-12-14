@@ -5,6 +5,7 @@ import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import { Audio } from '../../../audio/context';
 import PlayerIntegrations from './PlayerIntegrations';
+import { playsWithEngine } from '../../../audio/native-engine';
 
 const mapState = (state: RootState) => ({
   isPlaying: state.uiState.isPlaying,
@@ -14,7 +15,7 @@ const mapState = (state: RootState) => ({
   upNext: state.uiState.upNext,
   streamTitle: state.uiState.streamTitle,
   streamArt: state.uiState.streamArt,
-  nativeEngine: state.uiState.nativeEngine,
+  nativeEngine: playsWithEngine(state.uiState.nativeEngine),
 });
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({

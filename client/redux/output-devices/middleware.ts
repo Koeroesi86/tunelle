@@ -1,4 +1,5 @@
 import { sendEngineCommand } from '../../audio/engine';
+import { playsWithEngine } from '../../audio/native-engine';
 import type { OutputDevice } from '../../audio/output-device';
 import { actionMiddleware, onAction } from '../on-action';
 
@@ -13,7 +14,7 @@ const listOutputDevices = async (): Promise<OutputDevice[]> => {
 
 /** Keeps the output devices that are there in the state; with the native engine they are its own, which it lists when asked. See docs/app/native-engine-device.md */
 const middleware = actionMiddleware((store) => {
-  const native = () => store.getState().uiState.nativeEngine;
+  const native = () => playsWithEngine(store.getState().uiState.nativeEngine);
   const refreshPage = () =>
     listOutputDevices()
       .then((devices) => {

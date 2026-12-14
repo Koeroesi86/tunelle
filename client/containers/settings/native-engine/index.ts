@@ -3,8 +3,14 @@ import type { Dispatch } from 'redux';
 import type { RootState } from '../../../redux/reducers';
 import type { AppAction } from '../../../redux/types';
 import NativeEngine from '../../../components/settings/native-engine/NativeEngine';
+import { playsWithEngine } from '../../../audio/native-engine';
+import { getBackend } from '../../../backend/backend';
 
-const mapState = ({ uiState: { nativeEngine, bitPerfect } }: RootState) => ({ enabled: nativeEngine, bitPerfect });
+const mapState = ({ uiState: { nativeEngine, bitPerfect } }: RootState) => ({
+  enabled: playsWithEngine(nativeEngine),
+  missing: getBackend().capabilities.engineMissing,
+  bitPerfect,
+});
 
 const mapDispatch = (dispatch: Dispatch<AppAction>) => ({
   toggle: () => dispatch({ type: 'TOGGLE_NATIVE_ENGINE', payload: {} }),

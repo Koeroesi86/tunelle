@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   mpris: process.platform === 'linux',
   // the media controls of the native engine are those of the main process too (electron/services/media-controls/)
   engineControls: process.platform === 'darwin' || process.platform === 'win32',
+  // there is no engine binary to start (electron/services/engine/engine.ts)
+  engineMissing: process.argv.includes('--engine-missing'),
   blurred: process.argv.includes('--window-blur'),
   opaque: process.argv.includes('--window-opaque'),
 });

@@ -1,7 +1,8 @@
 import childProcess from 'child_process';
 import fs from 'fs';
 import { createRequire } from 'module';
-import { join } from 'path';
+import os from 'os';
+import { delimiter, join } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 
 const { buildEngine } = createRequire(import.meta.url)('./build-engine');
@@ -23,6 +24,7 @@ describe('buildEngine', () => {
 
     buildEngine();
 
+    expect(run.mock.calls[0][2]).toHaveProperty('env.PATH', expect.stringContaining(`${delimiter}${join(os.homedir(), '.cargo', 'bin')}`));
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['build', '--release', '--locked', 'device']));
     expect(write).toHaveBeenCalledWith(
       expect.stringContaining('THIRD-PARTY-LICENSES.txt'),

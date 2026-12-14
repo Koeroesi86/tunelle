@@ -6,6 +6,7 @@ import registerWindowZoom from './window-zoom';
 import { recoverRenderer } from './recover-renderer';
 import { correctWindowBounds, minWindowSize } from './window-bounds';
 import { isDarkTheme } from '../theme';
+import { getEngineArguments } from '../services/engine/engine';
 import { applyWindowBackdrop, getBackdropArguments, getWindowBackdrop, getWindowBackground, isWindowTransparent } from './window-backdrop';
 
 const createWindow = () => {
@@ -34,7 +35,7 @@ const createWindow = () => {
       sandbox: true,
       nodeIntegration: false,
       disableBlinkFeatures: 'Auxclick',
-      additionalArguments: getBackdropArguments(backdrop, process.platform),
+      additionalArguments: [...getBackdropArguments(backdrop, process.platform), ...getEngineArguments()],
     },
   });
   applyWindowBackdrop(mainWindow, backdrop);

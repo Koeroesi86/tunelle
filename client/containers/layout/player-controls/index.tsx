@@ -7,11 +7,12 @@ import type { Track } from '@shared/types/library';
 import PlayerControls from '../../../components/layout/player-controls/PlayerControls';
 import { Audio } from '../../../audio/context';
 import { hostNameOf } from '../../../domain/remote-host-name';
+import { playsWithEngine } from '../../../audio/native-engine';
 
 const mapState = (state: RootState) => ({
   isPlaying: state.uiState.isPlaying,
   volume: state.uiState.volume,
-  volumeLocked: state.uiState.nativeEngine && state.uiState.bitPerfect,
+  volumeLocked: playsWithEngine(state.uiState.nativeEngine) && state.uiState.bitPerfect,
   shuffle: state.uiState.shuffle,
   repeat: state.uiState.repeat,
   currentTime: state.uiState.currentTime,

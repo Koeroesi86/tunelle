@@ -81,7 +81,7 @@ describe('useMediaSession', () => {
       on: vi.fn(),
       resolveUrl: (route) => route,
       pathForFile: () => '',
-      capabilities: { blur: false, opaque: false, mpris: false, engineControls: true },
+      capabilities: { blur: false, opaque: false, mpris: false, engineControls: true, engineMissing: false },
     });
     const given = { play: vi.fn(), pause: vi.fn(), previousSong: vi.fn(), nextSong: vi.fn() };
     const { rerender } = renderHook(

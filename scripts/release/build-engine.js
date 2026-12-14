@@ -1,9 +1,13 @@
 // Builds the audio engine for the package, with the license texts of its crates next to it (docs/app/native-engine.md)
 const childProcess = require('child_process')
 const fs = require('fs')
-const { dirname, join, resolve } = require('path')
+const { homedir } = require('os')
+const { delimiter, dirname, join, resolve } = require('path')
 
 const root = resolve(__dirname, '../..')
+
+// rustup installs cargo into the home folder, which the shell of an IDE may not have on PATH; one on PATH wins
+const cargoEnv = () => ({ ...process.env, PATH: [process.env.PATH, join(homedir(), '.cargo', 'bin')].join(delimiter) })
 
 const licenseTexts = folder =>
   fs
@@ -16,7 +20,7 @@ const notice = ({ name, version, license, manifest_path: path }) => [`## ${name}
 // builds the crate for release, and writes the license texts of its crates next to what it built
 const buildCrate = (crate, features = []) => {
   const manifest = join(root, 'native', crate, 'Cargo.toml')
-  const cargo = args => childProcess.execFileSync('cargo', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] })
+  const cargo = args => childProcess.execFileSync('cargo', args, { encoding: 'utf8', env: cargoEnv(), maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] })
   cargo(['build', '--release', '--locked', ...features, '--manifest-path', manifest])
   // the crates of every system are listed, which names more than one binary holds
   const { packages } = JSON.parse(cargo(['metadata', '--format-version', '1', '--locked', ...features, '--manifest-path', manifest]))
