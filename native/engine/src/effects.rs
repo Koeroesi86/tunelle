@@ -77,6 +77,11 @@ impl History {
     fn next(&mut self, coefficients: &Coefficients, x: f64) -> f64 {
         let [b0, b1, b2, a1, a2] = *coefficients;
         let y = b0 * x + b1 * self.x1 + b2 * self.x2 - a1 * self.y1 - a2 * self.y2;
+        // huge samples can leave the range of `f32`, which the history would keep for good
+        if !(y as f32).is_finite() {
+            *self = History::default();
+            return 0.0;
+        }
         *self = History { x1: x, x2: self.x1, y1: y, y2: self.y1 };
         y
     }
@@ -143,7 +148,9 @@ impl Effects {
         for frame in samples.chunks_mut(channels) {
             self.gain += (self.target - self.gain) * step;
             for sample in frame.iter_mut() {
-                *sample = (f64::from(*sample) * self.gain) as f32;
+                let scaled = (f64::from(*sample) * self.gain) as f32;
+                // a NaN of a damaged file would stay in the history of the filters and the spectrum
+                *sample = if scaled.is_finite() { scaled } else { 0.0 };
             }
             self.spectrum.push(frame.iter().sum::<f32>() / channels as f32);
             for (channel, sample) in frame.iter_mut().enumerate() {
@@ -217,6 +224,23 @@ mod tests {
         let low = Band { kind: BandType::Lowshelf, frequency: 70.0, gain: 6.0 };
         assert!((coefficients(low, 100.0)[0] - 10f64.powf(6.0 / 20.0)).abs() < 1e-12);
         assert_eq!(coefficients(Band { kind: BandType::Highshelf, ..low }, 100.0), IDENTITY);
+    }
+
+    #[test]
+    fn a_sample_that_is_no_number_is_silence_and_the_filters_go_on() {
+        let filtered = |first: f32| {
+            let mut effects = Effects::new();
+            effects.set_bands(bands([5.0; 10]));
+            let mut samples = impulses();
+            samples[0] = first;
+            effects.process(&mut samples, 48000.0, 1);
+            samples
+        };
+        for broken in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(filtered(broken), filtered(0.0));
+        }
+        // finite, but the boost takes it out of the range
+        assert!(filtered(f32::MAX).iter().all(|sample| sample.is_finite()));
     }
 
     #[test]
