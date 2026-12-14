@@ -73,6 +73,10 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
     match info.and_then(|info| sink.open(info.sample_rate, info.channels, info.bits).map(|output| (info, output))) {
         Ok((info, (rate, channels))) => {
             player.set_output(rate, channels);
+            // a `play` can come before the header of a track that the host sends, and the output is opened paused
+            if player.playing {
+                sink.resume();
+            }
             emit(&Event::Loaded {
                 path,
                 duration: (!player.live()).then(|| info.duration()),
@@ -87,6 +91,14 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
             error(format!("cannot load {path}: {problem}"));
         }
     }
+}
+
+/// Nothing is rendered while the header is awaited, when the output may not be open yet
+fn write(sink: &mut dyn Sink, samples: Vec<f32>) -> io::Result<()> {
+    if samples.is_empty() {
+        return Ok(());
+    }
+    sink.write(samples)
 }
 
 fn run(mut sink: Box<dyn Sink>, realtime: bool) {
@@ -187,7 +199,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 waiting = samples.is_empty() && !player.at_end();
                 let (rate, channels) = player.output_format();
                 rendered = (samples.len() / usize::from(channels)) as f64 / f64::from(rate);
-                if let Err(problem) = sink.write(samples) {
+                if let Err(problem) = write(sink.as_mut(), samples) {
                     // `deviceLost` has said it
                     if !sink.lost() {
                         error(format!("cannot write: {problem}"));
@@ -240,5 +252,47 @@ fn main() {
             eprintln!("cannot open {target}: {problem}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Fake {
+        written: usize,
+        resumed: bool,
+    }
+
+    impl Sink for Fake {
+        fn write(&mut self, _samples: Vec<f32>) -> io::Result<()> {
+            self.written += 1;
+            Ok(())
+        }
+        fn resume(&mut self) {
+            self.resumed = true;
+        }
+    }
+
+    #[test]
+    fn writes_nothing_while_there_are_no_samples() {
+        let mut sink = Fake::default();
+        write(&mut sink, Vec::new()).unwrap();
+        write(&mut sink, vec![0.0, 0.0]).unwrap();
+        assert_eq!(sink.written, 1);
+    }
+
+    #[test]
+    fn resumes_an_output_that_opens_after_play() {
+        let mut sink = Fake::default();
+        let mut player = Player::new();
+        player.load_from_host("station", 1, None);
+        player.playing = true;
+        player.want();
+        let header = wav::build_wav(1, 2, 16, false, &[]);
+        let (_, _, info) = player.receive(1, 0, &header).unwrap();
+        opened(&mut player, &mut sink, info);
+        assert!(sink.resumed);
     }
 }

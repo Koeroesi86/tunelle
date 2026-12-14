@@ -59,6 +59,19 @@ describe('createEnginePlayer', () => {
     expect(sent()).toEqual(['stop', 'play']);
   });
 
+  it('asks the engine to play only a track that it holds', async () => {
+    const { player, sent } = setup();
+
+    player.play();
+    expect(sent()).toEqual([]);
+
+    await player.load(track.path, false);
+    player.play();
+    player.stop();
+    player.play();
+    expect(sent()).toEqual(['stop', 'play', 'stop']);
+  });
+
   it('ends a load that another one replaces', async () => {
     const { player, sent } = setup();
 

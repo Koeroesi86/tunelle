@@ -165,7 +165,6 @@ impl Sink for DeviceSink {
         }
         .map_err(failed)?;
         stream.pause().ok();
-        eprintln!("device: {sample_rate} Hz, {channels} channels, {format}");
         self.output = Some(Output { stream, format: (sample_rate, channels, format), chunks });
         Ok((sample_rate, channels))
     }

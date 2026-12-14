@@ -26,6 +26,8 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
   /** Settles once the current track is in the engine, as a queued one that arrives before it would be dropped */
   let loading: Promise<boolean> | undefined;
   let wantsPlay = false;
+  /** Whether the engine holds a track, as it refuses a `play` without one: the page asks for it before its `load` */
+  let held = false;
   /** A seek that came while the current track loaded, which the engine would drop */
   let startAt: number | undefined;
 
@@ -43,6 +45,7 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
     current.abort();
     queued.abort();
     loading = undefined;
+    held = false;
     engine.send({ cmd: 'stop' });
   };
 
@@ -71,6 +74,7 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
       if (signal.aborted) return undefined;
 
       loading = undefined;
+      held = loaded === true;
       if (loaded && startAt !== undefined) engine.send({ cmd: 'seek', seconds: startAt });
       if (loaded && wantsPlay) engine.send({ cmd: 'play' });
       return loaded;
@@ -90,7 +94,7 @@ export const createEnginePlayer = (engine: Engine, { database, sources, radio }:
     },
     play: () => {
       wantsPlay = true;
-      if (!loading) engine.send({ cmd: 'play' });
+      if (held) engine.send({ cmd: 'play' });
     },
     pause: () => {
       wantsPlay = false;

@@ -1,8 +1,15 @@
 import { finished, type Readable } from 'stream';
-import { liveMargin, maxLiveLag } from '@shared/constants/live-edge';
+import { maxLiveLag } from '@shared/constants/live-edge';
 
 /** How far a WAV header is looked for in a stream */
 const headerLimit = 64 * 1024;
+
+/** A burst is over once no more than `settledSeconds` of audio arrive in `settleWindow` ms, or after `settleLimit` ms */
+const settleWindow = 500;
+const settledSeconds = 1;
+const settleLimit = 5000;
+/** The seconds a station is started and caught up with, as some send in lumps over a second late */
+const reserve = 4;
 
 interface Layout {
   byteRate: number;
@@ -24,25 +31,48 @@ const layoutOf = (bytes: Buffer, at = 12, format?: Omit<Layout, 'start'>): Layou
 };
 
 /** What has arrived and was not read; once the header is known, its samples are kept near the newest ones */
-const createBacklog = () => {
+const createBacklog = (released: () => void) => {
   let chunks: Buffer[] = [];
   let length = 0;
   let layout: Layout | undefined;
   let head: Buffer | undefined = Buffer.alloc(0);
 
+  let arrived = 0;
+  // the samples wait for the burst of a station to end, so what is skipped in it is never heard
+  let holding = true;
+  let settling: NodeJS.Timeout | undefined;
+
   const append = (chunk: Buffer) => {
     chunks.push(chunk);
     length += chunk.length;
+    arrived += chunk.length;
   };
 
   // whole frames only, so the samples that follow stay in step with what was read before
-  const trim = ({ byteRate, frameSize }: Layout) => {
-    if (length <= maxLiveLag * byteRate) return;
+  const trim = ({ byteRate, frameSize }: Layout, lag = maxLiveLag) => {
+    if (length <= lag * byteRate) return;
 
-    const dropped = Math.floor((length - liveMargin * byteRate) / frameSize) * frameSize;
+    const dropped = Math.floor((length - reserve * byteRate) / frameSize) * frameSize;
     const rest = Buffer.concat(chunks).subarray(dropped);
     chunks = [rest];
     length = rest.length;
+  };
+
+  const release = () => {
+    clearTimeout(settling);
+    holding = false;
+    if (layout) trim(layout, reserve);
+    released();
+  };
+
+  const settle = (waited: number) => {
+    const seen = arrived;
+    settling = setTimeout(() => {
+      const early = layout && (arrived - seen > settledSeconds * layout.byteRate || length < reserve * layout.byteRate);
+      if (early && waited + settleWindow < settleLimit) return settle(waited + settleWindow);
+
+      release();
+    }, settleWindow);
   };
 
   // the header stands apart from the samples, so it is never dropped
@@ -56,6 +86,8 @@ const createBacklog = () => {
     head = undefined;
     // without a layout the bytes are handed on as they are
     header = bytes.subarray(0, layout?.start ?? bytes.length);
+    if (layout) settle(0);
+    else holding = false;
     const samples = bytes.subarray(header.length);
     if (samples.length) push(samples);
   };
@@ -75,6 +107,8 @@ const createBacklog = () => {
         header = undefined;
         return first;
       }
+      if (holding) return undefined;
+
       const chunk = chunks.shift();
       length -= chunk?.length ?? 0;
       return chunk;
@@ -83,6 +117,8 @@ const createBacklog = () => {
     end: () => {
       if (head?.length) header = head;
       head = undefined;
+      clearTimeout(settling);
+      holding = false;
     },
   };
 };
@@ -92,10 +128,10 @@ const createBacklog = () => {
  * what the reader is too far behind on is dropped. See docs/app/native-engine.md
  */
 export const atLiveEdge = (audio: Readable): AsyncGenerator<Buffer> => {
-  const backlog = createBacklog();
   let over = false;
   let failure: Error | undefined;
   let wake: (() => void) | undefined;
+  const backlog = createBacklog(() => wake?.());
 
   audio.on('data', (chunk: Buffer) => {
     backlog.push(chunk);
