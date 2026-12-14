@@ -1,5 +1,6 @@
 const { resolve } = require('path')
 const { spawn } = require('child_process')
+const { devEngine } = require('../dev-engine')
 
 // VS Code terminals set ELECTRON_RUN_AS_NODE, which starts electron as plain node without the app module
 const { ELECTRON_RUN_AS_NODE, ...env } = process.env
@@ -33,7 +34,7 @@ module.exports = function (host, port) {
         ],
         {
           shell: true,
-          env,
+          env: devEngine(env),
           stdio: 'inherit',
           cwd: resolve(__dirname, '../../../')
         }
