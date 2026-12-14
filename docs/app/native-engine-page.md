@@ -12,6 +12,8 @@ It does load, play and pause, seek, volume, the end of a track, a file that does
 
 "Bit-perfect output" is a switch under the one of the engine, off by default and shown while the engine is on. It is the `bitPerfect` setting, and counts only with `nativeEngine` on. `EngineAudioComponent` then sends volume 1, gain 1 (also for the queued track) and a flat equalizer, on a load and when the switch changes during playback, and sends the stored values again when it is turned off. The mute, volume slider and full volume button and the equalizer page are disabled meanwhile. The keys, the media controls of the system and the remote control may still change the stored volume, which does not reach the engine. Switching it pauses, so the sound, which leaves at full level even if the volume was muted, starts only on play.
 
+On Linux it also sends `matchRate`, before each load and when the switch changes, and the engine asks PipeWire to run the hardware at the rate of the file ([rate switching](native-engine-device.md#rate-switching-through-the-sound-server)).
+
 What this gives is the samples of the file unchanged by the engine. It is bit-perfect only on an exclusive device (see [native-engine-device.md](native-engine-device.md)) and at a rate and channel count the device takes, as otherwise the engine or the system converts. 16 and 24 bit integer and 32 bit float samples fit the `f32` of the engine; 32 bit integer files lose precision in it. A test of the engine compares 16 and 24 bit samples after `render` with those of the file; what a device puts out was not measured.
 
 ## Media controls

@@ -16,6 +16,8 @@ const engineControls = [
   z.object({ cmd: z.literal('devices') }),
   // without an `id` the default device
   z.object({ cmd: z.literal('device'), id: z.string().optional() }),
+  // asks the sound server to run the hardware at the rate of the file, on Linux
+  z.object({ cmd: z.literal('matchRate'), on: z.boolean() }),
 ] as const;
 
 export const engineCommandSchema = z.discriminatedUnion('cmd', [
@@ -88,6 +90,6 @@ export const enginePlayerEventSchema = z.discriminatedUnion('event', [
 
 export type EnginePlayerCommand = z.infer<typeof enginePlayerCommandSchema>;
 export type EnginePlayerEvent = z.infer<typeof enginePlayerEventSchema>;
-export type EngineControl = Extract<EngineCommand, { cmd: 'seek' | 'volume' | 'gain' | 'equalizer' | 'spectrum' | 'devices' | 'device' }>;
+export type EngineControl = Extract<EngineCommand, { cmd: 'seek' | 'volume' | 'gain' | 'equalizer' | 'spectrum' | 'devices' | 'device' | 'matchRate' }>;
 export type EngineCommand = z.infer<typeof engineCommandSchema>;
 export type EngineEvent = z.infer<typeof engineEventSchema>;

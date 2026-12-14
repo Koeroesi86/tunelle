@@ -142,6 +142,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     if (!song || !loaded.current) return send({ cmd: 'stop' });
 
     selectDevice();
+    // before the load, so the output is opened with it
+    send({ cmd: 'matchRate', on: latest.current.bitPerfect });
     send({ cmd: 'load', path: song.path, play });
     // an engine that starts with this command is at full volume, with no gain and a flat equalizer
     send({ cmd: 'volume', value });
@@ -269,6 +271,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   useEffect(changeTrack, [currentSong]);
 
   useEffect(queueNext, [upNext?.path, nextGain]);
+
+  useUpdateEffect(() => send({ cmd: 'matchRate', on: bitPerfect }), [bitPerfect]);
 
   useUpdateEffect(() => send({ cmd: 'volume', value: volume }), [volume]);
 

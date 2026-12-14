@@ -4,6 +4,7 @@ use crate::sink::Sink;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
@@ -32,6 +33,21 @@ pub struct DeviceSink {
     generation: Arc<AtomicU64>,
     /// Raised by the stream when its device is gone
     lost: Arc<AtomicBool>,
+    /// Whether PipeWire is asked to run the hardware at the rate of the stream
+    match_rate: bool,
+    /// The `PULSE_PROP` the process was started with
+    user_props: Option<OsString>,
+}
+
+/// The properties of the next stream: those of the user, and with a `rate` the one that makes PipeWire run at it
+fn pulse_props(user: Option<OsString>, rate: Option<u32>) -> Option<OsString> {
+    let Some(rate) = rate else { return user };
+    let mut props = user.map_or_else(OsString::new, |mut user| {
+        user.push(" ");
+        user
+    });
+    props.push(format!("node.force-rate={rate}"));
+    Some(props)
 }
 
 fn failed(problem: impl ToString) -> io::Error {
@@ -126,7 +142,8 @@ fn build<T: SizedSample + FromSample<f32>>(
 
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
-        Ok(DeviceSink { device: find(id)?, output: None, generation: Arc::default(), lost: Arc::default() })
+        let user_props = std::env::var_os("PULSE_PROP");
+        Ok(DeviceSink { device: find(id)?, output: None, generation: Arc::default(), lost: Arc::default(), match_rate: false, user_props })
     }
 }
 
@@ -157,6 +174,11 @@ impl Sink for DeviceSink {
         let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
         let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
         let (generation, lost) = (self.generation.clone(), self.lost.clone());
+        // read by the PulseAudio plugin of ALSA for each stream it opens. See docs/app/native-engine-device.md
+        match pulse_props(self.user_props.clone(), self.match_rate.then_some(sample_rate)) {
+            Some(props) => std::env::set_var("PULSE_PROP", props),
+            None => std::env::remove_var("PULSE_PROP"),
+        }
         let stream = match format {
             SampleFormat::F32 => build::<f32>(&self.device, config, queue, generation, lost),
             SampleFormat::I32 => build::<i32>(&self.device, config, queue, generation, lost),
@@ -213,6 +235,16 @@ impl Sink for DeviceSink {
         Ok(())
     }
 
+    fn match_rate(&mut self, on: bool) -> bool {
+        let on = on && cfg!(target_os = "linux");
+        if on == self.match_rate {
+            return false;
+        }
+        self.match_rate = on;
+        self.output = None;
+        true
+    }
+
     fn lost(&self) -> bool {
         self.lost.load(Ordering::Acquire)
     }
@@ -237,6 +269,15 @@ mod tests {
         assert_eq!(pick_format(&formats, 24), Some(SampleFormat::I32));
         assert_eq!(pick_format(&formats[..1], 24), None);
         assert_eq!(pick_format(&formats[..1], 16), Some(SampleFormat::I16));
+    }
+
+    #[test]
+    fn adds_the_forced_rate_to_the_properties_of_the_user() {
+        let user = || Some(OsString::from("media.role=music"));
+        assert_eq!(pulse_props(None, None), None);
+        assert_eq!(pulse_props(user(), None), user());
+        assert_eq!(pulse_props(None, Some(44100)), Some("node.force-rate=44100".into()));
+        assert_eq!(pulse_props(user(), Some(96000)), Some("media.role=music node.force-rate=96000".into()));
     }
 
     #[test]
