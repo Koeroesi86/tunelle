@@ -114,10 +114,16 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
     let mut since_position = 0.0;
     // playing, but the bytes of the host are not there yet
     let mut waiting = false;
+    // when the next chunk of `--realtime` is due, so an oversleep is made up. See docs/app/native-engine.md
+    let mut due: Option<Instant> = None;
     emit(&Event::Ready);
     loop {
         while let Some((id, offset, bytes)) = player.want() {
             emit(&Event::Need { id, offset, bytes });
+        }
+        // a pause or a wait for bytes is not to be caught up with
+        if !player.playing || waiting {
+            due = None;
         }
         let command = if player.playing && !waiting { receiver.try_recv().ok() } else { receiver.recv().ok().or(Some(Command::Quit)) };
         match command {
@@ -213,7 +219,9 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
             }
         }
         if realtime {
-            std::thread::sleep(Duration::from_secs_f64(rendered).saturating_sub(started.elapsed()));
+            let next = due.unwrap_or(started) + Duration::from_secs_f64(rendered);
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
+            due = Some(next);
         }
         since_position += rendered;
         if player.at_end() {
