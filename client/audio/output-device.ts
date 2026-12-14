@@ -14,6 +14,15 @@ export const restoreOutputDevice = (value: unknown): OutputDevice | undefined =>
   return typeof id === 'string' && typeof label === 'string' && id !== defaultOutputId ? { id, label } : undefined;
 };
 
-/** The id to play on: the saved device by its id, else by its name; a device that is not there gives the default */
+/** A device that only the native engine lists, and holds for itself: see docs/app/native-engine-device.md */
+export const isExclusive = (id: string) => id.startsWith('alsa:hw:') || id.startsWith('exclusive:');
+
+/**
+ * The id to play on: the saved device by its id, else by its name; a device that is not there gives the default.
+ * An exclusive device and a shared one can carry the same name, so the name never crosses from one kind to the other.
+ */
 export const resolveOutputId = (saved: OutputDevice | undefined, devices: OutputDevice[]) =>
-  [devices.find(({ id }) => id === saved?.id), devices.find(({ label }) => label !== '' && label === saved?.label)].find(Boolean)?.id ?? defaultOutputId;
+  [
+    devices.find(({ id }) => id === saved?.id),
+    devices.find(({ id, label }) => label !== '' && label === saved?.label && isExclusive(id) === isExclusive(saved.id)),
+  ].find(Boolean)?.id ?? defaultOutputId;

@@ -72,4 +72,4 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 
 ## What is not done
 
-- The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows, and the choice of the library: cpal is not confirmed until exclusive mode on macOS is tried.
+- The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows: [exclusive output](native-engine-device.md#exclusive-output-on-macos-and-windows) is written for both and has not run on either.

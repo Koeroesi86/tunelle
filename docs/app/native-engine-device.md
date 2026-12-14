@@ -4,7 +4,7 @@ A part of [native-engine.md](native-engine.md).
 
 ## Device output
 
-The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file). A rate or channel count that the device does not have is converted to (below). The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail (a queued track does not).
+The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`), and exclusive output of its own on macOS and Windows ([below](#exclusive-output-on-macos-and-windows)); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file). A rate or channel count that the device does not have is converted to (below). The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail (a queued track does not).
 
 ### Tried on Linux
 
@@ -16,9 +16,31 @@ A laptop with an ALC298 codec, PipeWire 1.6.12, cpal 0.18.2, silent files of 2.5
 | `alsa:hw:CARD=3,DEV=0` | 48 kHz, 24 bit | 48 kHz, `S32_LE` | device busy |
 | `alsa:hw:CARD=3,DEV=0` | 96 kHz, 24 bit | refused by the engine: the device does not offer it | |
 
-So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using, macOS and Windows.
+So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using.
 
-The output device setting marks the `alsa:hw:` ids as exclusive, as `hw:` and `plughw:` carry the same name. `plughw:` is not marked, as ALSA may convert there. The mark does not mean bit-perfect: the gain, the equalizer and the volume still change the samples unless [bit-perfect output](native-engine-page.md#bit-perfect-output) is on. The Flatpak cannot reach ALSA, so it lists none.
+The output device setting marks the `alsa:hw:` ids (and the `exclusive:` ones below) as exclusive, as `hw:` and `plughw:` carry the same name. `plughw:` is not marked, as ALSA may convert there. The mark does not mean bit-perfect: the gain, the equalizer and the volume still change the samples unless [bit-perfect output](native-engine-page.md#bit-perfect-output) is on. The Flatpak cannot reach ALSA, so it lists none.
+
+## Exclusive output on macOS and Windows
+
+**Nothing of this has run on macOS or Windows.** It was type checked for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` on Linux, CI builds it, and the unit tests cover what does not call the system: the list of entries, the queue, the sample conversion (`wave.rs`) and the period arithmetic.
+
+On these systems every output device is listed twice: as cpal names it, and right after it as `exclusive:<cpal id>` with the same label. The default device (no id) is never exclusive. Because the labels are equal, the app looks a saved device up by name only among devices of its own kind, exclusive or not. The browser's player has no `exclusive:` ids, so with the engine off such a choice plays on the default and the setting says so.
+
+`device.rs` holds the queue (generation, discard, silence on an underrun, the 200 ms tail) for every kind of device; a `Backend` only picks the format and starts a paused stream.
+
+### macOS: hog mode (`hog.rs`)
+
+The engine writes its process id to `kAudioDevicePropertyHogMode` before cpal builds the stream, and reads it back: if another process holds the device, the error says it is in use. Writing the property toggles it, so it is written only when the device is free. It is written back to `-1` when another device is selected, the stream reports its device lost, a stream can not be built, or the engine exits; the system drops it too when a process dies.
+
+cpal 0.18.2 sets the rate of an output device itself when it builds a stream: it first tries to set the physical format to the sample format of the stream (`f32`), and else only `kAudioDevicePropertyNominalSampleRate`. So this happens while the device is held. An integer DAC has no `f32` physical format, so **the bit depth stays as Audio MIDI Setup has it**: a 24 bit file on a device left at 16 bit loses bits, which the engine does not notice.
+
+### Windows: WASAPI exclusive mode (`wasapi.rs`)
+
+cpal opens WASAPI in shared mode only, so this path is the engine's own, with the `windows` crate. The stream is event driven with a buffer of the default device period, on a thread of its own with the "Pro Audio" priority. The format is asked with `IsFormatSupported` over `WAVEFORMATEXTENSIBLE` and chosen by the same `pick` as elsewhere: `f32`, 32 bit, 24 in 32, packed 24, and 16 bit only for a 16 bit file. A buffer that is not aligned (`AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED`) is opened again with the size the device gives. A device in use and exclusive use turned off in the sound settings have their own messages; any failure of a running stream is `deviceLost`. The device is held while a stream is open, also a paused one.
+
+To check on hardware: the two entries, a second app while a track plays and is paused, the rate and bit depth of the device for 44.1 and 96 kHz files, pause and seek (no stale or missing audio), a USB DAC that only takes 24 bit, unplugging, and on macOS a hogged device that was the system default.
+
+Not handled: drivers that take 16 bit only as a plain `WAVEFORMATEX`, and more than two channels.
 
 ## Rate switching through the sound server
 
