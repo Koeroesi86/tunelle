@@ -116,8 +116,8 @@ test.describe('the native engine', () => {
     await expect.poll(() => pitchOf(output), { timeout: 30_000 }).toBeCloseTo(440, -1);
 
     stations.drop();
+    await expect.poll(() => stations.connections(), { timeout: 30_000 }).toBe(2);
     await expect.poll(() => pitchOf(output), { timeout: 30_000 }).toBeCloseTo(880, -1);
-    expect(stations.connections()).toBe(2);
 
     await controls.pause();
     const written = await whenStill(output);
