@@ -84,6 +84,16 @@ fn reopen(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
     Ok(())
 }
 
+/// A device that was lost is opened again, and may come back with another format
+fn play(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
+    player.playing = !player.at_end();
+    if sink.lost() {
+        return reopen(player, sink);
+    }
+    sink.resume();
+    Ok(())
+}
+
 fn switch(player: &mut Player, sink: &mut dyn Sink, id: Option<&str>) -> io::Result<()> {
     sink.select(id)?;
     reopen(player, sink)
@@ -189,14 +199,9 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                 _ => {}
             },
             Some(Command::Play) if player.loaded() => {
-                // a device that was lost is opened again
-                let reopened = if sink.lost() { player.info().map(|info| sink.open(info.sample_rate, info.channels, info.bits)) } else { None };
-                match reopened {
-                    Some(Err(problem)) => playback_failed(format!("cannot open the device: {problem}")),
-                    _ => {
-                        player.playing = !player.at_end();
-                        sink.resume();
-                    }
+                if let Err(problem) = play(&mut player, sink.as_mut()) {
+                    player.playing = false;
+                    playback_failed(format!("cannot open the device: {problem}"));
                 }
             }
             Some(Command::Play) => error("nothing is loaded"),
@@ -243,7 +248,7 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
         let mut rendered = 0.0;
         match player.render(CHUNK_FRAMES) {
             Ok(samples) => {
-                waiting = samples.is_empty() && !player.at_end();
+                waiting = samples.is_empty() && player.awaits_bytes();
                 let (rate, channels) = player.output_format();
                 rendered = (samples.len() / usize::from(channels)) as f64 / f64::from(rate);
                 if let Err(problem) = write(sink.as_mut(), samples) {
@@ -314,6 +319,8 @@ mod tests {
         resumed: bool,
         opened: usize,
         matching: bool,
+        lost: bool,
+        rate: Option<u32>,
     }
 
     impl Sink for Fake {
@@ -326,7 +333,11 @@ mod tests {
         }
         fn open(&mut self, sample_rate: u32, channels: u16, _bits: u16) -> io::Result<(u32, u16)> {
             self.opened += 1;
-            Ok((sample_rate, channels))
+            self.lost = false;
+            Ok((self.rate.unwrap_or(sample_rate), channels))
+        }
+        fn lost(&self) -> bool {
+            self.lost
         }
         fn match_rate(&mut self, on: bool) -> bool {
             std::mem::replace(&mut self.matching, on) != on
@@ -355,6 +366,21 @@ mod tests {
     }
 
     #[test]
+    fn plays_on_a_lost_device_in_the_format_it_comes_back_with() {
+        let mut sink = Fake::default();
+        let mut player = Player::new();
+        player.load_from_host("station", 1, None);
+        player.want();
+        let header = wav::build_wav(1, 4, 16, false, &[0; 8]);
+        player.receive(1, 0, &header).unwrap().2.unwrap();
+        player.set_output(4, 1);
+        (sink.lost, sink.rate) = (true, Some(8));
+        play(&mut player, &mut sink).unwrap();
+        assert_eq!((sink.opened, player.output_format()), (1, (8, 1)));
+        assert!(player.playing && sink.resumed);
+    }
+
+    #[test]
     fn opens_a_loaded_track_again_only_when_the_rate_matching_changes() {
         let mut sink = Fake::default();
         let mut player = Player::new();
@@ -363,7 +389,7 @@ mod tests {
         player.load_from_host("station", 1, None);
         player.want();
         let header = wav::build_wav(1, 2, 16, false, &[]);
-        player.receive(1, 0, &header).unwrap();
+        player.receive(1, 0, &header).unwrap().2.unwrap();
         match_rate(&mut player, &mut sink, true).unwrap();
         assert_eq!(sink.opened, 0);
         match_rate(&mut player, &mut sink, false).unwrap();

@@ -253,6 +253,12 @@ impl Player {
         self.current.as_ref().is_some_and(Track::at_end)
     }
 
+    /// Whether only bytes of the host can make `render` give more; a resampler that holds everything back is no wait
+    pub fn awaits_bytes(&self) -> bool {
+        let starved = |track: &Track| matches!(&track.source, Source::Host(host) if track.info.is_none_or(|info| (host.held() as u64) < info.frame_size()));
+        self.current.as_ref().is_some_and(|track| !track.at_end() && starved(track))
+    }
+
     /// The next frames of the output as interleaved `f32`: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
     pub fn render(&mut self, frames: usize) -> io::Result<Vec<f32>> {
         let Some(track) = self.current.as_mut() else { return Ok(Vec::new()) };
@@ -343,6 +349,20 @@ mod tests {
         assert_eq!(samples, expected);
         std::fs::remove_file(first).ok();
         std::fs::remove_file(second).ok();
+    }
+
+    #[test]
+    fn waits_for_the_host_only_not_for_the_resampler_of_a_file() {
+        let (mut player, path) = player_with(&[8192; 3000]);
+        // so far down that the first chunk gives no frame
+        player.current.as_mut().unwrap().info.as_mut().unwrap().sample_rate = 768_000;
+        player.set_output(44_100, 1);
+        assert!(player.render(1024).unwrap().is_empty());
+        assert!(!player.awaits_bytes());
+        assert!(!player.render(1024).unwrap().is_empty());
+        player.load_from_host("station", 1, None);
+        assert!(player.awaits_bytes());
+        std::fs::remove_file(path).ok();
     }
 
     #[test]
