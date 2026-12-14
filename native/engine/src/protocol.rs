@@ -50,6 +50,8 @@ pub enum Command {
     Devices,
     /// Plays on this device from now on, without an `id` on the default one
     Device { id: Option<String> },
+    /// Asks the sound server to run the hardware at the rate of the file, on Linux
+    MatchRate { on: bool },
     Quit,
 }
 
@@ -89,6 +91,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Command>(r#"{"cmd":"play"}"#).unwrap(), Command::Play);
         assert!(serde_json::from_str::<Command>(r#"{"cmd":"explode"}"#).is_err());
         assert_eq!(serde_json::from_str::<Command>(r#"{"cmd":"device"}"#).unwrap(), Command::Device { id: None });
+        assert_eq!(serde_json::from_str::<Command>(r#"{"cmd":"matchRate","on":true}"#).unwrap(), Command::MatchRate { on: true });
     }
 
     #[test]

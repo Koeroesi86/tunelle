@@ -55,6 +55,7 @@ describe('EngineAudioComponent', () => {
 
     expect(sent()).toEqual([
       { cmd: 'devices' },
+      { cmd: 'matchRate', on: false },
       { cmd: 'load', path: '/a.flac', play: false },
       { cmd: 'volume', value: 0.5 },
       { cmd: 'gain', value: 1 },
@@ -73,12 +74,18 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toContainEqual({ cmd: 'gain', value: 1 });
     expect(sent()).toContainEqual({ cmd: 'equalizer', bands: flatBands });
     expect(sent()).toContainEqual({ cmd: 'queue', path: '/b.flac', gain: 1 });
+    // before the load, so the output is opened with it
+    expect(sent().slice(1, 3)).toEqual([
+      { cmd: 'matchRate', on: true },
+      { cmd: 'load', path: '/a.flac', play: true },
+    ]);
     send.mockClear();
     update({ currentSong: loud, upNext: next, bitPerfect: true, volume: 0.2 });
     expect(sent()).toEqual([]);
 
     update({ currentSong: loud, upNext: next, bitPerfect: false });
 
+    expect(sent()).toContainEqual({ cmd: 'matchRate', on: false });
     expect(sent()).toContainEqual({ cmd: 'volume', value: 0.5 });
     expect(sent()).toContainEqual({ cmd: 'gain', value: 10 ** (-6 / 20) });
     expect(sent()).toContainEqual({ cmd: 'equalizer', bands: expect.arrayContaining([{ type: 'lowshelf', frequency: 70, gain: 3 }]) });
@@ -86,6 +93,7 @@ describe('EngineAudioComponent', () => {
     send.mockClear();
     update({ currentSong: loud, upNext: next, bitPerfect: true });
 
+    expect(sent()).toContainEqual({ cmd: 'matchRate', on: true });
     expect(sent()).toContainEqual({ cmd: 'volume', value: 1 });
     expect(sent()).toContainEqual({ cmd: 'gain', value: 1 });
     expect(sent()).toContainEqual({ cmd: 'equalizer', bands: flatBands });
@@ -225,8 +233,9 @@ describe('EngineAudioComponent', () => {
 
     update({ isPlaying: true });
 
-    expect(sent().slice(0, 2)).toEqual([
+    expect(sent().slice(0, 3)).toEqual([
       { cmd: 'device', id: 'hw:1' },
+      { cmd: 'matchRate', on: false },
       { cmd: 'load', path: '/a.flac', play: true },
     ]);
   });
@@ -239,7 +248,7 @@ describe('EngineAudioComponent', () => {
     update({ isPlaying: true });
     update({ isPlaying: false });
 
-    expect(sent().map(({ cmd }) => cmd)).toEqual(['devices', 'stop', 'load', 'volume', 'gain', 'equalizer', 'stop']);
+    expect(sent().map(({ cmd }) => cmd)).toEqual(['devices', 'stop', 'matchRate', 'load', 'volume', 'gain', 'equalizer', 'stop']);
   });
 
   it('sends the gain of the loudness and the equalizer as they change', async () => {

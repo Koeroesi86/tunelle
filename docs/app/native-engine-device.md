@@ -20,6 +20,22 @@ So the direct ALSA device gives rate switching and exclusive use with cpal alone
 
 The output device setting marks the `alsa:hw:` ids as exclusive, as `hw:` and `plughw:` carry the same name. `plughw:` is not marked, as ALSA may convert there. The mark does not mean bit-perfect: the gain, the equalizer and the volume still change the samples unless [bit-perfect output](native-engine-page.md#bit-perfect-output) is on. The Flatpak cannot reach ALSA, so it lists none.
 
+## Rate switching through the sound server
+
+With [bit-perfect output](native-engine-page.md#bit-perfect-output) on, the page sends `matchRate {on: true}`. On Linux the engine then sets `PULSE_PROP` to `node.force-rate=<rate of the stream>` before it builds a stream, after any properties the user had in it. The ALSA PulseAudio plugin, which cpal's `alsa:default` goes through in the Flatpak, reads the variable for each PCM it opens. When the flag changes, the stream of a loaded track is opened again at the same position. With it off, `PULSE_PROP` is what the process was started with. The file output and other systems ignore the command.
+
+Measured on 2026-12-14 in the installed Tunelle Flatpak (runtime 25.08), PipeWire with `clock.allowed-rates` `[48000]`, built-in speakers, silent files, the engine run by hand with `PULSE_PROP` and `--output device`, the hardware read from `/proc/asound/card*/pcm*p/sub0/hw_params`:
+
+| `node.force-rate` | File | Hardware |
+|---|---|---|
+| not set | 44.1 kHz | 48 kHz |
+| 44100 | 44.1 kHz | 44.1 kHz, the sink input `float32` 44100 Hz |
+| 96000, which the speakers lack | 96 kHz | 48 kHz |
+
+The rate stayed at 44.1 kHz while the file was loaded or playing; paused for about 8 s, the device was closed. The same day, with no `PULSE_PROP` set from outside, the engine run by hand in that Flatpak and sent `matchRate` set it itself: the hardware was at 44.1 kHz for a 44.1 kHz file, 48 kHz after loading a 48 kHz one, 44.1 kHz again for the next 44.1 kHz one, 48 kHz after `matchRate {on: false}` and 44.1 kHz with it on again. So the variable set inside the process is read, for every stream.
+
+Not tried: the switch in the built app, another app playing at the same time, a USB DAC, audible output, and a native (not Flatpak) package.
+
 ## Choosing and losing a device
 
 `devices` is answered by `devices {devices: [{id, label}]}`, empty for the file output. `device {id}` plays on that device from then on, `device` without an `id` on the default one; an id that is not there is an `error` and the old device stays. A loaded track goes on from where it was rendered to, so what was still queued for the old device is skipped. cpal does not tell that a device was plugged in, so the app asks for the list again when it shows it.

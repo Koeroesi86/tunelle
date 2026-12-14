@@ -23,6 +23,10 @@ pub trait Sink {
     fn select(&mut self, _id: Option<&str>) -> io::Result<()> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "this output has no devices"))
     }
+    /// Whether the sound server is asked for the rate of each stream; true when `open` has to be called again for it
+    fn match_rate(&mut self, _on: bool) -> bool {
+        false
+    }
     /// Whether the device went away while it played
     fn lost(&self) -> bool {
         false

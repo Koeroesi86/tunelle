@@ -55,9 +55,8 @@ fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::
     Ok(())
 }
 
-/// Moves to another device, at the position that is rendered next; the queued samples of the old one are lost
-fn switch(player: &mut Player, sink: &mut dyn Sink, id: Option<&str>) -> io::Result<()> {
-    sink.select(id)?;
+/// Opens the output again for a loaded track, at the position that is rendered next; the queued samples of the old one are lost
+fn reopen(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
     let Some(info) = player.info() else { return Ok(()) };
     let (rate, channels) = sink.open(info.sample_rate, info.channels, info.bits)?;
     player.set_output(rate, channels);
@@ -65,6 +64,18 @@ fn switch(player: &mut Player, sink: &mut dyn Sink, id: Option<&str>) -> io::Res
         sink.resume();
     }
     Ok(())
+}
+
+fn switch(player: &mut Player, sink: &mut dyn Sink, id: Option<&str>) -> io::Result<()> {
+    sink.select(id)?;
+    reopen(player, sink)
+}
+
+fn match_rate(player: &mut Player, sink: &mut dyn Sink, on: bool) -> io::Result<()> {
+    if !sink.match_rate(on) {
+        return Ok(());
+    }
+    reopen(player, sink)
 }
 
 /// Opens the output for a track whose format is known, and says so
@@ -192,6 +203,12 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
                     error(format!("cannot change the device: {problem}"));
                 }
             }
+            Some(Command::MatchRate { on }) => {
+                if let Err(problem) = match_rate(&mut player, sink.as_mut(), on) {
+                    player.playing = false;
+                    error(format!("cannot open the device: {problem}"));
+                }
+            }
             None => {}
         }
         waiting = false;
@@ -271,6 +288,8 @@ mod tests {
     struct Fake {
         written: usize,
         resumed: bool,
+        opened: usize,
+        matching: bool,
     }
 
     impl Sink for Fake {
@@ -280,6 +299,13 @@ mod tests {
         }
         fn resume(&mut self) {
             self.resumed = true;
+        }
+        fn open(&mut self, sample_rate: u32, channels: u16, _bits: u16) -> io::Result<(u32, u16)> {
+            self.opened += 1;
+            Ok((sample_rate, channels))
+        }
+        fn match_rate(&mut self, on: bool) -> bool {
+            std::mem::replace(&mut self.matching, on) != on
         }
     }
 
@@ -302,5 +328,21 @@ mod tests {
         let (_, _, info) = player.receive(1, 0, &header).unwrap();
         opened(&mut player, &mut sink, info);
         assert!(sink.resumed);
+    }
+
+    #[test]
+    fn opens_a_loaded_track_again_only_when_the_rate_matching_changes() {
+        let mut sink = Fake::default();
+        let mut player = Player::new();
+        match_rate(&mut player, &mut sink, true).unwrap();
+        assert_eq!(sink.opened, 0);
+        player.load_from_host("station", 1, None);
+        player.want();
+        let header = wav::build_wav(1, 2, 16, false, &[]);
+        player.receive(1, 0, &header).unwrap();
+        match_rate(&mut player, &mut sink, true).unwrap();
+        assert_eq!(sink.opened, 0);
+        match_rate(&mut player, &mut sink, false).unwrap();
+        assert_eq!(sink.opened, 1);
     }
 }
