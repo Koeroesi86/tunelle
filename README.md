@@ -92,6 +92,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The soak run](docs/development/soak-run.md)
 - [Media controls on Linux (MPRIS)](docs/app/mpris.md)
 - [The native audio engine (spike of #287)](docs/app/native-engine.md)
+- [Running the native audio engine](docs/app/native-engine-running.md)
 - [The device output of the native audio engine](docs/app/native-engine-device.md)
 - [The page and the native audio engine](docs/app/native-engine-page.md)
 - [The media controls of macOS and Windows with the native engine](docs/app/native-media-controls.md)
