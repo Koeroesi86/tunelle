@@ -93,16 +93,32 @@ describe('serveBytes', () => {
     expect(current.read).not.toHaveBeenCalled();
   });
 
-  it('sends no bytes for a read that fails', async () => {
+  it('says that a track that stops before its size failed, and does not end it', async () => {
+    const engine = fakeEngine();
+    const read = async function* () {
+      yield Buffer.from('abc');
+    };
+    const failed = vi.fn();
+    serveBytes(engine, 'song.flac', { size: 10, read }, new AbortController().signal, undefined, failed);
+
+    await answered(engine, 0, 3);
+    engine.need(3, 3);
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(sent(engine)).toEqual([[0, 'abc']]);
+  });
+
+  it('logs a read that throws and says that it failed', async () => {
     const engine = fakeEngine();
     const read = async function* (): AsyncGenerator<Buffer> {
       throw new Error('gone');
     };
-    serveBytes(engine, 'song.flac', { size: 10, read }, new AbortController().signal);
+    const failed = vi.fn();
+    serveBytes(engine, 'song.flac', { size: 10, read }, new AbortController().signal, undefined, failed);
 
-    await answered(engine, 0, 3);
-    expect(sent(engine)).toEqual([[0, '']]);
+    engine.need(0, 3);
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
     expect(logError).toHaveBeenCalled();
+    expect(engine.sendData).not.toHaveBeenCalled();
   });
 
   it('loads a stream of no size as live, and tells nothing of a read that was ended', async () => {

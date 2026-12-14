@@ -70,6 +70,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const position = useRef(0);
   const keptSecond = useRef<number | undefined>(undefined);
   const skipped = useRef(0);
+  // whether the current track was loaded once more after its read failed
+  const reloaded = useRef(false);
   // what the engine has queued, and what took over while the state still holds the track before it
   const queued = useRef<{ path: string; gain: number } | undefined>(undefined);
   const advanced = useRef<string | undefined>(undefined);
@@ -109,6 +111,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
 
   // the engine plays the track already, so the state only catches up; anything else is loaded
   const changeTrack = () => {
+    reloaded.current = false;
     const taken = advanced.current;
     advanced.current = undefined;
     if (taken === undefined || taken !== latest.current.currentSong?.path) return load(latest.current.pausedAt ?? 0);
@@ -178,6 +181,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const handleEnded = () => {
     loaded.current = false;
     position.current = 0;
+    reloaded.current = false;
     if (isRadio()) return reconnect();
 
     latest.current.trackEnded();
@@ -194,6 +198,15 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
     if (skipped.current > maxSkippedFiles) return latest.current.stopPlaying();
 
     latest.current.trackEnded();
+  };
+
+  // loaded once more where it was, as the normal player does, before it is passed over
+  const handleReadFailed = (path: string) => {
+    if (path !== latest.current.currentSong?.path) return;
+    if (reloaded.current) return handleLoadFailed(path);
+
+    reloaded.current = true;
+    load(position.current);
   };
 
   const handleError = (message: string) => {
@@ -234,6 +247,8 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
         return handleEnded();
       case 'loadFailed':
         return handleLoadFailed(event.path);
+      case 'readFailed':
+        return handleReadFailed(event.path);
       case 'exited':
         fail();
         outputId.current = undefined;

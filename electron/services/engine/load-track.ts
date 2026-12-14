@@ -8,10 +8,10 @@ import { serveBytes } from './serve-bytes';
  * Loads a track of the library into the engine, from the windows of its decode or else from the whole decode. The signal is the life
  * of the load: abort it before another load, or once the engine says `advanced` past a track queued with `next`. False when nothing was loaded.
  */
-export const loadTrack = async (engine: Engine, track: PlayableTrack, signal: AbortSignal, next?: NextTrack) => {
+export const loadTrack = async (engine: Engine, track: PlayableTrack, signal: AbortSignal, failed: () => void, next?: NextTrack) => {
   const windowed = await windowedTrack(track, signal);
   if (windowed && !signal.aborted) {
-    serveBytes(engine, track.path, windowed, signal, next);
+    serveBytes(engine, track.path, windowed, signal, next, failed);
     return true;
   }
 

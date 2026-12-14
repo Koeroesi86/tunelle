@@ -25,19 +25,19 @@ const close = (read: Read | undefined) => {
   read?.chunks.return(undefined).catch(logError);
 };
 
-/** No bytes when the track has no more, or could not be read: the engine ends the track there */
+/** No bytes when the source has no more or could not be read, undefined once the read was ended */
 const nextPiece = async (read: Read) => {
   if (read.rest.length) return read.rest;
   // a read that was ended fails for that, which is nothing to tell
   const next = await read.chunks.next().catch((error: unknown) => (read.stop.signal.aborted ? undefined : logError(error)));
-  return next?.value ?? Buffer.alloc(0);
+  return read.stop.signal.aborted ? undefined : (next?.value ?? Buffer.alloc(0));
 };
 
 /** Names each load, as the queued track is read while the one before it still is */
 let loads = 0;
 
 /** Loads a WAV that is not a file into the engine and answers what it asks for, until the signal aborts. See docs/app/native-engine.md */
-export const serveBytes = (engine: Engine, path: string, source: HostBytes, signal: AbortSignal, next?: NextTrack) => {
+export const serveBytes = (engine: Engine, path: string, source: HostBytes, signal: AbortSignal, next?: NextTrack, failed?: () => void) => {
   const id = ++loads;
   let current: Read | undefined;
 
@@ -50,7 +50,9 @@ export const serveBytes = (engine: Engine, path: string, source: HostBytes, sign
     }
     const read = current;
     const piece = await nextPiece(read);
-    if (read !== current || signal.aborted) return;
+    if (!piece || read !== current || signal.aborted) return;
+    // a track that stops before its size was not read, which no bytes would tell the engine as its end
+    if (!piece.length && read.at < (source.size ?? 0)) return failed?.();
     const sent = piece.subarray(0, event.bytes);
     read.rest = piece.subarray(sent.length);
     read.at += sent.length;

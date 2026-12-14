@@ -16,7 +16,7 @@
 - **Backpressure:** one question waits at a time, at most 256 KiB, and none while 512 KiB are held ahead.
 - **Seek:** the next question has another offset. The app stops its read and starts one there; the engine drops an answer to the old offset.
 - **Cancel:** the caller aborts the signal of a load before the next one.
-- **End:** an answer of no bytes means that the track has no more, so a decode that gives less than it said ends the track there.
+- **End:** an answer of no bytes means that the track has no more. A read that stops before `size` (a decode that failed, or a file that is cut short) gets no answer instead: the app tells the page `readFailed`, which loads the current track once more at its position, then passes over it. That load takes the whole decode. A queued track is dropped from the queue and loaded when its turn comes.
 - The engine does not wait for bytes in its loop, so a `pause` or another `load` is read while it has none.
 
 ### Radio
@@ -27,7 +27,7 @@
 
 `engine-player.ts` is what the page will steer: it takes the track paths of the page (a file of the library or an opened one, `radio:<uuid>`, a track of a server), picks the loader and ends a load when another replaces it. `play` and `pause` while a track is still loading are remembered, and a queued track waits for the current one, which would otherwise drop it. A `queue` or `unqueue` in the same moment as the engine says `advanced` can cut the feed of the track that took over. `load` gives `false` when the track could not be loaded and `undefined` when another load came first.
 
-`register-engine-listeners.ts` is the IPC of the player. The page sends `ENGINE_COMMAND` (`load {path, play}`, `queue {path, gain}`, `unqueue`, `play`, `pause`, `stop` and the commands of the engine that need nothing from the app), and hears `ENGINE_EVENT`: the events of the engine but `need`, `loadFailed {path}`, and `exited` when the engine ended on its own, after which the next command starts another one with nothing loaded. The schemas are `enginePlayerCommandSchema` and `enginePlayerEventSchema`. The page sends it when the [setting](native-engine-page.md) is on.
+`register-engine-listeners.ts` is the IPC of the player. The page sends `ENGINE_COMMAND` (`load {path, play}`, `queue {path, gain}`, `unqueue`, `play`, `pause`, `stop` and the commands of the engine that need nothing from the app), and hears `ENGINE_EVENT`: the events of the engine but `need`, `loadFailed {path}`, `readFailed {path}`, and `exited` when the engine ended on its own, after which the next command starts another one with nothing loaded. The schemas are `enginePlayerCommandSchema` and `enginePlayerEventSchema`. The page sends it when the [setting](native-engine-page.md) is on.
 
 ## Gapless
 

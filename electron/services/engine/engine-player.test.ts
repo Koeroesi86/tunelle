@@ -117,12 +117,31 @@ describe('createEnginePlayer', () => {
     const following = player.queue(track.path, 0.5);
     await Promise.all([first, following]);
 
-    expect(vi.mocked(loadTrack).mock.calls[1][3]).toEqual({ gain: 0.5 });
+    expect(vi.mocked(loadTrack).mock.calls[1][4]).toEqual({ gain: 0.5 });
     emit({ event: 'need', id: 1, offset: 0, bytes: 1 });
     emit({ event: 'advanced', path: track.path });
 
     expect([signalOf(0).aborted, signalOf(1).aborted]).toEqual([true, false]);
     expect(heard.mock.calls).toEqual([[{ event: 'advanced', path: track.path }]]);
+  });
+
+  it('tells the page of a current track that could not be read, and only drops a queued one', async () => {
+    const { player, emit, heard, sent } = setup();
+    await player.load(track.path, true);
+    await player.queue(track.path, 1);
+    const [current, queued] = vi.mocked(loadTrack).mock.calls.map((call) => call[3]);
+
+    queued();
+    expect(sent().slice(-1)).toEqual(['unqueue']);
+    expect(heard).not.toHaveBeenCalled();
+    current();
+    expect(heard).toHaveBeenCalledWith({ event: 'readFailed', path: track.path });
+
+    await player.queue(track.path, 1);
+    heard.mockClear();
+    emit({ event: 'advanced', path: track.path });
+    vi.mocked(loadTrack).mock.calls[2][3]();
+    expect(heard).toHaveBeenLastCalledWith({ event: 'readFailed', path: track.path });
   });
 
   it('queues no station, and drops what was queued', async () => {
