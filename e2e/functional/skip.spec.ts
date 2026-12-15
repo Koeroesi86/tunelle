@@ -9,14 +9,23 @@ import { decodedFiles, wholeDecodesFolder } from '../support/resources';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '..', 'fixtures', 'mp3', name));
 
+/** The MP3 without its first frame, which holds the `Info` header of stereo 44.1 kHz */
+const withoutInfoFrame = (bytes: Buffer) => {
+  const start = bytes.indexOf('Info') - 36;
+  const bitrates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const length = Math.floor((144 * bitrates[bytes[start + 2] >> 4] * 1000) / 44100) + ((bytes[start + 2] >> 1) & 1);
+  return Buffer.concat([bytes.subarray(0, start), bytes.subarray(start + length)]);
+};
+
 /** An album of five long tracks of 440 Hz and a short last one of 880 Hz; named before `start`, so it is removed after the app has quit */
 const test = base.extend<{ longAlbum: string }>({
   longAlbum: async ({}, use) => {
     const folder = mkdtempSync(join(tmpdir(), 'tunelle-e2e-long-'));
-    // the MP3 frames repeated: a track that ffmpeg takes about a second or more to decode as a whole, longer than the skips take
-    const long = Buffer.concat(Array.from({ length: 600 }, () => fixture('1-concert-a.mp3')));
+    // the MP3 frames repeated: a track that ffmpeg takes about a second or more to decode as a whole, longer than the skips take.
+    // Without its Info frame the length is a guess, so the track takes the whole decode and not the windows (docs/app/decoder-lossy-windows.md)
+    const long = Buffer.concat(Array.from({ length: 600 }, () => withoutInfoFrame(fixture('1-concert-a.mp3'))));
     Array.from({ length: 5 }, (_, index) => writeFileSync(join(folder, `1-long-${index}.mp3`), long));
-    writeFileSync(join(folder, '2-octave-up.mp3'), fixture('2-octave-up.mp3'));
+    writeFileSync(join(folder, '2-octave-up.mp3'), withoutInfoFrame(fixture('2-octave-up.mp3')));
     await use(folder);
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   },
