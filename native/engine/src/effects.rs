@@ -106,6 +106,11 @@ impl Effects {
         Effects { bands: Vec::new(), rate: 0.0, channels: 0, coefficients: Vec::new(), history: Vec::new(), gain: 1.0, target: 1.0, spectrum: Spectrum::new() }
     }
 
+    /// Whether the gain or an equalizer changes the sound, which can take it over full scale
+    pub fn is_active(&self) -> bool {
+        !self.bands.is_empty() || self.gain != 1.0 || self.target != 1.0
+    }
+
     /// The bands of the equalizer, in the order the sound passes them
     pub fn set_bands(&mut self, bands: Vec<Band>) {
         // the sound goes on through the filters it has, so a change of a gain does not click
