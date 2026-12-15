@@ -156,3 +156,11 @@ ffmpeg -f lavfi -i "sine=frequency=880:duration=2:sample_rate=44100" -ac 1 -c:a 
 ffmpeg -f lavfi -i "sine=frequency=880:duration=2:sample_rate=22050" -ac 2 -c:a libvorbis -q:a 2 ogg-chain/stereo-22k.ogg
 ffmpeg -f lavfi -i "sine=frequency=880:duration=2:sample_rate=48000" -ac 2 -c:a libopus -b:a 64k ogg-chain/stereo.opus
 ```
+
+`speex/` has the same two tracks in Speex (mono, 16 kHz wideband, in an Ogg `.spx`) in the album "Lossy Speex", for `electron/protocols/decoded-track.integration.test.ts`, made with ffmpeg and libspeex (the system one has the encoder, the bundled build only the decoder):
+
+```sh
+ffmpeg -f lavfi -i "sine=frequency=440:duration=6:sample_rate=16000" -ac 1 -c:a libspeex -metadata title="Concert A" -metadata artist="The Sine Waves" -metadata album_artist="The Sine Waves" -metadata album="Lossy Speex" -metadata track=1 speex/1-concert-a.spx
+```
+
+The second track is the same with 880 Hz, "Octave Up" and track 2. `m2a/` is a copy of `mp2/` with the extension `.m2a`.

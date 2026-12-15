@@ -138,13 +138,13 @@ describe('scanFolder', () => {
 
   it('marks a file whose codec does not play, and does not read it again while it is unchanged', async () => {
     tree.set('/music', [file('b.flac', { mtimeMs: 5, size: 7 })]);
-    read.mockImplementation(async (name: string) => meta(name, 'SPEEX'));
+    read.mockImplementation(async (name: string) => meta(name, 'THEORA'));
     await scanFolder('/music', sender, false);
 
-    expect(addUnplayable).toHaveBeenCalledWith(database, [{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'SPEEX' }]);
+    expect(addUnplayable).toHaveBeenCalledWith(database, [{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'THEORA' }]);
     expect(read).toHaveBeenCalledTimes(1);
 
-    vi.mocked(getUnplayableInside).mockResolvedValue([{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'SPEEX' }]);
+    vi.mocked(getUnplayableInside).mockResolvedValue([{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'THEORA' }]);
     await scanFolder('/music', sender, false);
     expect(read).toHaveBeenCalledTimes(1);
 

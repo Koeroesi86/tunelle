@@ -6,6 +6,8 @@ describe('isSupported', () => {
     'a.flac',
     'a.mp3',
     'a.mp2',
+    'a.m2a',
+    'a.spx',
     'a.m4a',
     'a.ogg',
     'a.opus',
@@ -32,7 +34,7 @@ describe('isSupported', () => {
     expect(isSupported(name)).toBe(true);
   });
 
-  it.each(['a.wmv', 'a.m2a', 'a.m4p', 'a.mp4', 'a.m4v', 'a.3g2', 'a.ogv', 'a.ogx', 'a.shn', 'a.txt', 'a'])(
+  it.each(['a.wmv', 'a.wvp', 'a.m4p', 'a.mp4', 'a.m4v', 'a.3g2', 'a.ogv', 'a.ogx', 'a.shn', 'a.txt', 'a'])(
     'rejects %s, which the player cannot play',
     (name) => {
       expect(isSupported(name)).toBe(false);
@@ -58,13 +60,14 @@ describe('isSupportedCodec', () => {
     'DST',
     'WMA',
     'MP2',
+    'SPEEX',
     null,
     undefined,
   ])('accepts %s', (codec) => {
     expect(isSupportedCodec(codec)).toBe(true);
   });
 
-  it.each(['MATROSKA-MLP', 'CAF-MPEG-1 LAYER I', 'SPEEX', 'THEORA'])('rejects %s, which ffmpeg does not decode here', (codec) => {
+  it.each(['MATROSKA-MLP', 'CAF-MPEG-1 LAYER I', 'THEORA'])('rejects %s, which ffmpeg does not decode here', (codec) => {
     expect(isSupportedCodec(codec)).toBe(false);
   });
 });
@@ -107,9 +110,10 @@ describe('isDecodedCodec', () => {
         'TTA',
         'TAK',
         'MUSEPACK',
+        'SPEEX',
       ].map(isDecodedCodec)
-    ).toEqual(Array(34).fill(true));
-    expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
+    ).toEqual(Array(35).fill(true));
+    expect(['THEORA', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
   });
 
   it('decodes MP3, Opus and Vorbis in windows with a run-up, and AC-3, WMA and AAC whole', () => {
