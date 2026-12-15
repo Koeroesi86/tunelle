@@ -8,6 +8,9 @@ const SMOOTHING: f64 = 0.8;
 const MIN_DECIBELS: f64 = -100.0;
 const MAX_DECIBELS: f64 = -30.0;
 
+/// The most frames the analysed window can lag behind the last rendered one
+const MAX_DELAY: usize = 1 << 16;
+
 pub struct Spectrum {
     /// The last mono samples, as a ring of which `at` is the oldest
     samples: Vec<f32>,
@@ -17,21 +20,24 @@ pub struct Spectrum {
 
 impl Spectrum {
     pub fn new() -> Self {
-        Spectrum { samples: vec![0.0; SIZE], at: 0, smoothed: vec![0.0; SIZE / 2] }
+        Spectrum { samples: vec![0.0; SIZE + MAX_DELAY], at: 0, smoothed: vec![0.0; SIZE / 2] }
     }
 
     pub fn push(&mut self, sample: f32) {
         self.samples[self.at] = sample;
-        self.at = (self.at + 1) % SIZE;
+        self.at = (self.at + 1) % self.samples.len();
     }
 
-    /// One byte per frequency bin, smoothed over the calls, with the formulas of the Web Audio specification
-    pub fn bins(&mut self) -> Vec<u8> {
+    /// One byte per frequency bin, smoothed over the calls, with the formulas of the Web Audio specification, of the window that
+    /// ends `delay` frames before the last rendered one: what the device has queued is rendered, and not heard yet
+    pub fn bins(&mut self, delay: usize) -> Vec<u8> {
+        let length = self.samples.len();
+        let start = length + self.at - SIZE - delay.min(MAX_DELAY);
         let mut values: Vec<(f64, f64)> = (0..SIZE)
             .map(|index| {
                 let turn = 2.0 * PI * index as f64 / SIZE as f64;
                 let window = 0.42 - 0.5 * turn.cos() + 0.08 * (2.0 * turn).cos();
-                (f64::from(self.samples[(self.at + index) % SIZE]) * window, 0.0)
+                (f64::from(self.samples[(start + index) % length]) * window, 0.0)
             })
             .collect();
         fft(&mut values);
@@ -77,7 +83,7 @@ mod tests {
 
     #[test]
     fn gives_nothing_for_silence() {
-        assert!(Spectrum::new().bins().iter().all(|byte| *byte == 0));
+        assert!(Spectrum::new().bins(0).iter().all(|byte| *byte == 0));
     }
 
     #[test]
@@ -85,13 +91,28 @@ mod tests {
         let mut spectrum = Spectrum::new();
         (0..SIZE).for_each(|index| spectrum.push((0.01 * (2.0 * PI * 64.0 * index as f64 / SIZE as f64).sin()) as f32));
 
-        let first = spectrum.bins();
-        let second = spectrum.bins();
+        let first = spectrum.bins(0);
+        let second = spectrum.bins(0);
 
         // 0.01 is -40 dB, the window leaves 0.21 of it at the bin of the tone, and the first call keeps a fifth: -67.5 dB
         assert_eq!(first[64], 118);
         assert!(second[64] > first[64]);
         assert_eq!(first.iter().max(), Some(&first[64]));
         assert_eq!(first[200], 0);
+    }
+
+    /// A burst that is `delay` frames old shows in the bars only when the window is moved back by that much
+    #[test]
+    fn follows_what_is_heard_when_samples_are_queued() {
+        let burst = |spectrum: &mut Spectrum| (0..SIZE).for_each(|index| spectrum.push((0.01 * (2.0 * PI * 64.0 * index as f64 / SIZE as f64).sin()) as f32));
+        let loudest = |delay: usize, queued: usize| {
+            let mut spectrum = Spectrum::new();
+            burst(&mut spectrum);
+            (0..queued).for_each(|_| spectrum.push(0.0));
+            spectrum.bins(delay).into_iter().max()
+        };
+        assert_eq!(loudest(0, 4000), Some(0));
+        assert_eq!(loudest(4000, 4000), Some(118));
+        assert_eq!(loudest(MAX_DELAY * 2, 4000), Some(0));
     }
 }

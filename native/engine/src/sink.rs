@@ -22,6 +22,14 @@ pub trait Sink {
     fn tail(&self) -> Duration {
         Duration::ZERO
     }
+    /// The frames, at `rate`, of what is queued and not heard yet, the buffer of the device not counted
+    fn queued_frames(&self, rate: u32) -> usize {
+        (self.queued().as_secs_f64() * f64::from(rate)).round() as usize
+    }
+    /// How long a full queue takes to be heard; the stream asks for what it plays at its pace, so it is full while rendering runs ahead
+    fn queued(&self) -> Duration {
+        Duration::ZERO
+    }
     /// Drops the samples that were taken and not played yet
     fn discard(&mut self) {}
     /// The devices that `select` takes
