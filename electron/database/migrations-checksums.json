@@ -22,5 +22,6 @@
   "021-add-app-version-to-track-loudness.sql": "d57af66a383bfeec094da2a555deafb50a98a96c006fbd349060b1aecfabc474",
   "022-read-alac-tracks-again.sql": "789360d74dd1d98bdd892c8d735f354bd77eb122079906d20107e106b7baf832",
   "023-move-server-favourites-to-their-server.sql": "32a8aba3e3c69e7f926086811d6cbc97eca5faa727b813fb26625c84025c64ea",
-  "024-name-mp4-aac-as-aac.sql": "3651b779fb67f17193e9f3fe08493b730d27590236f9ae9f85b8a50c6594ad91"
+  "024-name-mp4-aac-as-aac.sql": "3651b779fb67f17193e9f3fe08493b730d27590236f9ae9f85b8a50c6594ad91",
+  "025-add-unplayable-files.sql": "ead923fd1df633551f934a36094c71961caaf3d4a561af4d09e573230459847d"
 }
