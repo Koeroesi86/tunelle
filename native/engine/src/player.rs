@@ -298,8 +298,11 @@ mod tests {
     use crate::effects::{Band, BandType};
     use crate::wav::build_wav;
 
+    /// Tests run side by side, so each call writes a file of its own
     fn player_with(frames: &[i16]) -> (Player, std::path::PathBuf) {
-        let path = std::env::temp_dir().join(format!("tunelle-engine-{}-{}.wav", std::process::id(), frames.len()));
+        static FILES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let number = FILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("tunelle-engine-{}-{number}.wav", std::process::id()));
         let data: Vec<u8> = frames.iter().flat_map(|sample| sample.to_le_bytes()).collect();
         std::fs::write(&path, build_wav(1, 4, 16, false, &data)).unwrap();
         let mut player = Player::new();
