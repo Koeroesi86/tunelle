@@ -4,10 +4,11 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { addFolder, expect, navigate, test as base, ui } from '../support/app';
 import { buildEngine, engineEnv, pitchOf, sizeOf, toggleEngine, whenStill } from '../support/engine';
+import { like, playOnlineLiked } from '../support/favourites';
 import { albums } from '../support/library';
 import { player } from '../support/player';
 import { startToneStations } from '../support/radio-station';
-import { playSubsonicAlbum, startSubsonic } from '../support/subsonic-server';
+import { addSubsonic, playSubsonicAlbum, startSubsonic } from '../support/subsonic-server';
 
 const test = base.extend<{ stations: Awaited<ReturnType<typeof startToneStations>> }>({
   stations: async ({}, use) => {
@@ -111,6 +112,35 @@ test.describe('the native engine', () => {
     await controls.seekTo(29);
     await expect(controls.title()).toHaveText('Remote Octave');
     await expect.poll(() => pitchOf(output)).toBeCloseTo(880, -1);
+    server.takeAway();
+  });
+
+  test('queues a station behind a track in its last seconds and joins it, connecting once', async ({ start, stations }) => {
+    const server = await startSubsonic();
+    const { output, env } = engineRun('join');
+    const { page } = await start({ env });
+    await toggleEngine(page);
+    const controls = player(page);
+
+    await addSubsonic(page, server.url);
+    await like(page, 'Far Away');
+    await navigate(page, 'Radio stations');
+    await like(page, 'Night Owl FM');
+    await playOnlineLiked(page);
+    await expect(controls.title()).toHaveText('Remote A');
+
+    await controls.seekTo(29);
+    await expect(controls.title()).toHaveText('Remote Octave');
+    await expect.poll(() => pitchOf(output)).toBeCloseTo(880, -1);
+    // far from its end the station is not connected, as one queued early would play from far behind the live edge
+    expect(stations.connections(), 'connections to the station while the track plays').toBe(0);
+
+    await controls.skipToEnd(8);
+    await expect.poll(() => stations.connections(), { timeout: 30_000 }).toBe(1);
+    await expect.poll(() => pitchOf(output), { timeout: 30_000 }).toBeCloseTo(440, -1);
+    expect(stations.connections(), 'connections to the station after the join').toBe(1);
+    await controls.expectPlaying();
+    await expect(controls.title()).toHaveText('Night Owl FM');
     server.takeAway();
   });
 });

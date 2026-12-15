@@ -56,8 +56,8 @@ export const startSubsonic = (seconds = 30) => {
 // the pages of the other kinds of server stay mounted, hidden
 const shown = (locator: Locator) => locator.filter({ visible: true });
 
-/** Adds the server in the app and plays its album, from the first track on */
-export const playSubsonicAlbum = async (page: Page, url: string) => {
+/** Adds the server in the app and opens its albums */
+export const addSubsonic = async (page: Page, url: string) => {
   await navigate(page, 'Online');
   await navigate(page, 'Subsonic');
   await page.getByTitle('Subsonic servers', { exact: true }).click();
@@ -67,5 +67,10 @@ export const playSubsonicAlbum = async (page: Page, url: string) => {
   await shown(page.getByLabel('Password', { exact: true })).fill('sesame');
   await shown(page.locator('form').getByRole('button', { name: 'Add', exact: true })).click();
   await page.getByTitle('Subsonic: Albums', { exact: true }).click();
+};
+
+/** Adds the server in the app and plays its album, from the first track on */
+export const playSubsonicAlbum = async (page: Page, url: string) => {
+  await addSubsonic(page, url);
   await shown(page.getByRole('button', { name: 'Play Far Away' })).click();
 };

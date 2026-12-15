@@ -8,10 +8,13 @@ import { joinFaults, leaksIn, type Joins, type Sample } from '../../scripts/tool
 import { addFolder, expect, navigate, test as base, ui, type Session } from '../support/app';
 import { clearProbe, expectTone } from '../support/audio';
 import { buildEngine, engineEnv, engineProcesses, pitchOf, sizeOf, toggleEngine, whenStill } from '../support/engine';
+import { like, playOnlineLiked } from '../support/favourites';
 import { writeTrack } from '../support/library';
 import { player } from '../support/player';
 import { childProcesses, decodedFiles, takeSample, wholeDecodesFolder } from '../support/resources';
+import { startToneStations } from '../support/radio-station';
 import { installSecondOutput } from '../support/second-output';
+import { addSubsonic, startSubsonic } from '../support/subsonic-server';
 
 // a round is some 30 changes of track, and later 4 changes of the output; the first one of each fills the caches and is not judged
 const rounds = Number(process.env.SOAK_ROUNDS ?? 10);
@@ -327,3 +330,60 @@ test(`keeps one native engine that holds on to nothing more over ${rounds} round
     )
     .toEqual([]);
 });
+
+const stationTone = 1320;
+const joinTest = test.extend<{ stations: Awaited<ReturnType<typeof startToneStations>> }>({
+  stations: async ({}, use) => {
+    const stations = await startToneStations([{ frequency: stationTone }]);
+    await use(stations);
+    stations.close();
+  },
+  // the app is pointed to this station in place of the silent ones
+  directory: async ({ stations }, use) => use(stations),
+});
+
+joinTest(
+  `keeps one native engine that holds on to nothing more over ${rounds} joins of a station behind a track`,
+  async ({ folders: { cache }, start, stations }) => {
+    buildEngine();
+    const server = await startSubsonic();
+    const output = join(cache, 'engine.pcm');
+    const session = await start({ env: engineEnv(output) });
+    const { page } = session;
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await toggleEngine(page);
+    await addSubsonic(page, server.url);
+    await like(page, 'Far Away');
+    await navigate(page, 'Radio stations');
+    await like(page, 'Night Owl FM');
+    const controls = player(page);
+
+    // the album, then the station, which joins after the last track and is connected once for each round
+    const joinStation = async () => {
+      const before = stations.connections();
+      await playOnlineLiked(page);
+      await expect(controls.title()).toHaveText('Remote A');
+      await controls.seekTo(29);
+      await expect(controls.title()).toHaveText('Remote Octave');
+      expect(stations.connections(), 'connections to the station while the track plays').toBe(before);
+      await controls.skipToEnd(8);
+      await expect.poll(() => stations.connections(), { timeout: 30_000 }).toBe(before + 1);
+      await expect.poll(() => pitchOf(output), { timeout: 30_000 }).toBeCloseTo(stationTone, -1);
+      return { connections: stations.connections() };
+    };
+
+    const joined = await playRounds(session, joinStation, engineSample);
+    server.takeAway();
+
+    expect(errors, 'errors of the page').toEqual([]);
+    expect(new Set(joined.map(({ sample }) => sample.enginePid)).size, 'engines that were started').toBe(1);
+    expect(
+      leaksIn(
+        joined.map(({ sample }) => sample),
+        engineLimits
+      ),
+      'what built up over the joins'
+    ).toEqual([]);
+  }
+);
