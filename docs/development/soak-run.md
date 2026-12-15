@@ -48,6 +48,8 @@ A second test of `soak.spec.ts` runs the same rounds with the engine setting on,
 - Changes of track: the same three albums, each track left after a seek. The mono albums after the stereo one open the output at another format.
 - Changes of output: to Web Audio and back, then bit-perfect on and off. The file output has no devices, so a change of device is not covered.
 
+A third test joins a station behind a track, `SOAK_ROUNDS` times: a Subsonic album and a station are liked, the online favourites play, the second track jumps to 8 s before its end, and the round waits for exactly one new connection to the station and its tone in the output (`e2e/support/favourites.ts`; a station is queued only through Favourites). The same numbers are taken, and the engine must stay one process. Checked on Linux on 2026-12-15 with 3 rounds: one engine, no growth, 73 open files. An earlier failure of this test was not the app: the round paused the station and `sampleAtRest` paused again, which finds no Pause button.
+
 Beside the numbers of the app, the engine is read from the system (`engineProcesses`, `e2e/support/engine.ts`): there is one, its pid stays the same for the whole run, and its memory and, on Linux, its open files do not build up. On Linux on 2026-12-14 it stayed at about 6 MB and 75 files over 10 rounds of each kind.
 
 ## What is judged
