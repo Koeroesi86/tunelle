@@ -183,6 +183,27 @@ mod tests {
         }
     }
 
+    /// The level of a tone at `frequency` in the middle of `samples`, in dB of the 0.5 that `tone` has
+    fn level(samples: &[f32], rate: u32, frequency: f64) -> f64 {
+        let (from, to) = (samples.len() / 4, samples.len() * 3 / 4);
+        let (re, im) = (from..to).fold((0.0, 0.0), |(re, im), index| {
+            let turn = 2.0 * PI * frequency * index as f64 / f64::from(rate);
+            (re + f64::from(samples[index]) * turn.cos(), im + f64::from(samples[index]) * turn.sin())
+        });
+        20.0 * (2.0 * re.hypot(im) / (to - from) as f64 / 0.5).log10()
+    }
+
+    /// Measured against the media element of Chromium, see docs/app/native-engine-chromium.md: flat up to 20 kHz, down at the cut
+    #[test]
+    fn is_flat_in_the_band_and_holds_back_what_is_over_it() {
+        let band = resampled(20000.0, 96000, 44100);
+        assert!(level(&band, 44100, 20000.0).abs() < 0.1);
+        let over = resampled(22000.0, 96000, 44100);
+        assert!(level(&over, 44100, 22000.0) < -80.0);
+        let alias = resampled(23000.0, 96000, 44100);
+        assert!(level(&alias, 44100, 44100.0 - 23000.0) < -85.0);
+    }
+
     #[test]
     fn removes_what_the_lower_rate_can_not_hold() {
         let out = resampled(30000.0, 96000, 48000);
