@@ -17,6 +17,8 @@ const probeSchema = z.object({
         channels: z.number().int().positive(),
         time_base: z.string(),
         duration_ts: z.number().optional(),
+        start_pts: z.number().optional(),
+        initial_padding: z.number().optional(),
       })
     )
     .min(1),
@@ -96,18 +98,38 @@ const probe = async <Schema extends z.ZodType>(source: string, codec: string | n
   return probeEach(source, available, available, entries, schema);
 };
 
+/** The time base of the MP3 demuxer, a common multiple of the rates */
+const mp3TimeBase = 14112000;
+
+/** The frames of the decode from what ffprobe says, undefined when they are not exact (Opus counts its pre-skip, MP3 needs a gapless header). See docs/app/decoder-lossy-windows.md */
+const exactFrames = (stream: z.output<typeof probeSchema>['streams'][number], container: string) => {
+  const { codec_name: codec, time_base: timeBase, duration_ts: ticks = 0, start_pts: first = 0, initial_padding: padding = 0 } = stream;
+  const rate = Number(stream.sample_rate);
+  if (codec === 'mp3') {
+    const perFrame = mp3TimeBase / rate;
+    return timeBase === `1/${mp3TimeBase}` && first > 0 && Number.isInteger(perFrame) && ticks % perFrame === 0 ? ticks / perFrame : undefined;
+  }
+  const frames = codec === 'opus' ? ticks - padding : ticks;
+  const exact = timeBase === `1/${rate}` && frames > 0 && !(codec === 'alac' && container === 'caf');
+  return exact ? frames : undefined;
+};
+
 /**
  * The channels, the rate and the exact number of frames of the first audio stream: false when they are not exact (a time base that is not one frame, or
  * ALAC in CAF, which says more frames than it has), undefined when ffprobe gave no answer. See docs/app/decoder-windowed.md
  */
 export const probeAudio = async (source: string, codec: string | null): Promise<AudioLength | false | undefined> => {
-  const probed = await probe(source, codec, 'stream=codec_name,sample_rate,channels,time_base,duration_ts:format=format_name', probeSchema);
+  const probed = await probe(
+    source,
+    codec,
+    'stream=codec_name,sample_rate,channels,time_base,duration_ts,start_pts,initial_padding:format=format_name',
+    probeSchema
+  );
   if (!probed) return undefined;
   const { answer: found, kind: probedBy } = probed;
-  const [{ codec_name: streamCodec, sample_rate: rate, channels, time_base: timeBase, duration_ts: frames = 0 }] = found.streams;
-  const sampleRate = Number(rate);
-  const exact = timeBase === `1/${sampleRate}` && frames > 0 && !(streamCodec === 'alac' && found.format.format_name === 'caf');
-  return exact && { probedBy, channels, sampleRate, frames };
+  const [stream] = found.streams;
+  const frames = exactFrames(stream, found.format.format_name);
+  return frames !== undefined && { probedBy, channels: stream.channels, sampleRate: Number(stream.sample_rate), frames };
 };
 
 /** The codec and the depth of the first audio stream as the library names them, and whether its samples are float */

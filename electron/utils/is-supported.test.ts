@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import isSupported, { isDecodedCodec, isDsdCodec, isFloatCodec, isProgressiveCodec, isSupportedCodec } from './is-supported';
+import isSupported, { isDecodedCodec, isDsdCodec, isFloatCodec, isProgressiveCodec, isRunUpCodec, isSupportedCodec } from './is-supported';
 
 describe('isSupported', () => {
   it.each([
@@ -110,6 +110,11 @@ describe('isDecodedCodec', () => {
       ].map(isDecodedCodec)
     ).toEqual(Array(34).fill(true));
     expect(['SPEEX', null, undefined].map(isDecodedCodec)).toEqual([false, false, false]);
+  });
+
+  it('decodes MP3, Opus and Vorbis in windows with a run-up, and AC-3, WMA and AAC whole', () => {
+    expect(['MP3', 'OPUS', 'VORBIS'].map((codec) => [isProgressiveCodec(codec), isRunUpCodec(codec)])).toEqual(Array(3).fill([true, true]));
+    expect(['AC-3', 'WMA', 'AAC', 'FLAC'].map((codec) => [isProgressiveCodec(codec) && isRunUpCodec(codec)])).toEqual(Array(4).fill([false]));
   });
 
   it('decodes AAC to floats, as it is lossy', () => {

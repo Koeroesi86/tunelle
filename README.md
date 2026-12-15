@@ -46,6 +46,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The custom ffmpeg in a Flatpak](docs/app/custom-ffmpeg-flatpak.md)
 - [What the custom ffmpeg was tested with](docs/app/custom-ffmpeg-tested.md)
 - [The windowed decode and its speed](docs/app/decoder-windowed.md)
+- [Lossy codecs in the windowed decode](docs/app/decoder-lossy-windows.md)
 - [The caches of the decoder](docs/app/decoder-cache.md)
 - [Radio stations and server tracks in the decoder](docs/app/decoder-sources.md)
 - [Radio station logos](docs/app/radio-logos.md)

@@ -1,7 +1,8 @@
+import { isRunUpCodec } from '../utils/is-supported';
 import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { logError } from '../utils/log-error';
-import { decodeLimitMs, idleStopMs, restAfterMs, type Reach } from './decode-policy';
+import { decodeLimitMs, idleStopMs, restAfterMs, runUpSeconds, type Reach } from './decode-policy';
 import { type Decoder } from './ffmpeg-program';
 import { decodersFor } from './decoders-for-codec';
 import { noteFailure, noteFallback } from './decode-fallback';
@@ -121,6 +122,8 @@ export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: D
 
   /** Whether ffmpeg gave more bytes than the file has */
   let excess = false;
+  /** The bytes of the run-up that the running ffmpeg still gives before the first byte that is wanted */
+  let runUp = 0;
 
   const take = async (child: ChildProcess, chunk: Buffer) => {
     if (ffmpeg !== child || excess || chunk.length === 0) return;
@@ -144,7 +147,10 @@ export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: D
     let held = end % frameSize;
     const first = end - held;
     // the time of a frame: exact for every progressive codec, see docs/app/decoder-windowed.md
-    const seek = first > 0 ? ['-ss', (first / frameSize / layout.sampleRate).toFixed(9)] : [];
+    // a lossy codec starts a little before, as its first frames after a seek are not the samples of the whole decode
+    const runUpFrames = isRunUpCodec(codec) ? Math.min(Math.round(layout.sampleRate * runUpSeconds), first / frameSize) : 0;
+    const seek = first > 0 ? ['-ss', ((first / frameSize - runUpFrames) / layout.sampleRate).toFixed(9)] : [];
+    runUp = runUpFrames * frameSize;
     available ??= await inOrder();
     // a window that was dropped or stopped while it waited has no ffmpeg to start, and one that started again is run by that start
     if (run !== runs || state !== 'running') return;
@@ -201,8 +207,12 @@ export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: D
     watch();
     for await (const chunk of child.stdout) {
       clearTimeout(limit);
-      const fresh: Buffer = chunk.subarray(held);
-      held -= chunk.length - fresh.length;
+      // the run-up before the frame that was asked for is not kept
+      const dropped = Math.min(runUp, chunk.length);
+      runUp -= dropped;
+      const wanted: Buffer = chunk.subarray(dropped);
+      const fresh: Buffer = wanted.subarray(held);
+      held -= wanted.length - fresh.length;
       await take(child, fresh);
       watch();
     }

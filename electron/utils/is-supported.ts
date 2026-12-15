@@ -83,9 +83,14 @@ const decodedCodecs = [
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */
-const progressiveCodecs = ['ALAC', 'FLAC', "MONKEY'S", 'WAVPACK', 'AIFF', 'AIFF-C', 'WAV', 'CAF', 'IEEE_FLOAT'];
+const progressiveCodecs = ['MP3', 'OPUS', 'VORBIS', 'ALAC', 'FLAC', "MONKEY'S", 'WAVPACK', 'AIFF', 'AIFF-C', 'WAV', 'CAF', 'IEEE_FLOAT'];
 
 export const isProgressiveCodec = (codec: string | null | undefined) => progressiveCodecs.includes(codec ?? '');
+
+/** Lossy codecs of the windows, whose first frames after a seek differ from the whole decode, so a window starts a little before. See docs/app/decoder-lossy-windows.md */
+const runUpCodecs = ['MP3', 'OPUS', 'VORBIS'];
+
+export const isRunUpCodec = (codec: string | null | undefined) => runUpCodecs.includes(codec ?? '');
 
 /** 1 bit audio, as it is (DSD) or compressed (DST) */
 const dsdCodecs = ['DSD', 'DST'];

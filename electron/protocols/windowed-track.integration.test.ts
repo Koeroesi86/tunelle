@@ -38,7 +38,7 @@ const readFresh = async (source: string, codec: string, bitDepth: number | null,
 
 /** The samples that one run of ffmpeg gives from the start to the end */
 const decodeWhole = (source: string, codec: string) => {
-  const raw = codec === 'IEEE_FLOAT' ? 'f32le' : 's24le';
+  const raw = ['IEEE_FLOAT', 'MP3', 'OPUS', 'VORBIS'].includes(codec) ? 'f32le' : 's24le';
   return execFileSync(
     ffmpegProgram(),
     ['-nostdin', '-v', 'error', '-fflags', '+bitexact', '-i', source, '-map', '0:a:0', '-c:a', `pcm_${raw}`, '-f', raw, 'pipe:1'],
@@ -67,6 +67,9 @@ describe('windowedTrack with the real ffmpeg', () => {
     ['w64', '1-concert-a.w64', 'WAV', null],
     ['caf', '1-concert-a.caf', 'CAF', null],
     ['wav-float', '1-concert-a.wav', 'IEEE_FLOAT', null],
+    ['mp3', '1-concert-a.mp3', 'MP3', null],
+    ['opus', '1-concert-a.opus', 'OPUS', null],
+    ['vorbis', '1-concert-a.ogg', 'VORBIS', null],
   ])(
     'serves the %s fixture %s with its final size, and from any offset the samples of the whole decode',
     async (folder, name, codec, bitDepth) => {
@@ -109,6 +112,21 @@ describe('windowedTrack with the real ffmpeg', () => {
     await expect(
       windowedTrack({ path: fixture('wma', '1-concert-a.wma'), codec: 'WMA', bitDepth: null }, new AbortController().signal)
     ).resolves.toBeUndefined();
+  });
+
+  it('leaves an MP3 without a gapless header, whose length is a guess from its size, to the whole decode', async () => {
+    const bytes = fs.readFileSync(fixture('mp3', '1-concert-a.mp3'));
+    // the first frame holds the header: 4 bytes of frame header and 32 of side information come before `Info`
+    const start = bytes.indexOf('Info') - 36;
+    const [bitrates, rates] = [
+      [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+      [44100, 48000, 32000],
+    ];
+    const length = Math.floor((144 * bitrates[bytes[start + 2] >> 4] * 1000) / rates[(bytes[start + 2] >> 2) & 3]) + ((bytes[start + 2] >> 1) & 1);
+    const source = path.join(temp, 'no-header.mp3');
+    fs.writeFileSync(source, Buffer.concat([bytes.subarray(0, start), bytes.subarray(start + length)]));
+
+    await expect(windowedTrack({ path: source, codec: 'MP3', bitDepth: null }, new AbortController().signal)).resolves.toBeUndefined();
   });
 
   it('leaves ALAC in CAF, which says more frames than its decode gives, to the whole decode', async () => {

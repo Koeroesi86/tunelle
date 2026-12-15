@@ -14,6 +14,9 @@ export const behindBytes = 4 * 1024 ** 2;
 /** A full window that no read moves for this long stops its ffmpeg, which holds the source file open, see docs/app/decoder-windowed.md */
 export const restAfterMs = 10_000;
 
+/** How long before the asked frame a window of a lossy codec starts, the longest that differed after a seek was 0.21 s (Opus). See docs/app/decoder-lossy-windows.md */
+export const runUpSeconds = 0.5;
+
 /** The most memory that the windows of all tracks may hold, and the most of them (each can have a waiting ffmpeg) */
 export const windowMemoryLimit = 128 * 1024 ** 2;
 export const maxWindows = 6;
