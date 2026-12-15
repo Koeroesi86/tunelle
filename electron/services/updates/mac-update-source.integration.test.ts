@@ -10,12 +10,15 @@ import { swapScript } from './mac-update-source';
 describe.skipIf(process.platform === 'win32')('the swap script', () => {
   let folder: string;
 
-  const run = ({ fresh, writesMarker }: { fresh: string; writesMarker: boolean }) => {
+  const run = ({ fresh, writesMarker, onOpen = '' }: { fresh: string; writesMarker: boolean; onOpen?: string }) => {
     const bin = join(folder, 'bin');
     mkdirSync(bin);
+    // the two minutes that the script waits for the marker pass at once
+    writeFileSync(join(bin, 'sleep'), '#!/bin/sh\n');
+    chmodSync(join(bin, 'sleep'), 0o755);
     writeFileSync(
       join(bin, 'open'),
-      `#!/bin/sh\necho "$@" >> "${join(folder, 'opened')}"\n${writesMarker ? `printf '%s' 26.11.2 > "${join(folder, 'marker')}"` : ''}\n`
+      `#!/bin/sh\necho "$@" >> "${join(folder, 'opened')}"\n${writesMarker ? `printf '%s' 26.11.2 > "${join(folder, 'marker')}"` : ''}\n${onOpen}\n`
     );
     chmodSync(join(bin, 'open'), 0o755);
 
@@ -57,6 +60,26 @@ describe.skipIf(process.platform === 'win32')('the swap script', () => {
     expect(existsSync(join(folder, 'Tunelle.app.backup'))).toBe(false);
     expect(existsSync(join(folder, 'staging'))).toBe(false);
     expect(readFileSync(join(folder, 'opened'), 'utf8').trim()).toBe(`--env TUNELLE_APP_DATA=/data ${join(folder, 'Tunelle.app')}`);
+  });
+
+  it('puts the old app back and records the version when the new one does not start', () => {
+    const result = run({ fresh: join(folder, 'staging', 'Tunelle.app'), writesMarker: false });
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(folder, 'Tunelle.app', 'version'), 'utf8')).toBe('old');
+    expect(readFileSync(join(folder, 'failed'), 'utf8').trim()).toBe('26.11.2');
+  });
+
+  it('keeps the installed app when there is no backup to put back', () => {
+    const result = run({
+      fresh: join(folder, 'staging', 'Tunelle.app'),
+      writesMarker: false,
+      onOpen: `rm -rf "${join(folder, 'Tunelle.app.backup')}"`,
+    });
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(join(folder, 'Tunelle.app', 'version'), 'utf8')).toBe('new');
+    expect(existsSync(join(folder, 'failed'))).toBe(false);
   });
 
   it('puts the old app back and records the version when the new one can not be moved in', () => {
