@@ -14,6 +14,8 @@ As no pull request waits for it, a scheduled run that does not pass (a failed, t
 
 Checked on 2026-11-28 by muting the right channel before the destination 45 s into the playback (`connectDestination` in `client/audio/context.ts`): the second stretch failed, with 873 windows that differed.
 
+The same test runs on the native engine ([native engine](../app/native-engine.md)), which writes to a file in real time. Every 30 s it reads the stereo float frames written since the last read and fails when the channels differ in any frame, the quieter one is under 0.1, the pitch is off, fewer than 98% of the frames of the 30 s were written (a starved engine), or the app connected a second time. Checked on Linux on 2026-12-15 with a 1 minute run: 1.32 million frames a stretch, both channels at 0.177, none apart. What it does not show is the sound device of macOS, where the report came from: the file output has no device.
+
 What it does not show: the other formats of a station (MP3, AAC, Ogg), a change of format within one connection, the output devices of macOS (the window runs without audio output) and Bluetooth. A reconnect from mono to stereo is in `e2e/functional/radio-failures.spec.ts`.
 
 ## The two kinds of round

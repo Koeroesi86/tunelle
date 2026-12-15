@@ -13,6 +13,18 @@ export const player = (page: Page) => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }, value);
 
+  /** The length of the track, from the element or, while the engine plays, from the seek bar */
+  const length = () =>
+    page.evaluate(
+      () => window.activeAudio?.()?.duration ?? Number(document.querySelector<HTMLInputElement>('[class*="PlayerControls__seek"] input[type="range"]')?.max)
+    );
+
+  /** Paused, by the element or, without one, by the button that offers Play */
+  const isPaused = async () => {
+    const element = await page.evaluate(() => window.activeAudio?.()?.paused);
+    return element ?? (await page.getByTitle('Play', { exact: true }).isVisible());
+  };
+
   return {
     play: () => page.getByTitle('Play', { exact: true }).click(),
     pause: () => page.getByTitle('Pause', { exact: true }).click(),
@@ -34,22 +46,25 @@ export const player = (page: Page) => {
     },
     /** The title in the player bar */
     title: () => page.locator('[class*="PlayerControls__title"]'),
+    /** The position: of the audio element, or of the seek bar while the engine plays, as it has no element */
     currentTime: () =>
-      page.evaluate(() => {
-        const element = window.activeAudio?.();
-        if (!element) throw new Error('There is no audio element');
-        return element.currentTime;
-      }),
-    /** Jumps the element to the last seconds of the track, so its end does not take the length of the track to reach */
+      page.evaluate(
+        () =>
+          window.activeAudio?.()?.currentTime ?? Number(document.querySelector<HTMLInputElement>('[class*="PlayerControls__seek"] input[type="range"]')?.value)
+      ),
+    /** Jumps to the last seconds of the track, so its end does not take the length of the track to reach */
     skipToEnd: async (secondsLeft = 0.7) => {
-      // the length is not known until the element has read the file
-      await expect.poll(() => page.evaluate(() => window.activeAudio?.()?.duration ?? 0)).toBeGreaterThan(secondsLeft);
-      await page.evaluate((left) => {
+      // the length is not known until the element has read the file, and the seek bar has it with the track
+      await expect.poll(() => length()).toBeGreaterThan(secondsLeft);
+      const to = (await length()) - secondsLeft;
+      const jumped = await page.evaluate((seconds) => {
         const element = window.activeAudio?.();
-        if (element) element.currentTime = element.duration - left;
-      }, secondsLeft);
+        if (element) element.currentTime = seconds;
+        return !!element;
+      }, to);
+      if (!jumped) await setRange(range('seek'), to);
     },
-    expectPlaying: () => expect.poll(() => page.evaluate(() => window.activeAudio?.()?.paused)).toBe(false),
-    expectPaused: () => expect.poll(() => page.evaluate(() => window.activeAudio?.()?.paused)).toBe(true),
+    expectPlaying: () => expect.poll(isPaused).toBe(false),
+    expectPaused: () => expect.poll(isPaused).toBe(true),
   };
 };

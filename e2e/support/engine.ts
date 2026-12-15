@@ -42,6 +42,27 @@ export const pitchOf = (file: string) => {
   return left.filter((sample, index) => sample >= 0 && left[index - 1] < 0).length * 2;
 };
 
+/** The level of each channel and the frames where they differ, over the bytes from `from` to the end of the file (stereo, 32 bit float) */
+export const channelsSince = (file: string, from: number) => {
+  const size = sizeOf(file);
+  const length = size - from - ((size - from) % 8);
+  const bytes = Buffer.alloc(length);
+  const handle = openSync(file, 'r');
+  readSync(handle, bytes, 0, length, from);
+  closeSync(handle);
+
+  const frames = Array.from({ length: length / 8 }, (_, frame) => ({ left: bytes.readFloatLE(frame * 8), right: bytes.readFloatLE(frame * 8 + 4) }));
+  const rms = (pick: (frame: (typeof frames)[number]) => number) =>
+    Math.sqrt(frames.reduce((sum, frame) => sum + pick(frame) ** 2, 0) / Math.max(frames.length, 1));
+  return {
+    end: from + length,
+    frames: frames.length,
+    left: rms(({ left }) => left),
+    right: rms(({ right }) => right),
+    apart: frames.filter(({ left, right }) => Math.abs(left - right) > 1e-4).length,
+  };
+};
+
 /** The size of the file once nothing is written to it: the same in two reads that are apart */
 export const whenStill = async (file: string) => {
   let written = -1;
