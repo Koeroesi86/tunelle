@@ -322,3 +322,46 @@ fn run(id: &str, format: Format, mut queue: Queue, lost: Lost, commands: Receive
     }
     stream.stop().ok();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // the fields of the format are packed, so they are copied out before they are compared
+    fn shape(wave: Wave, rate: u32, channels: u16) -> (u16, u32, u16, u16, u16, u16, u32) {
+        let format = description(wave, rate, channels);
+        // SAFETY: the only member of the union that is read is the valid bits, which `description` sets
+        let valid = unsafe { format.Samples.wValidBitsPerSample };
+        let (tag, size) = (format.Format.wFormatTag, format.Format.cbSize);
+        (tag, format.Format.nAvgBytesPerSec, format.Format.nBlockAlign, format.Format.wBitsPerSample, valid, size, format.dwChannelMask)
+    }
+
+    #[test]
+    fn describes_a_24_bit_sample_in_a_container_of_its_own_width() {
+        let (tag, bytes_per_second, block, container, valid, size, mask) = shape(Wave::I24, 96_000, 2);
+        assert_eq!((tag, block, container, valid, mask), (WAVE_FORMAT_EXTENSIBLE as u16, 6, 24, 24, 0x3));
+        assert_eq!(bytes_per_second, 96_000 * 6);
+        assert_eq!(usize::from(size), size_of::<WAVEFORMATEXTENSIBLE>() - size_of::<WAVEFORMATEX>());
+    }
+
+    #[test]
+    fn describes_24_valid_bits_in_a_container_of_32() {
+        let (_, bytes_per_second, block, container, valid, _, _) = shape(Wave::I24In32, 44_100, 2);
+        assert_eq!((block, container, valid), (8, 32, 24));
+        assert_eq!(bytes_per_second, 44_100 * 8);
+    }
+
+    #[test]
+    fn puts_one_channel_in_front_centre_and_two_in_front_left_and_right() {
+        assert_eq!(shape(Wave::I16, 48_000, 1).6, 0x4);
+        assert_eq!(shape(Wave::I16, 48_000, 2).6, 0x3);
+        assert_eq!(shape(Wave::I16, 48_000, 1).2, 2);
+    }
+
+    #[test]
+    fn names_float_as_float_and_the_rest_as_integer_samples() {
+        let subformat = |wave| description(wave, 48_000, 2).SubFormat;
+        assert_eq!(subformat(Wave::F32), KSDATAFORMAT_SUBTYPE_IEEE_FLOAT);
+        assert!(Wave::ALL.into_iter().filter(|wave| *wave != Wave::F32).all(|wave| subformat(wave) == KSDATAFORMAT_SUBTYPE_PCM));
+    }
+}

@@ -5,14 +5,12 @@ import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
-import type { EngineEvent } from '@shared/schemas/engine';
-import { startEngine } from './engine';
+import { playThroughEngine, type TestEngine } from '../../test-engine';
 import { loadStation } from './load-station';
 import { serveBytes } from './serve-bytes';
 
 const root = path.resolve(__dirname, '../../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tunelle-engine-'));
-const binary = path.join(root, 'native', 'engine', 'target', 'debug', process.platform === 'win32' ? 'tunelle-engine.exe' : 'tunelle-engine');
 // the station is decoded by the ffmpeg of the build, found through Electron's app
 vi.mock('electron', () => ({ app: { isPackaged: false, getAppPath: () => path.join(__dirname, '../../..', 'out'), getPath: () => '' } }));
 const rate = 8000;
@@ -43,27 +41,9 @@ const writeWav = (file: string) => {
 const expected = (from: number) =>
   Float32Array.from({ length: (frames - from) * 2 }, (_, index) => sampleAt(from + Math.floor(index / 2), index % 2) / 2 ** 23);
 
-type Engine = ReturnType<typeof startEngine>;
-
 /** Runs the engine until its last track ended or failed; `tracks` is how many are played one after the other */
-const play = async (name: string, commands: Parameters<Engine['send']>[0][], load?: (engine: Engine) => unknown, tracks = 1) => {
-  const out = path.join(temp, `${name}.pcm`);
-  // Vitest ends a stubbed variable after each test
-  vi.stubEnv('TUNELLE_ENGINE', binary);
-  vi.stubEnv('TUNELLE_ENGINE_OUTPUT', `file:${out}`);
-  const engine = startEngine();
-  const events: EngineEvent[] = [];
-  engine.onEvent((event) => events.push(event));
-  await vi.waitFor(() => expect(events).toContainEqual({ event: 'ready' }), { timeout: 15000 });
-  await load?.(engine);
-  commands.forEach((command) => engine.send(command));
-  const finished = () => events.filter((event) => ['advanced', 'ended', 'error', 'playbackFailed'].includes(event.event)).length;
-  await vi.waitFor(() => expect(finished()).toBe(tracks), { timeout: 15000 });
-  engine.close();
-  await engine.exited;
-  const bytes = fs.readFileSync(out);
-  return { events, samples: new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4) };
-};
+const play = (name: string, commands: Parameters<TestEngine['send']>[0][], load?: (engine: TestEngine) => unknown, tracks = 1) =>
+  playThroughEngine(path.join(temp, `${name}.pcm`), commands, load, tracks);
 
 describe('the engine', () => {
   const wav = path.join(temp, 'ramp.wav');
