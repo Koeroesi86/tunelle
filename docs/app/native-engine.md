@@ -31,11 +31,7 @@
 
 ## Gapless
 
-`load {..., next: {gain}}` queues a track behind the current one; another one replaces it, `unqueue` or a `load` without `next` drops it. It is opened and, when the app gives the bytes, read ahead at once. At the last frame the engine says `position`, `advanced {path}` and `loaded`, and the samples of the two follow each other in the output: the filters keep their history, `gain` of the queued track is taken at once, and two files of the same rate and channel count share the resampler, so it is as if they were one. `ended` is said only when nothing is queued. The app aborts the signal of the old load on `advanced`.
-
-The device stream stays when the next track opens in the same rate, channels and sample format. Otherwise it is opened again after 200 ms, so that the end of the last track is heard: that change is not gapless. A queued track whose header has not arrived when the current one ends starts when it does. A station is not queued.
-
-**The end.** With nothing queued, `ended` is sent only once the samples already handed to the device had time to be heard (`tail.rs`: the queue, the chunk the stream holds and 200 ms). Sent with the last render, the page paused the output and about 0.1 s or more of the track was never played. The engine does not block meanwhile: a `load` or `stop` drops the `ended`, a `pause` holds it until `play`, and a `seek` plays on. The file output has no tail, so no test on it shows this; check it by ear on a device.
+A queued track follows the current one without a gap, also when its rate or channels differ on a shared device, and the end of the last track is played out before `ended`: [native-engine-gapless.md](native-engine-gapless.md).
 
 ## Gain and equalizer
 

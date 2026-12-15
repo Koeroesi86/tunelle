@@ -10,6 +10,10 @@ pub trait Sink {
         // more than two channels are mixed down, as the audio graph of the page does
         Ok((sample_rate, channels.min(2)))
     }
+    /// Like `open`, for a track that takes over from the one that plays: an output that can go on in its own format does, so that there is no gap
+    fn follow(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
+        self.open(sample_rate, channels, bits)
+    }
     /// Takes the next interleaved samples, and blocks while the output has enough of them
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()>;
     fn pause(&mut self) {}

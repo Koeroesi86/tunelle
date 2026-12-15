@@ -134,11 +134,13 @@ pub struct Player {
     pub effects: Effects,
     pub playing: bool,
     volume: f32,
+    /// Set by `advance` until the output was brought to the track that took over
+    followed: bool,
 }
 
 impl Player {
     pub fn new() -> Self {
-        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0 }
+        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0, followed: false }
     }
 
     pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
@@ -177,7 +179,13 @@ impl Player {
             self.effects.set_gain(gain, false);
         }
         self.current = Some(next);
+        self.followed = true;
         true
+    }
+
+    /// Whether the current track took over from the one before it, which the output goes on with if it can; true once
+    pub fn take_followed(&mut self) -> bool {
+        std::mem::take(&mut self.followed)
     }
 
     /// The id of the load, the offset and the number of bytes that the host is asked for now
@@ -196,6 +204,7 @@ impl Player {
         self.current = None;
         self.next = None;
         self.output = None;
+        self.followed = false;
         self.effects.reset();
         self.playing = false;
     }
@@ -347,6 +356,32 @@ mod tests {
         split.set_output(8, 1);
         samples.extend(split.render(20).unwrap());
         assert_eq!(samples, expected);
+        std::fs::remove_file(first).ok();
+        std::fs::remove_file(second).ok();
+    }
+
+    #[test]
+    fn plays_a_queued_track_of_another_rate_at_the_rate_of_the_output_without_a_gap() {
+        let (mut player, first) = player_with(&[8192; 40]);
+        let second = std::env::temp_dir().join(format!("tunelle-engine-{}-slower.wav", std::process::id()));
+        let data: Vec<u8> = [8192i16; 20].iter().flat_map(|sample| sample.to_le_bytes()).collect();
+        std::fs::write(&second, build_wav(1, 2, 16, false, &data)).unwrap();
+        // `player_with` writes one channel at 4 Hz, the queued track is at 2 Hz
+        player.set_output(8, 1);
+        player.queue(second.to_str().unwrap(), None, 1.0).unwrap();
+        let mut frames = 0;
+        while !player.at_end() {
+            frames += player.render(16).unwrap().len();
+        }
+        // the end of the first track is flushed, so all of its 80 frames of the output come before the queued track
+        assert_eq!(frames, 80);
+        assert!(player.advance());
+        player.set_output(8, 1);
+        while !player.at_end() {
+            frames += player.render(16).unwrap().len();
+        }
+        // 20 frames at 2 Hz are 80 at 8 Hz, less what the resampler holds back at the very end
+        assert!((60..=80).contains(&(frames - 80)), "{frames}");
         std::fs::remove_file(first).ok();
         std::fs::remove_file(second).ok();
     }

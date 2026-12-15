@@ -118,7 +118,12 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
             return error(format!("cannot load {path}: {problem}"));
         }
     };
-    let (rate, channels) = match sink.open(info.sample_rate, info.channels, info.bits) {
+    let output = if player.take_followed() {
+        sink.follow(info.sample_rate, info.channels, info.bits)
+    } else {
+        sink.open(info.sample_rate, info.channels, info.bits)
+    };
+    let (rate, channels) = match output {
         Ok(output) => output,
         Err(problem) => {
             player.stop();
@@ -332,6 +337,7 @@ mod tests {
         matching: bool,
         lost: bool,
         rate: Option<u32>,
+        followed: usize,
     }
 
     impl Sink for Fake {
@@ -346,6 +352,10 @@ mod tests {
             self.opened += 1;
             self.lost = false;
             Ok((self.rate.unwrap_or(sample_rate), channels))
+        }
+        fn follow(&mut self, _sample_rate: u32, channels: u16, _bits: u16) -> io::Result<(u32, u16)> {
+            self.followed += 1;
+            Ok((4, channels))
         }
         fn lost(&self) -> bool {
             self.lost
@@ -389,6 +399,28 @@ mod tests {
         play(&mut player, &mut sink).unwrap();
         assert_eq!((sink.opened, player.output_format()), (1, (8, 1)));
         assert!(player.playing && sink.resumed);
+    }
+
+    #[test]
+    fn brings_a_track_that_takes_over_to_the_output_with_follow_and_a_loaded_one_with_open() {
+        let mut sink = Fake::default();
+        let mut player = Player::new();
+        let header = wav::build_wav(1, 8, 16, false, &[0; 4]);
+        player.load_from_host("first", 1, Some(header.len() as u64));
+        player.want();
+        let (_, _, info) = player.receive(1, 0, &header).unwrap();
+        opened(&mut player, &mut sink, info);
+        player.queue("second", Some((2, Some(header.len() as u64))), 1.0).unwrap();
+        player.want();
+        player.receive(2, 0, &header).unwrap().2.unwrap();
+        assert!(player.advance());
+        let info = player.info().unwrap();
+        opened(&mut player, &mut sink, Ok(info));
+        assert_eq!((sink.opened, sink.followed, player.output_format()), (1, 1, (4, 1)));
+        // a track that is loaded next is not one that takes over
+        let info = player.info().unwrap();
+        opened(&mut player, &mut sink, Ok(info));
+        assert_eq!((sink.opened, sink.followed), (2, 1));
     }
 
     #[test]

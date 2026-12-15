@@ -126,6 +126,18 @@ pub struct DeviceSink {
     match_rate: bool,
     /// The `PULSE_PROP` the process was started with
     user_props: Option<OsString>,
+    /// Whether the device is one that the engine alone holds, where a track plays in its own format
+    held: bool,
+}
+
+/// Whether the device of this id is held for the engine: the exclusive entries, and the `hw:` devices of ALSA
+fn is_held(id: Option<&str>) -> bool {
+    id.is_some_and(|id| id.starts_with(EXCLUSIVE) || id.starts_with("alsa:hw:"))
+}
+
+/// Whether a stream of this format takes a file of `channels` channels and `bits` bits, the file's rate being resampled to it
+fn takes(format: Format, channels: u16, bits: u16) -> bool {
+    format.1 >= channels.min(2) && (format.2 != SampleFormat::I16 || bits <= 16)
 }
 
 /// The properties of the next stream: those of the user, and with a `rate` the one that makes PipeWire run at it
@@ -282,11 +294,21 @@ impl Backend for Shared {
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
         let user_props = std::env::var_os("PULSE_PROP");
-        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props })
+        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props, held: is_held(id) })
     }
 }
 
 impl Sink for DeviceSink {
+    /// A device that other applications play on goes on with its stream, so the next track follows without the pause of opening another; the
+    /// track is brought to the rate of the stream. A device held for the engine, or a rate that is matched, opens at the rate of the file.
+    fn follow(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
+        let kept = self.output.as_ref().map(|output| output.format).filter(|format| !self.held && !self.match_rate && !self.lost.raised() && takes(*format, channels, bits));
+        match kept {
+            Some((rate, channels, _)) => Ok((rate, channels)),
+            None => self.open(sample_rate, channels, bits),
+        }
+    }
+
     fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
         let format = self.backend.format(sample_rate, channels, bits)?;
         let (sample_rate, channels, _) = format;
@@ -364,6 +386,7 @@ impl Sink for DeviceSink {
         let backend = find(id)?;
         self.output = None;
         self.backend = backend;
+        self.held = is_held(id);
         Ok(())
     }
 
@@ -415,13 +438,54 @@ mod tests {
     #[test]
     fn hears_the_queued_samples_out_before_the_tail_is_over() {
         let mut sink =
-            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None };
+            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None, held: false };
         assert_eq!(sink.tail(), Duration::ZERO);
         let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200 };
         sink.output = Some(queued);
         assert_eq!(sink.tail(), TAIL + Duration::from_millis(500));
         // dropping it would wait for a tail that no stream plays
         sink.output = None;
+    }
+
+    fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
+        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0 };
+        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate, user_props: None, held }
+    }
+
+    #[test]
+    fn goes_on_in_the_format_of_the_stream_for_a_track_that_follows() {
+        let mut sink = sink_playing((48000, 2, SampleFormat::F32), false, false);
+        assert_eq!(sink.follow(96000, 2, 24).unwrap(), (48000, 2));
+        assert_eq!(sink.follow(44100, 1, 16).unwrap(), (48000, 2));
+        // the stream was not opened again, which would have waited for its tail
+        assert_eq!(sink.output.as_ref().map(|output| output.format), Some((48000, 2, SampleFormat::F32)));
+        sink.output = None;
+    }
+
+    #[test]
+    fn opens_at_the_rate_of_the_file_on_a_held_device_or_with_the_rate_matched() {
+        for (held, match_rate) in [(true, false), (false, true)] {
+            let mut sink = sink_playing((48000, 2, SampleFormat::F32), held, match_rate);
+            let started = std::time::Instant::now();
+            assert_eq!(sink.follow(96000, 2, 24).unwrap(), (96000, 2));
+            assert!(started.elapsed() >= TAIL);
+            sink.output = None;
+        }
+    }
+
+    #[test]
+    fn opens_again_when_the_stream_cannot_take_the_track() {
+        assert!(takes((48000, 2, SampleFormat::I32), 6, 24));
+        assert!(takes((48000, 1, SampleFormat::F32), 1, 24));
+        assert!(!takes((48000, 1, SampleFormat::F32), 2, 24));
+        assert!(!takes((48000, 2, SampleFormat::I16), 2, 24));
+        assert!(takes((48000, 2, SampleFormat::I16), 2, 16));
+    }
+
+    #[test]
+    fn holds_the_exclusive_entries_and_the_hw_devices() {
+        assert!(is_held(Some("exclusive:wasapi:x")) && is_held(Some("alsa:hw:CARD=3,DEV=0")));
+        assert!(!is_held(None) && !is_held(Some("alsa:default")) && !is_held(Some("alsa:plughw:CARD=3,DEV=0")));
     }
 
     #[test]
