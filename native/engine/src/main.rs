@@ -1,4 +1,4 @@
-//! `tunelle-engine --output file:<path>|device|device:<id> [--realtime]`: commands as JSON lines on stdin, events on stdout.
+//! `tunelle-engine --output file:<path>|device|device:<id> [--realtime] [--rate <hz>, for a file]`: commands as JSON lines on stdin, events on stdout.
 //! A file gets `f32` little endian, interleaved, so a test can compare it with the file that was decoded.
 //! See docs/app/native-engine.md.
 mod convert;
@@ -316,7 +316,8 @@ fn main() {
         eprintln!("usage: tunelle-engine --output file:<path>|device|device:<id> [--realtime] | --list-devices");
         std::process::exit(2);
     };
-    match sink::create(target) {
+    let rate = args.iter().position(|arg| arg == "--rate").and_then(|at| args.get(at + 1)).and_then(|value| value.parse().ok());
+    match sink::create(target, rate) {
         Ok(sink) => run(sink, realtime),
         Err(problem) => {
             eprintln!("cannot open {target}: {problem}");

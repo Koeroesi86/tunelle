@@ -54,19 +54,26 @@ pub trait Sink {
     }
 }
 
-struct FileSink(BufWriter<File>);
+/// The file output writes at the rate of the file, or at `rate` as a device that has only that one does, which makes the engine convert
+struct FileSink {
+    file: BufWriter<File>,
+    rate: Option<u32>,
+}
 
 impl Sink for FileSink {
+    fn open(&mut self, sample_rate: u32, channels: u16, _bits: u16) -> io::Result<(u32, u16)> {
+        Ok((self.rate.unwrap_or(sample_rate), channels.min(2)))
+    }
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
         let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
-        self.0.write_all(&bytes)?;
-        self.0.flush()
+        self.file.write_all(&bytes)?;
+        self.file.flush()
     }
 }
 
-pub fn create(target: &str) -> io::Result<Box<dyn Sink>> {
+pub fn create(target: &str, rate: Option<u32>) -> io::Result<Box<dyn Sink>> {
     if let Some(path) = target.strip_prefix("file:") {
-        return Ok(Box::new(FileSink(BufWriter::new(File::create(path)?))));
+        return Ok(Box::new(FileSink { file: BufWriter::new(File::create(path)?), rate }));
     }
     #[cfg(feature = "device")]
     if target == "device" || target.starts_with("device:") {
