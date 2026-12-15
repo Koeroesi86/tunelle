@@ -49,6 +49,9 @@ interface EngineAudioComponentProps {
 /** After this many files in a row that cannot be played, the player stops instead of cycling through the whole queue */
 const maxSkippedFiles = 10;
 
+/** A station is queued only this many seconds before the end of the track: it holds what it has received while it waits, and plays that from its start. See docs/app/native-engine-gapless.md */
+const stationLead = 6;
+
 const flat: number[] = [];
 
 const bandsOf = (gains: number[]) => equalizerBands.map(({ frequency }, index) => ({ type: bandType(index), frequency, gain: gains[index] ?? 0 }));
@@ -84,12 +87,17 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const [spectrum] = useState(() => createEngineSpectrum(() => send({ cmd: 'spectrum' })));
   const isRadio = () => radioUuidOf(latest.current.currentSong?.path ?? '') !== undefined;
 
-  // a station has no end, so nothing follows it and it follows nothing
+  // a station follows a track only while that plays and is about to end; nothing follows a station, which has no end
+  const stationDue = () => {
+    const { currentSong: song, isPlaying: play } = latest.current;
+    return play && !!song?.duration && song.duration - position.current <= stationLead;
+  };
+
   const queueNext = () => {
     const { upNext: next, nextGain: factor } = latest.current;
     if (!loaded.current) return;
 
-    const path = next && !isRadio() && radioUuidOf(next.path) === undefined ? next.path : undefined;
+    const path = next && !isRadio() && (radioUuidOf(next.path) === undefined || stationDue()) ? next.path : undefined;
     if (path === queued.current?.path && (path === undefined || factor === queued.current?.gain)) return;
 
     queued.current = path === undefined ? undefined : { path, gain: factor };
@@ -170,6 +178,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
   const handlePosition = (seconds: number) => {
     position.current = seconds;
     notify.current?.time(seconds);
+    queueNext();
     if (isRadio()) playingSince.current ??= Date.now();
     else attempts.current = 0;
     if (isRadio() || Math.floor(seconds) === keptSecond.current) return;
@@ -323,6 +332,7 @@ const EngineAudioComponent = (props: EngineAudioComponentProps) => {
       return send({ cmd: 'stop' });
     }
     if (isPlaying && !loaded.current) load(position.current);
+    queueNext();
   }, [isPlaying]);
 
   return null;

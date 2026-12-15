@@ -99,7 +99,7 @@ describe('createEnginePlayer', () => {
     await player.load(`radio:${uuid}`, true);
     await player.load('subsonic:96062a9b-0601-11e8-ae97-52543be04c81:1', false);
 
-    expect(loadStation).toHaveBeenCalledWith(expect.anything(), uuid, expect.anything(), deps.radio);
+    expect(loadStation).toHaveBeenCalledWith(expect.anything(), uuid, expect.anything(), deps.radio, undefined);
     expect(vi.mocked(loadSourceTrack).mock.calls.map(([, path]) => path)).toEqual(['subsonic:96062a9b-0601-11e8-ae97-52543be04c81:1']);
     expect(loadTrack).not.toHaveBeenCalled();
   });
@@ -144,13 +144,14 @@ describe('createEnginePlayer', () => {
     expect(heard).toHaveBeenLastCalledWith({ event: 'readFailed', path: track.path });
   });
 
-  it('queues no station, and drops what was queued', async () => {
+  it('queues a station with its gain, and drops what was queued', async () => {
     const { player, sent } = setup();
 
-    await expect(player.queue(`radio:${uuid}`, 1)).resolves.toBe(false);
+    await player.queue(`radio:${uuid}`, 0.5);
     await player.queue(track.path, 1);
     player.unqueue();
 
+    expect(loadStation).toHaveBeenCalledWith(expect.anything(), uuid, expect.anything(), deps.radio, { gain: 0.5 });
     expect(signalOf(0).aborted).toBe(true);
     expect(sent()).toEqual(['unqueue', 'unqueue', 'unqueue']);
   });

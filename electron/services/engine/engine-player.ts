@@ -37,8 +37,8 @@ export const createEnginePlayer = (
 
   const loadInto = async (path: string, signal: AbortSignal, next?: NextTrack) => {
     const station = radioUuidOf(path);
-    // a station has no end, so nothing follows it and it follows nothing
-    if (station !== undefined) return !next && loadStation(engine, station, signal, radio);
+    // nothing follows a station, as it has no end; the page queues one only when the track before it is about to end
+    if (station !== undefined) return loadStation(engine, station, signal, radio, next);
     // the page loads the current track again; a queued one is dropped, to be loaded when its turn comes
     const failed = () => (signal === current.signal ? listener({ event: 'readFailed', path }) : engine.send({ cmd: 'unqueue' }));
     if (sourcePathSchema.safeParse(path).success) return loadSourceTrack(engine, path, signal, sources, failed, next);

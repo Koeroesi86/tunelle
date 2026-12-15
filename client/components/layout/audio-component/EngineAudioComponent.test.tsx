@@ -399,6 +399,26 @@ describe('EngineAudioComponent', () => {
     expect(sent()).toEqual([{ cmd: 'queue', path: '/c.flac', gain: 1 }]);
   });
 
+  it('queues a station only while the track plays and has 6 s or less left, and lets go of it on a pause or a seek back', () => {
+    const station = track('radio:96062a9b-0601-11e8-ae97-52543be04c81');
+    const { update } = setup({ currentSong: { ...track('/a.flac'), duration: 60 } as Track, upNext: station });
+    emit({ event: 'position', seconds: 40 });
+    expect(sent().filter(({ cmd }) => cmd === 'queue')).toEqual([]);
+
+    emit({ event: 'position', seconds: 54 });
+    emit({ event: 'position', seconds: 54.25 });
+    expect(sent().filter(({ cmd }) => cmd === 'queue')).toEqual([{ cmd: 'queue', path: station.path, gain: 1 }]);
+
+    send.mockClear();
+    update({ isPlaying: false });
+    expect(sent()).toEqual([{ cmd: 'unqueue' }]);
+
+    send.mockClear();
+    update({ isPlaying: true });
+    emit({ event: 'position', seconds: 10 });
+    expect(sent().map(({ cmd }) => cmd)).toEqual(['queue', 'unqueue']);
+  });
+
   it('drops the queue when nothing follows', () => {
     const { update } = setup({ upNext: track('/b.flac') });
     send.mockClear();
