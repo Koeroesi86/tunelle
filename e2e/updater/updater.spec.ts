@@ -15,7 +15,7 @@ test.skip(process.platform !== 'darwin', 'the own updater is for macOS, other sy
 const root = resolve(__dirname, '../..');
 const packagedBundle = resolve(root, packagedExecutable('darwin', process.arch), '../../..');
 const updateVersion = '26.99.1';
-/** How long an update may take to install and start: the Intel runner needs about 200 s, so 240 s left no room */
+/** How long an update may take to install and start: the first start of a new bundle is slow on the Intel runner */
 const updateTimeout = 720_000;
 const zipName = `Tunelle-${updateVersion}-${process.arch === 'arm64' ? 'arm64-' : ''}mac.zip`;
 
@@ -59,13 +59,15 @@ interface Feed {
   requests: string[];
 }
 
-const startFeed = async (files: Record<string, Buffer | string>): Promise<Feed> => {
+/** `once` stops offering the update after its zip was served */
+const startFeed = async (files: Record<string, Buffer | string>, { once = false } = {}): Promise<Feed> => {
   const requests: string[] = [];
   const server = createServer((request, response) => {
     const name = (request.url ?? '').split('/').pop() ?? '';
     requests.push(name);
     const file = files[name];
     response.writeHead(file === undefined ? 404 : 200).end(file);
+    if (once && name === zipName) delete files['latest-mac.yml'];
   });
   const address = await new Promise<string | AddressInfo | null>((done) => server.listen(0, '127.0.0.1', () => done(server.address())));
   if (!address || typeof address === 'string') throw new Error('The update feed did not start');
@@ -153,7 +155,8 @@ test.describe('the macOS updater', () => {
 
   test('installs a signed update, starts it and drops the backup', async () => {
     const zip = makeUpdateBundle(folder);
-    feed = await startFeed({ ...updateFiles(zip), [zipName]: zip });
+    // the new app still has the old version in its package.json, only Info.plist is changed: offered again, it would install the update over and over
+    feed = await startFeed({ ...updateFiles(zip), [zipName]: zip }, { once: true });
     const bundle = install();
     const exited = start(bundle);
 
@@ -163,6 +166,8 @@ test.describe('the macOS updater', () => {
       .poll(() => ({ version: plistVersion(bundle), marker: existsSync(marker()), backup: existsSync(`${bundle}.backup`) }), { timeout: updateTimeout })
       .toEqual({ version: updateVersion, marker: true, backup: false });
     await exited;
+    // the version alone does not tell: a rollback can put back a copy that was updated before
+    expect(readFileSync(appData('update-failed.log'), 'utf8')).toContain('the new app started');
     expect(existsSync(join(folder, 'Applications', '.Tunelle-update'))).toBe(false);
     expect(feed.requests).toEqual(expect.arrayContaining(['latest-mac.yml', 'latest-mac.yml.sig', zipName]));
   });

@@ -90,6 +90,7 @@ open "$@"
 tries=0
 while [ ! -f "$marker" ] && [ "$tries" -lt 600 ]; do sleep 0.2; tries=$((tries+1)); done
 if [ -f "$marker" ]; then echo "the new app started after $tries tries"; rm -rf "$backup" "$staging"; exit 0; fi
+if [ ! -d "$backup" ]; then echo "there is no backup to put back, leaving the app as it is"; exit 1; fi
 echo "the new app did not start in two minutes, putting the old one back"
 pkill -f "$app/Contents/MacOS/"; sleep 1
 rm -rf "$app"; mv "$backup" "$app"; echo "$version" > "$failed"; rm -rf "$staging"; open "$@"
