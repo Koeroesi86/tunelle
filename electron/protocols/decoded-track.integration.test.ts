@@ -48,6 +48,9 @@ const formats = [
   { folder: 'wma', codec: 'WMA', bytes: 4, seconds: 6 },
   { folder: 'mp3', codec: 'MP3', bytes: 4, seconds: 6 },
   { folder: 'mp2', codec: 'MP2', bytes: 4, seconds: 6 },
+  // the same stream as `mp2`, in files with the extension `.m2a`
+  { folder: 'm2a', codec: 'MP2', bytes: 4, seconds: 6 },
+  { folder: 'speex', codec: 'SPEEX', bytes: 4, seconds: 6 },
   { folder: 'ac3', codec: 'AC-3', bytes: 4, seconds: 6 },
   { folder: 'mka', codec: 'FLAC', bytes: 3, seconds: 6 },
   { folder: 'opus', codec: 'OPUS', bytes: 4, seconds: 6 },

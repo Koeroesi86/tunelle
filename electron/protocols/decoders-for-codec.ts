@@ -12,6 +12,8 @@ export const extensionDemuxers: Record<string, string[]> = {
   aac: ['aac'],
   mp3: ['mp3'],
   mp2: ['mp3'],
+  m2a: ['mp3'],
+  spx: ['ogg'],
   oga: ['ogg'],
   ogg: ['ogg'],
   opus: ['ogg'],

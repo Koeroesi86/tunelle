@@ -25,6 +25,7 @@ export const codecDecoders: Record<string, string[]> = {
   TTA: ['tta'],
   TAK: ['tak'],
   MUSEPACK: ['mpc7', 'mpc8'],
+  SPEEX: ['speex'],
 };
 
 /** The codecs that no decoder of the list plays, with the decoders that would; a codec that needs none is never in it */

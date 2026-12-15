@@ -9,6 +9,8 @@ export const supportedFormats = [
   'aac',
   'mp3',
   'mp2',
+  'm2a',
+  'spx',
   'oga',
   'ogg',
   'opus',
@@ -42,7 +44,7 @@ export const unassociatedFormats = ['ac3', 'eac3', 'dts', 'amr', 'tta', 'tak', '
 const isSupported = (filePath: string) => supportedFormats.includes(path.extname(filePath).replace('.', '').toLowerCase());
 
 /** Codecs that no ffmpeg of the app decodes, though they sit in a container that it reads. See docs/app/decoded-formats.md */
-const unsupportedCodecs = ['SPEEX', 'THEORA'];
+const unsupportedCodecs = ['THEORA'];
 
 /** Codecs that ffmpeg decodes before the track is served. See docs/app/decoder-proxy.md */
 const decodedCodecs = [
@@ -80,6 +82,7 @@ const decodedCodecs = [
   'TTA',
   'TAK',
   'MUSEPACK',
+  'SPEEX',
 ];
 
 /** Decoded codecs whose length in frames is exact before the decode, so the WAV is served while it is written. See docs/app/decoder-windowed.md */
@@ -98,7 +101,7 @@ const dsdCodecs = ['DSD', 'DST'];
 export const isDsdCodec = (codec: string | null | undefined) => dsdCodecs.includes(codec ?? '');
 
 /** Lossy and float codecs, whose samples can go over full scale */
-const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'WMA-VOICE', 'DTS', 'AMR-NB', 'AMR-WB', 'MUSEPACK', 'AAC', 'IEEE_FLOAT'];
+const floatCodecs = ['MP3', 'MP2', 'OPUS', 'VORBIS', 'AC-3', 'E-AC-3', 'WMA', 'WMA-VOICE', 'DTS', 'AMR-NB', 'AMR-WB', 'MUSEPACK', 'AAC', 'SPEEX', 'IEEE_FLOAT'];
 
 export const isFloatCodec = (codec: string | null | undefined) => floatCodecs.includes(codec ?? '');
 
