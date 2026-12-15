@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'path';
 import type { WebContents } from 'electron';
-import { getTracksInside } from '../../repositories/library-repository';
+import { addUnplayable, deleteUnplayable, getTracksInside, getUnplayableInside } from '../../repositories/library-repository';
 import { recordLibraryChange } from '../changes/library-changes';
 import { queueAlbumArtAccents } from '../art/album-art-accents';
 import { syncPlaylistFiles } from '../playlists/files/sync-playlist-files';
@@ -29,7 +29,12 @@ vi.mock('fs', () => {
   };
   return { default: { promises }, promises };
 });
-vi.mock('../../repositories/library-repository', () => ({ getTracksInside: vi.fn() }));
+vi.mock('../../repositories/library-repository', () => ({
+  getTracksInside: vi.fn(),
+  getUnplayableInside: vi.fn(),
+  addUnplayable: vi.fn(),
+  deleteUnplayable: vi.fn(),
+}));
 vi.mock('../changes/library-changes', () => ({ recordLibraryChange: vi.fn() }));
 vi.mock('../art/album-art-accents', () => ({ queueAlbumArtAccents: vi.fn() }));
 vi.mock('../playlists/files/sync-playlist-files', () => ({ syncPlaylistFiles: vi.fn() }));
@@ -73,6 +78,9 @@ describe('scanFolder', () => {
       .mockReset()
       .mockReturnValue({ read, close } as unknown as ReturnType<typeof createTrackReader>);
     vi.mocked(getTracksInside).mockReset().mockResolvedValue([]);
+    vi.mocked(getUnplayableInside).mockReset().mockResolvedValue([]);
+    vi.mocked(addUnplayable).mockReset().mockResolvedValue([]);
+    vi.mocked(deleteUnplayable).mockReset().mockResolvedValue([]);
     vi.mocked(addTracks)
       .mockReset()
       .mockResolvedValue(undefined as never);
@@ -126,6 +134,33 @@ describe('scanFolder', () => {
 
     expect(result).toBe(0);
     expect(stored().length).toBeLessThanOrEqual(3);
+  });
+
+  it('marks a file whose codec does not play, and does not read it again while it is unchanged', async () => {
+    tree.set('/music', [file('b.flac', { mtimeMs: 5, size: 7 })]);
+    read.mockImplementation(async (name: string) => meta(name, 'SPEEX'));
+    await scanFolder('/music', sender, false);
+
+    expect(addUnplayable).toHaveBeenCalledWith(database, [{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'SPEEX' }]);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    vi.mocked(getUnplayableInside).mockResolvedValue([{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'SPEEX' }]);
+    await scanFolder('/music', sender, false);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    tree.set('/music', [file('b.flac', { mtimeMs: 6, size: 7 })]);
+    await scanFolder('/music', sender, false);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads a file again when its mark is of a codec that plays now, and takes the mark off when it plays', async () => {
+    tree.set('/music', [file('b.flac', { mtimeMs: 5, size: 7 })]);
+    vi.mocked(getUnplayableInside).mockResolvedValue([{ path: '/music/b.flac', fileModified: 5, fileSize: 7, codec: 'FLAC' }]);
+    await scanFolder('/music', sender, false);
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(deleteUnplayable).toHaveBeenCalledWith(database, ['/music/b.flac']);
+    expect(stored()).toEqual(['/music/b.flac']);
   });
 
   it('stores an AAC file, which is played through ffmpeg or marked when no decoder has it', async () => {

@@ -91,6 +91,7 @@ describe('the library repository', () => {
       await deleteTracksInside(database, '/music');
 
       expect(vi.mocked(executeQueries).mock.calls[0][1].map(({ query }) => query.split(' WHERE')[0])).toEqual([
+        'DELETE FROM unplayable_files',
         'DELETE FROM track_loudness',
         'DELETE FROM library',
       ]);

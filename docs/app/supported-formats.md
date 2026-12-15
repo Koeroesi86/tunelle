@@ -6,9 +6,13 @@ Chromium gets only WAV: every track is decoded by an ffmpeg before it is served 
 
 Not in the list:
 
-- `wmv`, `m2a` and `wvp` (`ape`, `wv`, `aif`, `aiff`, `aifc`, `dsf`, `dff`, `wma` and `asf` are [decoded](decoded-formats.md)). They were taken out when Chromium decoded the files itself and failed on them, and no decoder path was added for them.
+- `wmv`, `m2a` and `wvp` (`ape`, `wv`, `aif`, `aiff`, `aifc`, `dsf`, `dff`, `wma` and `asf` are [decoded](decoded-formats.md)). They were taken out when Chromium decoded the files itself and failed on them, and no decoder path was added. Decided for each (#836):
+  - `wvp` is the correction file of a hybrid WavPack, which holds no audio of its own and plays only with its `.wv`: it stays out for good.
+  - `wmv` is a video container; the audio of an ASF file is already played as `.asf` and `.wma`, so it stays out like `mp4` and `ogv`.
+  - `m2a` is MPEG audio layer 2, which the bundled ffmpeg decodes as `.mp2` ([decoded formats](decoded-formats.md)): adding the extension is possible and cost nothing in licence, but its tags, length and a fixture were not tried, so it is not added yet.
 - `m4p` (protected by FairPlay, which can not be decrypted), `ogx` (Ogg that may hold Speex or Theora) and the video containers `mp4`, `m4v` and `ogv`, which hold films and clips, not music (this is an audio player). `3gp` is in the list for the voice recordings of phones ([probed formats](probed-formats.md)).
-- Speex and Theora (video) in a container that has a supported extension (`.m4a`, `.ogg`) are not decoded. They are told apart by the `codec` read from the file (`isSupportedCodec`), so the scan does not store them, and a rescan removes one that an earlier version stored. A folder with such files is read again by each scan of that folder, as nothing is stored to tell that the file is unchanged.
+- Speex and Theora (video) in a container that has a supported extension (`.m4a`, `.ogg`) are not decoded. They are told apart by the `codec` read from the file (`isSupportedCodec`), so the scan does not store them as tracks, and a rescan removes one that an earlier version stored. Speex has a BSD decoder in ffmpeg and no patent claim, so it could be added; it was not, as no fixture, tag or length reading was tried. Theora is video.
+- A file that was read and does not play is written to `unplayable_files` (`migrations/025-add-unplayable-files.sql`) with its modification time, size and codec: a scan skips it while its stat is the same, as it does a stored track, so a folder of such files is not read at each scan. A mark whose codec plays since (it left `unsupportedCodecs`) is ignored, so a later app reads the file again. The mark of a file that changed and plays is deleted; the marks below a folder go with the folder (`deleteTracksInside`); the mark of a file that was deleted stays, which harms nothing, as the path is its key.
 
 A track of a format or codec that left the list is removed from the library by the next rescan (`removeMissingTracks` in `electron/library/scan/rescan-library.ts`), together with the tracks whose file is gone. The file itself is not touched.
 

@@ -8,7 +8,7 @@ import { addTracks, readBatchSize } from './add-tracks';
 import { recordLibraryChange } from '../changes/library-changes';
 import { queueAlbumArtAccents } from '../art/album-art-accents';
 import { createTrackReader, ReadTimeoutError } from '../reading/track-reader';
-import { getTracksInside } from '../../repositories/library-repository';
+import { addUnplayable, deleteUnplayable, getTracksInside, getUnplayableInside } from '../../repositories/library-repository';
 import isSupported, { isSupportedCodec } from '../../utils/is-supported';
 import { isPlaylistFile } from '../playlists/files/playlist-files';
 import { syncPlaylistFiles } from '../playlists/files/sync-playlist-files';
@@ -118,6 +118,9 @@ const scanFiles = async (folderPath: string, sender: WebContents, deep: boolean,
   signal.throwIfAborted();
   const library = await getTracksInside(database, folderPath);
   const existingTracks = new Map(library.map((track) => [track.path, track]));
+  const unplayable = new Map((await getUnplayableInside(database, folderPath)).map((file) => [file.path, file]));
+  const newlyUnplayable: { path: string; fileModified: number; fileSize: number; codec: string }[] = [];
+  const nowPlayable: string[] = [];
   const report = createProgressReporter(sender, folderPath, files.length);
   const reader = createTrackReader();
   const writer = createBatchWriter(database, sender, readBatchSize(), signal, (trackPath) => existingTracks.has(trackPath));
@@ -125,13 +128,17 @@ const scanFiles = async (folderPath: string, sender: WebContents, deep: boolean,
   // the stat is taken before the read: a file that changes meanwhile differs from it at the next scan, and is read again
   const scanChangedFile = async (fileName: string, timeout: number) => {
     const stat = await statOf(fileName);
-    if (isUnchanged(existingTracks.get(normalizePath(fileName)), stat)) return;
+    const key = normalizePath(fileName);
+    const mark = unplayable.get(key);
+    // a mark of a codec that plays now is not one
+    if (isUnchanged(existingTracks.get(key), stat) || (mark && !isSupportedCodec(mark.codec) && isUnchanged(mark, stat))) return;
 
     const meta = await reader.read(fileName, global._appDataPath, timeout);
     // a folder removed while the file was read must not get the track back
     signal.throwIfAborted();
-    // a file with a codec that does not play stays out of the library, and is read again by the next scan of its folder
-    if (!isSupportedCodec(meta.codec)) return;
+    // a file with a codec that does not play stays out of the library, and is marked so that the next scan does not read it again
+    if (!isSupportedCodec(meta.codec)) return void newlyUnplayable.push({ path: key, ...stat, codec: meta.codec ?? '' });
+    if (unplayable.has(key)) nowPlayable.push(key);
     await writer.add({ ...meta, ...stat });
   };
 
@@ -171,6 +178,8 @@ const scanFiles = async (folderPath: string, sender: WebContents, deep: boolean,
     for (const [progress, fileName] of files.entries()) await scanFile(fileName, progress);
     const unread = await retryTimedOut(timedOut);
     await writer.flush();
+    if (newlyUnplayable.length > 0) await addUnplayable(database, newlyUnplayable);
+    if (nowPlayable.length > 0) await deleteUnplayable(database, nowPlayable);
     // after the tracks are stored, as the entries of a playlist are matched with them; a folder that was removed meanwhile gets no playlists
     signal.throwIfAborted();
     await syncPlaylistFiles(database, sender, folderPath, deep, playlistFiles);

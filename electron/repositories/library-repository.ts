@@ -128,6 +128,7 @@ const insideCondition = (patterns: string[]) => patterns.map(() => `path LIKE ? 
 
 export const deleteTracksInside = (database: Database, folderPath: string) =>
   executeQueries(database, [
+    { query: `DELETE FROM unplayable_files WHERE ${insideCondition(insidePatterns(folderPath))}`, variables: insidePatterns(folderPath) },
     { query: `DELETE FROM track_loudness WHERE ${insideCondition(insidePatterns(folderPath))}`, variables: insidePatterns(folderPath) },
     { query: `DELETE FROM library WHERE ${insideCondition(insidePatterns(folderPath))}`, variables: insidePatterns(folderPath) },
   ]);
@@ -138,6 +139,34 @@ export const getTracksInside = (database: Database, folderPath: string) =>
     database,
     { query: `SELECT path, fileModified, fileSize FROM library WHERE ${insideCondition(insidePatterns(folderPath))}`, variables: insidePatterns(folderPath) },
     libraryRowSchema.pick({ path: true, fileModified: true, fileSize: true })
+  );
+
+/** The files below a folder that were read and found not to play, with the stat they had and the codec that did not */
+export const getUnplayableInside = (database: Database, folderPath: string) =>
+  executeQuery(
+    database,
+    {
+      query: `SELECT path, fileModified, fileSize, codec FROM unplayable_files WHERE ${insideCondition(insidePatterns(folderPath))}`,
+      variables: insidePatterns(folderPath),
+    },
+    libraryRowSchema.pick({ path: true, fileModified: true, fileSize: true }).extend({ codec: z.string() })
+  );
+
+/** Marks files as not playable, replacing the mark a file had */
+export const addUnplayable = (database: Database, files: { path: string; fileModified: number; fileSize: number; codec: string }[]) =>
+  executeQueries(
+    database,
+    files.map(({ path: filePath, fileModified, fileSize, codec }) => ({
+      query: `INSERT OR REPLACE INTO unplayable_files (path, fileModified, fileSize, codec) VALUES (?, ?, ?, ?)`,
+      variables: [filePath, fileModified, fileSize, codec],
+    }))
+  );
+
+/** Takes the mark off files that were read again and play, or are in the library now */
+export const deleteUnplayable = (database: Database, paths: string[]) =>
+  executeQueries(
+    database,
+    paths.map((filePath) => ({ query: `DELETE FROM unplayable_files WHERE path = ?`, variables: [filePath] }))
   );
 
 /** Every path of the library, to look the files of a playlist up in */
