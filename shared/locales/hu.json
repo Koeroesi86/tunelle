@@ -171,7 +171,7 @@
   "engine.title": "Natív hangmotor (kísérleti)",
   "engine.hint": "A lejátszást a böngésző helyett az alkalmazás saját motorja végzi.",
   "engine.bitPerfect": "Bitpontos kimenet",
-  "engine.bitPerfectHint": "Kikapcsolja a hangszínszabályzót, a hangerő-kiegyenlítést és a hangerőszabályzást, így a hang teljes jelszinten megy ki: előbb halkítsa le az erősítőt vagy a hangszórót. Csak kizárólagos kimeneti eszközön és az eszköz által fogadott mintavételi frekvencián bitpontos. macOS-en az eszközt az Audio MIDI beállításban legalább a fájl bitmélységére is kell állítani. Linuxon PipeWire mellett azt is kéri, hogy a hardver a fájl mintavételi frekvenciáján fusson, ezért az egyszerre lejátszó más alkalmazások hangja átmintavételezésre kerülhet.",
+  "engine.bitPerfectHint": "Kikapcsolja a hangszínszabályzót, a hangerő-kiegyenlítést és a hangerőszabályzást, így a hang teljes jelszinten megy ki: előbb halkítsa le az erősítőt vagy a hangszórót. Csak kizárólagos kimeneti eszközön és az eszköz által fogadott mintavételi frekvencián bitpontos. macOS-en az eszközt az Audio MIDI beállításban legalább a fájl bitmélységére is kell állítani. Linuxon PipeWire mellett azt is kéri, hogy a hardver a fájl mintavételi frekvenciáján fusson, ezért az egyszerre lejátszó más alkalmazások hangja átmintavételezésre kerülhet. A 32 bites egész számú fájlok mintáit 24 bitesre kerekíti.",
   "engine.missing": "Nem érhető el: itt nincs hangmotor program.",
   "engine.bitPerfectLocked": "Bitpontos kimenet mellett ki van kapcsolva",
   "engine.playbackFailed": "A lejátszás leállt",

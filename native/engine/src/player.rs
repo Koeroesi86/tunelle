@@ -481,6 +481,26 @@ mod tests {
         }
     }
 
+    /// The engine renders `f32`, which holds 24 bits: a 32 bit integer sample keeps its upper 24 bits, rounded, and loses at most half a step of the `f32`
+    #[test]
+    fn keeps_24_bits_of_a_32_bit_integer_sample() {
+        let values = [0, 1, -1, 255, 0x1234_5678, -0x1234_5678, i32::MAX - 300, i32::MIN + 300, 0x0100_0080];
+        let data: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()).collect();
+        let path = std::env::temp_dir().join(format!("tunelle-engine-exact-{}-32.wav", std::process::id()));
+        std::fs::write(&path, build_wav(1, 44100, 32, false, &data)).unwrap();
+        let mut player = Player::new();
+        player.load(path.to_str().unwrap()).unwrap();
+        player.set_volume(1.0);
+        let rendered = player.render(values.len()).unwrap();
+        std::fs::remove_file(path).ok();
+        for (value, sample) in values.iter().zip(rendered) {
+            let back = (f64::from(sample) * 2_147_483_648.0).round() as i64;
+            // half of the step of an `f32` at that size, nothing below 2^24
+            let half_step = value.unsigned_abs().checked_ilog2().filter(|size| *size >= 24).map_or(0, |size| 1i64 << (size - 24));
+            assert!((back - i64::from(*value)).abs() <= half_step, "{value} came back as {back}");
+        }
+    }
+
     #[test]
     fn plays_the_bytes_of_the_host_after_a_seek_that_came_before_the_header() {
         let data: Vec<u8> = [16384i16, -16384, 8192].iter().flat_map(|sample| sample.to_le_bytes()).collect();
