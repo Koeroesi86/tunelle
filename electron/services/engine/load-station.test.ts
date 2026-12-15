@@ -25,12 +25,20 @@ describe('loadStation', () => {
     const load = new AbortController();
 
     await expect(loadStation(engine, uuid, load.signal, deps)).resolves.toBe(true);
-    expect(serveBytes).toHaveBeenCalledWith(engine, uuid, { read: expect.any(Function) }, load.signal);
+    expect(serveBytes).toHaveBeenCalledWith(engine, uuid, { read: expect.any(Function) }, load.signal, undefined);
     audio.end('abc');
     const chunks = vi.mocked(serveBytes).mock.calls[0][2].read(0, Infinity, load.signal);
     await expect(chunks.next()).resolves.toEqual({ done: false, value: Buffer.from('abc') });
     load.abort();
     expect(audio.destroyed).toBe(true);
+  });
+
+  it('hands on the gain when the station is queued behind a track', async () => {
+    opened();
+    const load = new AbortController();
+
+    await expect(loadStation(engine, uuid, load.signal, deps, { gain: 0.5 })).resolves.toBe(true);
+    expect(serveBytes).toHaveBeenCalledWith(engine, uuid, { read: expect.any(Function) }, load.signal, { gain: 0.5 });
   });
 
   it('tells why a station did not start and closes its connection', async () => {
