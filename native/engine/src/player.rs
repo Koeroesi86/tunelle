@@ -283,6 +283,11 @@ impl Player {
         }
         let (rate, channels) = self.output_format();
         self.effects.process(&mut samples, f64::from(rate), usize::from(channels));
+        // a mix of channels, the gain and the equalizer can go over full scale; bit-perfect output has none of them and is not cut
+        let mixed = self.output.as_ref().is_some_and(|output| output.from.1 != output.to.1);
+        if mixed || self.effects.is_active() {
+            samples.iter_mut().for_each(|sample| *sample = sample.clamp(-1.0, 1.0));
+        }
         Ok(samples)
     }
 }
@@ -300,6 +305,16 @@ mod tests {
         let mut player = Player::new();
         player.load(path.to_str().unwrap()).unwrap();
         (player, path)
+    }
+
+    #[test]
+    fn cuts_a_boost_at_full_scale_and_leaves_a_plain_file_alone() {
+        let (mut player, path) = player_with(&[24576, -24576]);
+        assert_eq!(player.render(2).unwrap(), vec![0.75, -0.75]);
+        player.seek(0.0);
+        player.effects.set_gain(2.0, false);
+        assert_eq!(player.render(2).unwrap(), vec![1.0, -1.0]);
+        std::fs::remove_file(path).ok();
     }
 
     #[test]

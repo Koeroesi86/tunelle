@@ -7,7 +7,8 @@ const HALF: f64 = 64.0;
 const CUTOFF: f64 = 0.95;
 const BETA: f64 = 8.0;
 
-/// One frame as the speaker layouts of Web Audio make two channels of it; a layout it does not know keeps its first two
+/// One frame as the speaker layouts of Web Audio make two channels of it, and 3, 5, 7 and 8 channels as a player does
+/// (front, centre, low frequency, back or surround and side, as ffmpeg orders them); another layout keeps its first two
 fn mix(frame: &[f32], channels: usize, out: &mut Vec<f32>) {
     let side = FRAC_1_SQRT_2 as f32;
     match (frame, channels) {
@@ -15,6 +16,12 @@ fn mix(frame: &[f32], channels: usize, out: &mut Vec<f32>) {
         (&[left, right, back_left, back_right], 2) => out.extend([0.5 * (left + back_left), 0.5 * (right + back_right)]),
         // the low frequency channel is dropped
         (&[left, right, center, _, back_left, back_right], 2) => out.extend([left + side * (center + back_left), right + side * (center + back_right)]),
+        (&[left, right, center], 2) => out.extend([left + side * center, right + side * center]),
+        (&[left, right, center, back_left, back_right], 2) => out.extend([left + side * (center + back_left), right + side * (center + back_right)]),
+        (&[left, right, center, _, back, side_left, side_right], 2) => out.extend([left + side * (center + side_left) + 0.5 * back, right + side * (center + side_right) + 0.5 * back]),
+        (&[left, right, center, _, back_left, back_right, side_left, side_right], 2) => {
+            out.extend([left + side * center + 0.5 * (side_left + back_left), right + side * center + 0.5 * (side_right + back_right)])
+        }
         _ => out.extend(&frame[..channels]),
     }
 }
@@ -204,6 +211,28 @@ mod tests {
         assert_eq!(two(&[0.5]), vec![0.5, 0.5]);
         assert_eq!(two(&[0.5, 0.25, 0.25, 0.75]), vec![0.375, 0.5]);
         assert_eq!(two(&[0.5, 0.25, 0.5, 1.0, 0.25, 0.0]), vec![0.5 + side * 0.75, 0.25 + side * 0.5]);
-        assert_eq!(two(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]), vec![0.1, 0.2]);
+        assert_eq!(two(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]), vec![0.1, 0.2]);
+    }
+
+    #[test]
+    fn puts_a_tone_of_one_channel_where_the_layout_says() {
+        let side = FRAC_1_SQRT_2 as f32;
+        let tone = |channels: usize, channel: usize| {
+            let mut frame = vec![0.0; channels];
+            frame[channel] = 1.0;
+            Converter::new((48000, channels as u16), (48000, 2)).process(frame)
+        };
+        assert_eq!(tone(3, 2), vec![side, side]);
+        assert_eq!(tone(5, 3), vec![side, 0.0]);
+        assert_eq!(tone(5, 4), vec![0.0, side]);
+        assert_eq!(tone(7, 2), vec![side, side]);
+        assert_eq!(tone(7, 3), vec![0.0, 0.0]);
+        assert_eq!(tone(7, 4), vec![0.5, 0.5]);
+        assert_eq!(tone(7, 5), vec![side, 0.0]);
+        assert_eq!(tone(8, 2), vec![side, side]);
+        assert_eq!(tone(8, 3), vec![0.0, 0.0]);
+        assert_eq!(tone(8, 4), vec![0.5, 0.0]);
+        assert_eq!(tone(8, 7), vec![0.0, 0.5]);
+        assert_eq!(tone(8, 0), vec![1.0, 0.0]);
     }
 }
