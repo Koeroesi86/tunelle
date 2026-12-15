@@ -1,6 +1,10 @@
-// Needs the real app: what minutes of one stream do in Chromium to the media element, its buffer and the audio graph, on each of the two channels
+// Needs the real app: what minutes of one stream do in Chromium or in the native engine to the media element, its buffer, the audio graph and the engine's queue, on each of the two channels
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { expect, navigate, test as base } from '../support/app';
 import { clearProbe, expectTone, expectToneOnRight, listenToBoth } from '../support/audio';
+import { buildEngine, channelsSince, engineEnv, pitchOf, toggleEngine } from '../support/engine';
 import { player } from '../support/player';
 import { startToneStations } from '../support/radio-station';
 
@@ -44,4 +48,34 @@ test(`plays one station on both channels for ${minutes} minutes`, async ({ start
   expect(stations.connections(), 'connections to the station').toBe(1);
   await player(page).expectPlaying();
   expect(errors, 'errors of the page').toEqual([]);
+});
+
+test(`plays one station on both channels of the native engine for ${minutes} minutes`, async ({ start, stations }) => {
+  test.setTimeout(minutes * 60_000 + 300_000);
+  buildEngine();
+  const folder = mkdtempSync(join(tmpdir(), 'tunelle-soak-engine-radio-'));
+  const output = join(folder, 'station.pcm');
+  const { page } = await start({ env: engineEnv(output) });
+  await toggleEngine(page);
+  await navigate(page, 'Radio stations');
+  await page.getByText('Night Owl FM').dblclick();
+  await expect.poll(() => pitchOf(output), { timeout: 30_000 }).toBeCloseTo(frequency, -1);
+
+  let from = channelsSince(output, 0).end;
+  for (let stretch = 1; stretch <= stretches; stretch += 1) {
+    await new Promise((done) => setTimeout(done, stretchSeconds * 1000));
+    const { end, frames, left, right, apart } = channelsSince(output, from);
+    from = end;
+    console.log(JSON.stringify({ stretch, frames, left, right, apart }));
+    const when = `in the ${stretchSeconds} s up to ${stretch * stretchSeconds} s`;
+    // the file is written in real time, so a starved engine writes fewer frames than the seconds hold
+    expect(frames, `frames written ${when}`).toBeGreaterThan(stretchSeconds * 44_100 * 0.98);
+    expect(apart, `frames with channels of different levels ${when}`).toBe(0);
+    expect(Math.min(left, right), `the level of the quieter channel ${when}`).toBeGreaterThan(0.1);
+    expect(pitchOf(output), `the tone ${when}`).toBeCloseTo(frequency, -1);
+  }
+
+  expect(stations.connections(), 'connections to the station').toBe(1);
+  await player(page).expectPlaying();
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });

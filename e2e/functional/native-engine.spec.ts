@@ -57,6 +57,25 @@ test.describe('the native engine', () => {
     await expect.poll(() => pitchOf(output)).toBeCloseTo(880, -1);
   });
 
+  test('gives the position, the end of a track and the paused state to the same helpers as the audio elements', async ({ music, start }) => {
+    const { output, env } = engineRun('helpers');
+    const { page } = await start({ env });
+    await addFolder(page, music, albums.flatMap((album) => album.tracks).length);
+    await toggleEngine(page);
+    const controls = player(page);
+
+    await controls.playAlbum('Pitch Perfect');
+    await controls.expectPlaying();
+    await expect.poll(() => controls.currentTime()).toBeGreaterThan(0.5);
+
+    await controls.skipToEnd(1.5);
+    await expect(controls.title()).toHaveText('Octave Up', { timeout: 30_000 });
+    await expect.poll(() => pitchOf(output), { timeout: 30_000 }).toBeCloseTo(880, -1);
+
+    await controls.pause();
+    await controls.expectPaused();
+  });
+
   test('plays a station, connects again when its stream breaks and lets go of it on pause', async ({ start, stations }) => {
     const { output, env } = engineRun('station');
     const { page } = await start({ env });
