@@ -115,4 +115,19 @@ mod tests {
         assert_eq!(loudest(4000, 4000), Some(118));
         assert_eq!(loudest(MAX_DELAY * 2, 4000), Some(0));
     }
+
+    /// What an `AnalyserNode` of Chromium gave at the 60th read of seven tones of 0.08 at 48 kHz (200, 500, 1000, 2500, 5000, 9000 and 15 kHz), at the bins of the tones and at 40
+    const CHROMIUM: [(usize, u8); 8] = [(9, 231), (21, 233), (43, 233), (107, 233), (213, 233), (384, 234), (640, 234), (40, 68)];
+
+    #[test]
+    fn gives_the_bytes_of_chromium_within_a_few_steps() {
+        let tones = [200.0, 500.0, 1000.0, 2500.0, 5000.0, 9000.0, 15000.0];
+        let mut spectrum = Spectrum::new();
+        let sound = |index: usize| tones.iter().enumerate().map(|(at, hz)| 0.08 * (2.0 * PI * hz * index as f64 / 48000.0 + at as f64).sin()).sum::<f64>();
+        (0..96000).for_each(|index| spectrum.push(sound(index) as f32));
+        let bins = (0..60).map(|_| spectrum.bins(0)).last().unwrap();
+        for (bin, expected) in CHROMIUM {
+            assert!(bins[bin].abs_diff(expected) <= 4, "bin {bin}: {} is not {expected}", bins[bin]);
+        }
+    }
 }

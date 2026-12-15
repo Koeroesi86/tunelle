@@ -215,6 +215,33 @@ mod tests {
         }
     }
 
+    /// The same impulses at 44.1 and 96 kHz from an `OfflineAudioContext` of Electron, see docs/app/native-engine-chromium.md
+    #[allow(clippy::excessive_precision)]
+    const CHROMIUM_44100: [f32; 24] = [
+        0.82937157, -0.22465782, -0.24172468, 0.15321541, 0.012565615, -0.09037564, 0.04142755, -0.36581486, 0.09673961, 0.12852439, -0.05703188,
+        -0.0024862634, 0.054932877, -0.005827861, -0.012727301, 0.02067432, 0.009574781, 0.0020473804, 0.010248563, 0.0074188267, 0.2113956,
+        -0.050635055, -0.055640295, 0.042173486,
+    ];
+    #[allow(clippy::excessive_precision)]
+    const CHROMIUM_96000: [f32; 24] = [
+        0.89506137, 0.09624793, -0.19058682, -0.25931588, -0.16471782, -0.025211249, 0.064500406, -0.37136209, -0.010948118, 0.08750791, 0.1002201,
+        0.058133963, 0.0070986757, -0.02105115, -0.020189844, -0.0032376198, 0.012787029, 0.018236488, 0.013462957, 0.0046033883, 0.22152469,
+        0.019654529, -0.050375279, -0.064450033,
+    ];
+
+    #[test]
+    fn filters_as_the_nodes_of_chromium_do_at_other_rates() {
+        for (rate, expected) in [(44100.0, CHROMIUM_44100), (96000.0, CHROMIUM_96000)] {
+            let mut effects = Effects::new();
+            effects.set_bands(bands([5.0, 4.0, 2.0, -1.0, -2.0, 0.0, 2.0, 4.0, 5.0, 3.5]));
+            let mut samples = impulses();
+            effects.process(&mut samples, rate, 1);
+            for (sample, expected) in samples.iter().zip(expected) {
+                assert!((sample - expected).abs() < 1e-4, "{rate}: {sample} is not {expected}");
+            }
+        }
+    }
+
     #[test]
     fn a_flat_equalizer_leaves_every_bit() {
         let mut effects = Effects::new();
