@@ -80,6 +80,28 @@ describe('probeAudio', () => {
     await expect(probeAudio('/music/a.m4a', null)).resolves.toBeUndefined();
   });
 
+  it('takes the pre-skip of Opus off the frames, as the decode drops it', async () => {
+    answer(null, stream({ codec_name: 'opus', sample_rate: '48000', time_base: '1/48000', duration_ts: 14400312, initial_padding: 312 }, 'ogg'));
+
+    await expect(probeAudio('/music/a.opus', null)).resolves.toMatchObject({ sampleRate: 48000, frames: 14400000 });
+  });
+
+  it('returns the frames of an MP3 with a gapless header, from the ticks of its time base', async () => {
+    answer(null, stream({ codec_name: 'mp3', time_base: '1/14112000', duration_ts: 4233600000, start_pts: 353600 }, 'mp3'));
+
+    await expect(probeAudio('/music/a.mp3', null)).resolves.toMatchObject({ frames: 13230000 });
+  });
+
+  it.each([
+    ['no gapless header (the first timestamp is 0)', { start_pts: 0 }],
+    ['a length that is not whole frames', { duration_ts: 4234198584 }],
+    ['a time base that is not the one of the demuxer', { time_base: '1/44100' }],
+  ])('returns false for an MP3 with %s', async (_name, overrides) => {
+    answer(null, stream({ codec_name: 'mp3', time_base: '1/14112000', duration_ts: 4233600000, start_pts: 353600, ...overrides }, 'mp3'));
+
+    await expect(probeAudio('/music/a.mp3', null)).resolves.toBe(false);
+  });
+
   it('returns the length of PCM in CAF', async () => {
     answer(null, stream({ codec_name: 'pcm_s16be' }, 'caf'));
 

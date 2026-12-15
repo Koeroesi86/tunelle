@@ -251,6 +251,15 @@ describe('windowedTrack', () => {
     ]);
   });
 
+  it('starts the decode of a lossy codec half a second before the frame of a seek and keeps the bytes from the frame', async () => {
+    const { track } = await open('fast', 'MP3', null);
+    const seek = track?.read(wavHeaderSize + 150_001, size - 1, new AbortController().signal);
+
+    expect((await readAll(seek ?? (async function* () {})())).equals(fileFrom(wavHeaderSize + 150_001))).toBe(true);
+    // 250 frames of 4 bytes before the frame 37500
+    expect(decodes.map(({ seek, from }) => [seek, from])).toEqual([['74.500000000', 149_000]]);
+  });
+
   it('answers a request that overlaps an open one from the window', async () => {
     const { track } = await openTrack();
     const first = track.read(wavHeaderSize, size - 1, new AbortController().signal);
