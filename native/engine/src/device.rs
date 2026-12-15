@@ -368,9 +368,15 @@ impl Sink for DeviceSink {
 
     /// A full queue and the chunk the stream holds, then the buffer of the device
     fn tail(&self) -> Duration {
+        match self.output {
+            Some(_) => TAIL + self.queued(),
+            None => Duration::ZERO,
+        }
+    }
+
+    fn queued(&self) -> Duration {
         let Some(Output { format: (rate, channels, _), longest, .. }) = &self.output else { return Duration::ZERO };
-        let queued = (QUEUED_CHUNKS + 1) * longest / usize::from(*channels);
-        TAIL + Duration::from_secs_f64(queued as f64 / f64::from(*rate))
+        Duration::from_secs_f64(((QUEUED_CHUNKS + 1) * longest / usize::from(*channels)) as f64 / f64::from(*rate))
     }
 
     fn discard(&mut self) {
@@ -443,6 +449,7 @@ mod tests {
         let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200 };
         sink.output = Some(queued);
         assert_eq!(sink.tail(), TAIL + Duration::from_millis(500));
+        assert_eq!(sink.queued_frames(1000), 500);
         // dropping it would wait for a tail that no stream plays
         sink.output = None;
     }
