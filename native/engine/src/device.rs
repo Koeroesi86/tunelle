@@ -328,6 +328,10 @@ impl DeviceSink {
 }
 
 impl Sink for DeviceSink {
+    fn held(&self) -> bool {
+        self.held
+    }
+
     /// A device that other applications play on goes on with its stream, so the next track follows without the pause of opening another; the
     /// track is brought to the rate of the stream. A device held for the engine, or a rate that is matched, opens at the rate of the file.
     fn follow(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {

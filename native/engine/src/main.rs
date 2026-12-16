@@ -82,6 +82,7 @@ fn reopen(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
     let Some(info) = player.info() else { return Ok(()) };
     let (rate, channels) = sink.open(info.sample_rate, info.channels, player.depth())?;
     player.set_output(rate, channels);
+    player.set_held(sink.held());
     if player.playing {
         sink.resume();
     }
@@ -133,6 +134,7 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
         }
     };
     player.set_output(rate, channels);
+    player.set_held(sink.held());
     // a `play` can come before the header of a track that the host sends, and the output is opened paused
     if player.playing {
         sink.resume();

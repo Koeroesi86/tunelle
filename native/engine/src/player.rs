@@ -47,6 +47,14 @@ impl Track {
         Track { live: size.is_none(), ..Track::new(path, Source::Host(HostSource::new(id, size.unwrap_or(u64::MAX)))) }
     }
 
+    /// The bits the output has to hold: those of the track, as the decoder writes 16 bit audio into a 24 bit WAV. Float and unknown depths
+    /// are those of the WAV
+    fn output_depth(&self) -> Option<u16> {
+        let info = self.info?;
+        // 1 is the depth of DSD, which is decoded to the depth of its WAV
+        Some(self.depth.filter(|depth| *depth >= 8 && !info.float).map_or(info.bits, |depth| depth.min(info.bits)))
+    }
+
     fn want(&mut self) -> Option<(u64, u64, usize)> {
         let Source::Host(host) = &mut self.source else { return None };
         host.want().map(|(offset, bytes)| (host.id, offset, bytes))
@@ -138,11 +146,13 @@ pub struct Player {
     volume: f32,
     /// Set by `advance` until the output was brought to the track that took over
     followed: bool,
+    /// Whether the output opens again for a track of another depth
+    held: bool,
 }
 
 impl Player {
     pub fn new() -> Self {
-        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0, followed: false }
+        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0, followed: false, held: false }
     }
 
     pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
@@ -228,13 +238,13 @@ impl Player {
         self.current.as_ref().and_then(|track| track.info)
     }
 
-    /// The bits the output has to hold: those of the track, as the decoder writes 16 bit audio into a 24 bit WAV. Float and unknown depths
-    /// are those of the WAV
+    /// Of the current track, see `Track::output_depth`
     pub fn depth(&self) -> u16 {
-        let Some(track) = &self.current else { return 0 };
-        let Some(info) = track.info else { return 0 };
-        // 1 is the depth of DSD, which is decoded to the depth of its WAV
-        track.depth.filter(|depth| *depth >= 8 && !info.float).map_or(info.bits, |depth| depth.min(info.bits))
+        self.current.as_ref().and_then(Track::output_depth).unwrap_or(0)
+    }
+
+    pub fn set_held(&mut self, held: bool) {
+        self.held = held;
     }
 
     /// Of the current track, or of the queued one
@@ -292,8 +302,9 @@ impl Player {
         let Some(track) = self.current.as_mut() else { return Ok(Vec::new()) };
         let mut samples = track.read(frames)?;
         samples.iter_mut().for_each(|sample| *sample *= self.volume);
-        // what the converter holds back belongs before a queued track of the same format
-        let flush = track.at_end() && self.next.as_ref().and_then(Track::format) != track.format();
+        // what the converter holds back is lost unless the queued track goes on in the same converter and stream
+        let reopens = |next: &Track| next.format() != track.format() || (self.held && next.output_depth() != track.output_depth());
+        let flush = track.at_end() && self.next.as_ref().is_none_or(reopens);
         if let Some(output) = self.output.as_mut() {
             samples = output.converter.process(samples);
             if flush {
@@ -447,6 +458,25 @@ mod tests {
         player.unqueue();
         assert!(!player.advance());
         std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn gives_all_of_a_resampled_track_before_one_that_a_held_output_opens_again_for() {
+        let path = std::env::temp_dir().join(format!("tunelle-engine-tail-{}.wav", std::process::id()));
+        std::fs::write(&path, build_wav(1, 44100, 24, false, &[0; 3000])).unwrap();
+        let rendered = |held| {
+            let mut player = Player::new();
+            player.load(path.to_str().unwrap()).unwrap();
+            player.set_output(48000, 1);
+            player.set_depth(Some(16), false);
+            player.queue(path.to_str().unwrap(), None, 1.0).unwrap();
+            player.set_held(held);
+            player.render(1000).unwrap().len()
+        };
+        // 1000 frames at 44.1 kHz are 1089 at 48 kHz, fewer while the converter holds the end back
+        assert_eq!(rendered(true), 1089);
+        assert!(rendered(false) < 1089);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
