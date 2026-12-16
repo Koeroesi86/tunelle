@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import OutputDevice from './OutputDevice';
 
@@ -6,6 +6,21 @@ const dac = { id: 'a1', label: 'USB DAC' };
 const speakers = { id: 'b2', label: 'Speakers' };
 
 describe('OutputDevice', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('asks for the list when it is shown and every 2 seconds after, until it is gone', () => {
+    vi.useFakeTimers();
+    const refresh = vi.fn();
+    const { unmount } = render(<OutputDevice devices={[]} setDevice={vi.fn()} refresh={refresh} />);
+    vi.advanceTimersByTime(4000);
+    unmount();
+    vi.advanceTimersByTime(4000);
+
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
   it('offers the system default and every device', () => {
     render(<OutputDevice devices={[dac, speakers]} setDevice={vi.fn()} />);
 
