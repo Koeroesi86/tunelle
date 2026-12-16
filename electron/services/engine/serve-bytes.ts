@@ -3,7 +3,8 @@ import type { WindowedTrack } from '../../protocols/windowed-track';
 import type { Engine, NextTrack } from './engine';
 
 /** What the engine can ask for; a live stream has no `size` and is read once, from its start */
-type HostBytes = Pick<WindowedTrack, 'read'> & { size?: number };
+// `depth` is the bit depth of the track, which its WAV can be wider than
+type HostBytes = Pick<WindowedTrack, 'read'> & { size?: number; depth?: number };
 
 /** One read of the track from an offset, for one load of the engine */
 interface Read {
@@ -68,5 +69,5 @@ export const serveBytes = (engine: Engine, path: string, source: HostBytes, sign
     },
     { once: true }
   );
-  engine.send({ cmd: 'load', path, id, size: source.size, next });
+  engine.send({ cmd: 'load', path, id, size: source.size, depth: source.depth, next });
 };

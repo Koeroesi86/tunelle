@@ -27,6 +27,8 @@ export const engineCommandSchema = z.discriminatedUnion('cmd', [
     path: z.string(),
     id: z.number().int().positive().optional(),
     size: z.number().int().positive().optional(),
+    // the bit depth of the track, which its WAV can be wider than
+    depth: z.number().int().positive().optional(),
     next: z.object({ gain: z.number().min(0) }).optional(),
   }),
   z.object({ cmd: z.literal('unqueue') }),

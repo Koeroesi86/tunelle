@@ -9,9 +9,10 @@ import { serveBytes } from './serve-bytes';
  * of the load: abort it before another load, or once the engine says `advanced` past a track queued with `next`. False when nothing was loaded.
  */
 export const loadTrack = async (engine: Engine, track: PlayableTrack, signal: AbortSignal, failed: () => void, next?: NextTrack) => {
+  const depth = track.bitDepth ?? undefined;
   const windowed = await windowedTrack(track, signal);
   if (windowed && !signal.aborted) {
-    serveBytes(engine, track.path, windowed, signal, next, failed);
+    serveBytes(engine, track.path, { ...windowed, depth }, signal, next, failed);
     return true;
   }
 
@@ -19,6 +20,6 @@ export const loadTrack = async (engine: Engine, track: PlayableTrack, signal: Ab
   if (!file || signal.aborted) return false;
   // the engine reads the copy as it plays, so the eviction leaves it
   signal.addEventListener('abort', holdFile(file), { once: true });
-  engine.send({ cmd: 'load', path: file, next });
+  engine.send({ cmd: 'load', path: file, depth, next });
   return true;
 };

@@ -4,6 +4,7 @@ use crate::protocol::{DeviceInfo, Event};
 use crate::sink::Sink;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io;
@@ -183,7 +184,7 @@ fn find_device(id: Option<&str>) -> io::Result<Device> {
 fn find(id: Option<&str>) -> io::Result<Box<dyn Backend>> {
     match id.and_then(|id| id.strip_prefix(EXCLUSIVE)) {
         Some(id) => exclusive(id),
-        None => Ok(Box::new(Shared(find_device(id)?))),
+        None => Ok(Box::new(Shared::new(find_device(id)?, is_held(id)))),
     }
 }
 
@@ -195,7 +196,7 @@ fn exclusive(id: &str) -> io::Result<Box<dyn Backend>> {
 
 #[cfg(target_os = "macos")]
 fn exclusive(id: &str) -> io::Result<Box<dyn Backend>> {
-    Ok(Box::new(crate::hog::Hogged::new(Shared(find_device(Some(id))?), id)?))
+    Ok(Box::new(crate::hog::Hogged::new(Shared::new(find_device(Some(id))?, true), id)?))
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -203,11 +204,29 @@ fn exclusive(_id: &str) -> io::Result<Box<dyn Backend>> {
     Err(failed("no such output device"))
 }
 
-/// Float as the samples are rendered, else the widest integer: exact up to 24 bits, and 16 bit only for a 16 bit file
-fn pick_format(supported: &[SampleFormat], bits: u16) -> Option<SampleFormat> {
-    [SampleFormat::F32, SampleFormat::I32, SampleFormat::I24, SampleFormat::I16]
-        .into_iter()
-        .find(|format| supported.contains(format) && (*format != SampleFormat::I16 || bits <= 16))
+/// A held device runs at the narrowest format that holds the bits of the track. A shared one takes float as the samples are rendered,
+/// else the widest integer. 16 bit is only for a 16 bit track either way. See docs/app/native-engine-device.md
+pub fn pick_format(supported: &[SampleFormat], bits: u16, held: bool) -> Option<SampleFormat> {
+    use SampleFormat::{F32, I16, I24, I32};
+    let preferred = match bits {
+        _ if !held => [F32, I32, I24, I16],
+        0..=16 => [I16, I24, I32, F32],
+        17..=24 => [I24, I32, F32, I16],
+        _ => [F32, I32, I24, I16],
+    };
+    preferred.into_iter().find(|format| supported.contains(format) && (*format != I16 || bits <= 16))
+}
+
+/// The answer of a device, or the last one it gave where it can not be asked now
+fn remembered(asked: io::Result<Vec<Range>>, seen: &RefCell<Vec<Range>>) -> io::Result<Vec<Range>> {
+    match asked {
+        Ok(ranges) if !ranges.is_empty() => {
+            seen.replace(ranges.clone());
+            Ok(ranges)
+        }
+        other if seen.borrow().is_empty() => other,
+        _ => Ok(seen.borrow().clone()),
+    }
 }
 
 /// What one configuration of a device plays
@@ -221,7 +240,7 @@ pub struct Range {
 
 /// The rate, channel count and sample format to open for a file: its own where the device has them, else the rate of the device
 /// (as Chromium does) or the nearest one, and two channels
-pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
+pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16, held: bool) -> io::Result<Format> {
     let picked = [channels.min(2), 2].into_iter().find_map(|channels| {
         let fitting: Vec<&Range> = ranges.iter().filter(|range| range.channels == channels).collect();
         let mut rates = vec![rate, default_rate];
@@ -231,7 +250,7 @@ pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits:
         rates.into_iter().find_map(|rate| {
             let supported: Vec<SampleFormat> =
                 fitting.iter().filter(|range| (range.min..=range.max).contains(&rate)).map(|range| range.format).collect();
-            pick_format(&supported, bits).map(|format| (rate, channels, format))
+            pick_format(&supported, bits, held).map(|format| (rate, channels, format))
         })
     });
     picked.ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))
@@ -255,18 +274,28 @@ fn build<T: SizedSample + FromSample<f32>>(
 }
 
 /// A device that other applications play on too, through cpal
-pub struct Shared(Device);
+pub struct Shared {
+    device: Device,
+    /// A device that the engine alone plays on
+    held: bool,
+    /// What it took when it could last be asked: a `hw:` device of ALSA is busy while our own stream has it
+    seen: RefCell<Vec<Range>>,
+}
 
 impl Shared {
+    pub fn new(device: Device, held: bool) -> Self {
+        Shared { device, held, seen: RefCell::default() }
+    }
+
     /// A paused stream of cpal, which calls `on_lost` when its device is gone
     pub fn stream(&self, format: Format, queue: Queue, on_lost: impl FnMut() + Send + 'static) -> io::Result<Box<dyn Playing>> {
         let (sample_rate, channels, format) = format;
         let config = StreamConfig { channels, sample_rate, buffer_size: cpal::BufferSize::Default };
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&self.0, config, queue, on_lost),
-            SampleFormat::I32 => build::<i32>(&self.0, config, queue, on_lost),
-            SampleFormat::I24 => build::<cpal::I24>(&self.0, config, queue, on_lost),
-            _ => build::<i16>(&self.0, config, queue, on_lost),
+            SampleFormat::F32 => build::<f32>(&self.device, config, queue, on_lost),
+            SampleFormat::I32 => build::<i32>(&self.device, config, queue, on_lost),
+            SampleFormat::I24 => build::<cpal::I24>(&self.device, config, queue, on_lost),
+            _ => build::<i16>(&self.device, config, queue, on_lost),
         }
         .map_err(failed)?;
         Playing::pause(&stream);
@@ -276,14 +305,14 @@ impl Shared {
 
 impl Backend for Shared {
     fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
-        let ranges: Vec<Range> = self
-            .0
-            .supported_output_configs()
-            .map_err(failed)?
-            .map(|range| Range { channels: range.channels(), min: range.min_sample_rate(), max: range.max_sample_rate(), format: range.sample_format() })
-            .collect();
-        let default_rate = self.0.default_output_config().map_or(rate, |config| config.sample_rate());
-        pick(&ranges, default_rate, rate, channels, bits)
+        let asked = self.device.supported_output_configs().map_err(failed).map(|ranges| {
+            ranges
+                .map(|range| Range { channels: range.channels(), min: range.min_sample_rate(), max: range.max_sample_rate(), format: range.sample_format() })
+                .collect()
+        });
+        let ranges = remembered(asked, &self.seen)?;
+        let default_rate = self.device.default_output_config().map_or(rate, |config| config.sample_rate());
+        pick(&ranges, default_rate, rate, channels, bits, self.held)
     }
 
     fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
@@ -498,9 +527,37 @@ mod tests {
     #[test]
     fn takes_16_bits_only_for_a_16_bit_file() {
         let formats = [SampleFormat::I16, SampleFormat::I32];
-        assert_eq!(pick_format(&formats, 24), Some(SampleFormat::I32));
-        assert_eq!(pick_format(&formats[..1], 24), None);
-        assert_eq!(pick_format(&formats[..1], 16), Some(SampleFormat::I16));
+        assert_eq!(pick_format(&formats, 24, false), Some(SampleFormat::I32));
+        assert_eq!(pick_format(&formats[..1], 24, false), None);
+        assert_eq!(pick_format(&formats[..1], 16, false), Some(SampleFormat::I16));
+        assert_eq!(pick_format(&formats[..1], 24, true), None);
+    }
+
+    #[test]
+    fn matches_the_depth_of_the_track_on_a_held_device() {
+        use SampleFormat::{F32, I16, I24, I32};
+        let all = [F32, I32, I24, I16];
+        let held = |bits| pick_format(&all, bits, true);
+        assert_eq!((held(16), held(20), held(24), held(32)), (Some(I16), Some(I24), Some(I24), Some(F32)));
+        assert_eq!(pick_format(&[F32, I32], 16, true), Some(I32));
+        assert_eq!(pick_format(&all, 16, false), Some(F32));
+    }
+
+    #[test]
+    fn hands_the_samples_of_a_track_unchanged_to_a_format_of_its_depth() {
+        fn filled<T: SizedSample + FromSample<f32>>(samples: &[f32]) -> Vec<T> {
+            let (chunks, queued) = sync_channel(1);
+            let mut queue = Queue::new(queued, Arc::default());
+            chunks.send((0, samples.to_vec())).unwrap();
+            let mut data = vec![T::from_sample(0.0); samples.len()];
+            queue.fill(&mut data);
+            data
+        }
+        let short = [i16::MIN, -1, 0, 1, i16::MAX];
+        assert_eq!(filled::<i16>(&short.map(|value| f32::from(value) / 32768.0)), short);
+        let long = [-8_388_608, -1, 0, 1, 8_388_607];
+        let samples = long.map(|value| value as f32 / 8_388_608.0);
+        assert_eq!(filled::<cpal::I24>(&samples).iter().map(|sample| sample.inner()).collect::<Vec<_>>(), long);
     }
 
     #[test]
@@ -513,14 +570,25 @@ mod tests {
     }
 
     #[test]
+    fn remembers_what_a_device_took_for_when_it_is_busy() {
+        let seen = RefCell::default();
+        let range = Range { channels: 2, min: 44100, max: 44100, format: SampleFormat::I16 };
+        let busy = || Err(failed("busy"));
+        assert!(remembered(busy(), &seen).is_err());
+        assert_eq!(remembered(Ok(vec![range]), &seen).map(|ranges| ranges.len()).ok(), Some(1));
+        assert_eq!(remembered(busy(), &seen).map(|ranges| ranges.len()).ok(), Some(1));
+        assert_eq!(remembered(Ok(Vec::new()), &seen).map(|ranges| ranges.len()).ok(), Some(1));
+    }
+
+    #[test]
     fn keeps_the_rate_of_the_file_where_the_device_has_it() {
         let ranges = [44100, 48000].map(|rate| Range { channels: 2, min: rate, max: rate, format: SampleFormat::I32 });
-        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24).map(|(rate, channels, _)| (rate, channels)).ok();
+        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24, false).map(|(rate, channels, _)| (rate, channels)).ok();
         assert_eq!(picked(44100, 2), Some((44100, 2)));
         assert_eq!(picked(96000, 6), Some((48000, 2)));
         assert_eq!(picked(22050, 1), Some((48000, 2)));
-        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24).map(|(rate, ..)| rate).ok(), Some(44100));
-        assert!(pick(&[], 48000, 44100, 2, 16).is_err());
+        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24, false).map(|(rate, ..)| rate).ok(), Some(44100));
+        assert!(pick(&[], 48000, 44100, 2, 16, false).is_err());
     }
 
     #[test]

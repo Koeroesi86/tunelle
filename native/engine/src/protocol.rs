@@ -23,6 +23,8 @@ pub enum Command {
         path: String,
         id: Option<u64>,
         size: Option<u64>,
+        /// The bit depth of the track, which its WAV can be wider than
+        depth: Option<u16>,
         /// Queued: it takes over when the current track ends
         next: Option<Next>,
     },
