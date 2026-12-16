@@ -1,6 +1,6 @@
-# The native audio engine (spike of #287)
+# The native audio engine
 
-`native/engine/` is a Rust program that plays decoded PCM outside Chromium. It is the first step of [#287](https://github.com/Koeroesi86/tunelle/issues/287): it decides nothing about the output library yet, and the player does not use it. The page still plays through the [audio context](audio-context.md).
+`native/engine/` is a Rust program that plays decoded PCM outside Chromium. It comes from [#287](https://github.com/Koeroesi86/tunelle/issues/287). The player uses it when "Native audio engine (experimental)" is on in the settings ([the page](native-engine-page.md)); it is off by default, and the page then plays through the [audio context](audio-context.md).
 
 ## What exists
 
@@ -25,7 +25,7 @@
 
 ## The player of the main process
 
-`engine-player.ts` is what the page will steer: it takes the track paths of the page (a file of the library or an opened one, `radio:<uuid>`, a track of a server), picks the loader and ends a load when another replaces it. `play` and `pause` while a track is still loading are remembered, and a queued track waits for the current one, which would otherwise drop it. A `queue` or `unqueue` in the same moment as the engine says `advanced` can cut the feed of the track that took over. `load` gives `false` when the track could not be loaded and `undefined` when another load came first.
+`engine-player.ts` is what the page steers: it takes the track paths of the page (a file of the library or an opened one, `radio:<uuid>`, a track of a server), picks the loader and ends a load when another replaces it. `play` and `pause` while a track is still loading are remembered, and a queued track waits for the current one, which would otherwise drop it. A `queue` or `unqueue` in the same moment as the engine says `advanced` can cut the feed of the track that took over. `load` gives `false` when the track could not be loaded and `undefined` when another load came first.
 
 `register-engine-listeners.ts` is the IPC of the player. The page sends `ENGINE_COMMAND` (`load {path, play}`, `queue {path, gain}`, `unqueue`, `play`, `pause`, `stop` and the commands of the engine that need nothing from the app), and hears `ENGINE_EVENT`: the events of the engine but `need`, `loadFailed {path}`, `readFailed {path}`, and `exited` when the engine ended on its own, after which the next command starts another one with nothing loaded. The schemas are `enginePlayerCommandSchema` and `enginePlayerEventSchema`. The page sends it when the [setting](native-engine-page.md) is on.
 
@@ -69,4 +69,7 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 
 ## What is not done
 
-- The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows: [exclusive output](native-engine-device.md#exclusive-output-on-macos-and-windows) is written for both and has not run on either.
+- The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows: [exclusive output](native-engine-device.md#exclusive-output-on-macos-and-windows) is written for both and has not run on either ([#837](https://github.com/Koeroesi86/tunelle/issues/837), [#878](https://github.com/Koeroesi86/tunelle/issues/878)).
+- Nobody has listened to it on a device, or unplugged one while it plays ([#843](https://github.com/Koeroesi86/tunelle/issues/843)).
+- Output is at most stereo ([#869](https://github.com/Koeroesi86/tunelle/issues/869)) and keeps 24 bits of 32 bit integer files ([#870](https://github.com/Koeroesi86/tunelle/issues/870)).
+- The Web Audio path is still there, as the default.
