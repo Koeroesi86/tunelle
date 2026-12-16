@@ -15,6 +15,7 @@ const probeSchema = z.object({
         codec_name: z.string(),
         sample_rate: z.string().regex(/^[1-9]\d*$/),
         channels: z.number().int().positive(),
+        channel_layout: z.string().optional(),
         time_base: z.string(),
         duration_ts: z.number().optional(),
         start_pts: z.number().optional(),
@@ -29,6 +30,8 @@ interface AudioLength {
   /** The decoder whose ffprobe gave the frames: its ffmpeg decodes them first */
   probedBy: Decoder['kind'];
   channels: number;
+  /** The speakers, when ffprobe names a layout that is in `channelMasks` */
+  channelMask?: number;
   sampleRate: number;
   frames: number;
 }
@@ -98,6 +101,26 @@ const probe = async <Schema extends z.ZodType>(source: string, codec: string | n
   return probeEach(source, available, available, entries, schema);
 };
 
+/** The layouts of ffmpeg of more than two channels and the speakers of each, as a WAV header says them */
+const channelMasks = new Map([
+  ['2.1', 0xb],
+  ['3.0', 0x7],
+  ['3.0(back)', 0x103],
+  ['3.1', 0xf],
+  ['4.0', 0x107],
+  ['quad', 0x33],
+  ['quad(side)', 0x603],
+  ['4.1', 0x10f],
+  ['5.0', 0x37],
+  ['5.0(side)', 0x607],
+  ['5.1', 0x3f],
+  ['5.1(side)', 0x60f],
+  ['6.0', 0x707],
+  ['6.1', 0x70f],
+  ['7.0', 0x637],
+  ['7.1', 0x63f],
+]);
+
 /** The time base of the MP3 demuxer, a common multiple of the rates */
 const mp3TimeBase = 14112000;
 
@@ -122,14 +145,15 @@ export const probeAudio = async (source: string, codec: string | null): Promise<
   const probed = await probe(
     source,
     codec,
-    'stream=codec_name,sample_rate,channels,time_base,duration_ts,start_pts,initial_padding:format=format_name',
+    'stream=codec_name,sample_rate,channels,channel_layout,time_base,duration_ts,start_pts,initial_padding:format=format_name',
     probeSchema
   );
   if (!probed) return undefined;
   const { answer: found, kind: probedBy } = probed;
   const [stream] = found.streams;
   const frames = exactFrames(stream, found.format.format_name);
-  return frames !== undefined && { probedBy, channels: stream.channels, sampleRate: Number(stream.sample_rate), frames };
+  const channelMask = channelMasks.get(stream.channel_layout ?? '');
+  return frames !== undefined && { probedBy, channels: stream.channels, channelMask, sampleRate: Number(stream.sample_rate), frames };
 };
 
 /** The codec and the depth of the first audio stream as the library names them, and whether its samples are float */

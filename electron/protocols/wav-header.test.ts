@@ -48,6 +48,16 @@ describe('wavHeader', () => {
     expect(header.readUInt16LE(34)).toBe(32);
   });
 
+  it('names the speakers of more than two channels in an extensible header', () => {
+    const header = wavHeader({ ...stereo24, channels: 6, channelMask: 0x3f });
+
+    expect(header).toHaveLength(68);
+    expect(header.readUInt32LE(16)).toBe(40);
+    expect(header.readUInt16LE(20)).toBe(0xfffe);
+    expect(header.subarray(36, 60).toString('hex')).toBe('160018003f0000000100000000001000800000aa00389b71');
+    expect(header.toString('ascii', 60, 64)).toBe('data');
+  });
+
   it('writes the 64 bit sizes of a file over 4 GiB in ds64', () => {
     const layout = { channels: 2, sampleRate: 88200, bytesPerSample: 3, frames: 1_000_000_000 };
     const header = wavHeader(layout);
