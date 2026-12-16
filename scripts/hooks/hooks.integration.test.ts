@@ -401,6 +401,33 @@ describe.skipIf(!hasTools)('hooks', () => {
     });
   });
 
+  describe('idle-warning', () => {
+    const send = (minutes: number, tokens: number, session: string, prompt = 'go on') => {
+      const transcript = join(project, `${session}.jsonl`);
+      const timestamp = new Date(Date.now() - minutes * 60_000).toISOString();
+      writeFileSync(transcript, `${JSON.stringify({ type: 'assistant', timestamp, message: { usage: { cache_read_input_tokens: tokens } } })}\n`);
+      return spawnSync('bash', [join(hooks, 'idle-warning.sh')], {
+        input: JSON.stringify({ transcript_path: transcript, session_id: session, prompt }),
+        encoding: 'utf8',
+        env: { ...process.env, TMPDIR: project },
+      }).stdout;
+    };
+
+    it('holds a message back once after an hour with a large context', () => {
+      expect(send(70, 150000, 'idle')).toContain('150K');
+      expect(send(70, 150000, 'idle')).toBe('');
+    });
+
+    it.each([
+      [10, 150000, 'go on'],
+      [70, 40000, 'go on'],
+      [70, 150000, '/handoff'],
+      [70, 150000, '<task-notification>done</task-notification>'],
+    ])('lets through after %i minutes at %i tokens: %s', (minutes, tokens, prompt) => {
+      expect(send(minutes, tokens, `pass-${minutes}-${tokens}`, prompt)).toBe('');
+    });
+  });
+
   describe('repeat-failure', () => {
     const fail = (command: string) =>
       spawnSync('bash', [join(hooks, 'repeat-failure.sh')], {
