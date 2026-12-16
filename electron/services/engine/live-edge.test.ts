@@ -33,7 +33,7 @@ const rest = async (chunks: AsyncGenerator<Buffer>) => {
 
 describe('atLiveEdge', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   });
 
   afterEach(() => {
@@ -42,7 +42,7 @@ describe('atLiveEdge', () => {
 
   it('hands on a station that is read as fast as it sends, as it is', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
 
     audio.write(header.subarray(0, 5));
     audio.write(Buffer.concat([header.subarray(5), samples(0, 10)]));
@@ -56,22 +56,22 @@ describe('atLiveEdge', () => {
     await expect(chunks.next()).resolves.toEqual({ done: true, value: undefined });
   });
 
-  it('drops all but the newest 4 seconds, in whole frames, once more than 8 seconds wait', async () => {
+  it('drops all but the newest second, in whole frames, once more than 8 seconds wait', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
 
     audio.write(header);
     audio.write(samples(0, 8 * byteRate));
     audio.end(samples(8 * byteRate, 6));
 
     const read = await rest(chunks);
-    // 8006 bytes wait, 4004 of them are whole frames beyond the newest 4 seconds
-    expect(read.equals(Buffer.concat([header, samples(4004, 4002)]))).toBe(true);
+    // 8006 bytes wait, 7004 of them are whole frames beyond the newest second
+    expect(read.equals(Buffer.concat([header, samples(7004, 1002)]))).toBe(true);
   });
 
-  it('holds the samples of a burst back, and starts at its newest 4 seconds', async () => {
+  it('holds the samples of a burst back, and starts at its newest second', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
     const taken = vi.fn();
 
     audio.write(header);
@@ -86,18 +86,18 @@ describe('atLiveEdge', () => {
 
     audio.write(samples(12 * byteRate, 500));
     await vi.advanceTimersByTimeAsync(500);
-    expect(taken).toHaveBeenCalledWith({ done: false, value: samples(8500, 4000) });
+    expect(taken).toHaveBeenCalledWith({ done: false, value: samples(11500, 1000) });
   });
 
-  it('waits until a station without a burst has 4 seconds', async () => {
+  it('waits until a station without a burst has a second', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
     const taken = vi.fn();
 
     audio.write(header);
     await chunks.next();
     chunks.next().then(taken);
-    for (let sent = 0; sent < 8; sent += 1) {
+    for (let sent = 0; sent < 2; sent += 1) {
       expect(taken).not.toHaveBeenCalled();
       audio.write(samples(sent * 500, 500));
       await vi.advanceTimersByTimeAsync(500);
@@ -108,7 +108,7 @@ describe('atLiveEdge', () => {
 
   it('stops waiting for a burst to end after 5 seconds', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
     const taken = vi.fn();
 
     audio.write(header);
@@ -123,9 +123,63 @@ describe('atLiveEdge', () => {
     expect(taken).toHaveBeenCalledOnce();
   });
 
+  it('holds a station that ran dry until it has 4 seconds, then and the next time it is loaded', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio, 'lumpy');
+    const taken = vi.fn();
+    audio.write(header);
+    await chunks.next();
+    const first = chunks.next();
+    audio.write(samples(0, byteRate));
+    await vi.advanceTimersByTimeAsync(500);
+    await first;
+
+    // the next second of audio comes half a second after the last one ran out
+    await vi.advanceTimersByTimeAsync(1500);
+    chunks.next().then(taken);
+    audio.write(samples(0, byteRate));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(taken).not.toHaveBeenCalled();
+    audio.write(samples(0, 3 * byteRate));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(taken).toHaveBeenCalledOnce();
+
+    const again = new PassThrough();
+    const reloaded = atLiveEdge(again, 'lumpy');
+    again.write(header);
+    await reloaded.next();
+    const held = vi.fn();
+    reloaded.next().then(held);
+    again.write(samples(0, byteRate));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(held).not.toHaveBeenCalled();
+  });
+
+  it('does not hold a station that ran dry again', async () => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio, 'dry twice');
+    audio.write(header);
+    await chunks.next();
+    const first = chunks.next();
+    audio.write(samples(0, byteRate));
+    await vi.advanceTimersByTimeAsync(500);
+    await first;
+    await vi.advanceTimersByTimeAsync(2000);
+    const second = chunks.next();
+    audio.write(samples(0, 4 * byteRate));
+    await vi.advanceTimersByTimeAsync(1000);
+    await second;
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    const third = chunks.next();
+    audio.write(samples(0, 10));
+
+    await expect(third).resolves.toEqual({ done: false, value: samples(0, 10) });
+  });
+
   it('keeps 8 seconds', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
 
     audio.write(header);
     audio.end(samples(0, 8 * byteRate));
@@ -135,7 +189,7 @@ describe('atLiveEdge', () => {
 
   it('hands on a stream that ends inside its header', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
     audio.end('RIFF');
 
     await expect(rest(chunks)).resolves.toEqual(Buffer.from('RIFF'));
@@ -143,7 +197,7 @@ describe('atLiveEdge', () => {
 
   it('fails when the stream does, after what had arrived', async () => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio);
+    const chunks = atLiveEdge(audio, 'steady');
     audio.write(header);
     await expect(chunks.next()).resolves.toEqual({ done: false, value: header });
     const next = chunks.next();
