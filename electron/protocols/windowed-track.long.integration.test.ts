@@ -23,7 +23,7 @@ vi.mock('child_process', async (importOriginal) => {
   return { ...actual, spawn, default: { ...actual, spawn } };
 });
 
-const { windowedTrack } = await import('./windowed-track');
+const { dropWindows, windowedTrack } = await import('./windowed-track');
 const { restAfterMs } = await import('./decode-policy');
 
 const signal = () => new AbortController().signal;
@@ -34,7 +34,11 @@ const open = async (source: string, codec: string, bitDepth: number | null) => {
 };
 
 describe('a windowed track with the real ffmpeg', () => {
-  afterAll(() => fs.rmSync(temp, { recursive: true, force: true }));
+  afterAll(() => {
+    // a window keeps its ffmpeg after a read, and Windows does not remove a file that is open
+    dropWindows();
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
 
   it('goes on with the same samples when ffmpeg is started again after the rest of a reader that waited', async () => {
     // 6 s at 96 kHz and 24 bit are more than the 5 s that a window decodes ahead, so ffmpeg waits on its full pipe
