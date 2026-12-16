@@ -12,7 +12,7 @@ A held device is one the engine alone plays on: the `exclusive:` entries and ALS
 
 The WAV does not say the depth, as the [decoder](decoder-formats.md) writes 16 bit audio as 24 bit. So the app sends `depth` with `load`, from the library. Without it (a station, an unknown depth) and for a float WAV the depth of the WAV counts.
 
-The volume, gain and equalizer are applied before the samples are cut to that depth, with no dither, so on a held device with a 16 bit track they are rounded to 16 bit.
+The volume, gain and equalizer are applied before the samples are cut to that depth. A stream of 16 or 24 bits on a held device gets TPDF dither (`dither.rs`) on a chunk that does not fit its bits, so the rounding error does not follow the sound. Samples that fit, as bit-perfect output of a track does, stay as they are.
 
 A track of another depth opens the stream again, so two tracks of different depths are not gapless on a held device, as two of different rates are not.
 

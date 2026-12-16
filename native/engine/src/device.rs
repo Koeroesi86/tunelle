@@ -1,5 +1,6 @@
 //! Output to a sound device, at the rate and channel count of the file where the device has them. Shared output goes through cpal,
 //! exclusive output through `hog` (macOS) and `wasapi` (Windows). See docs/app/native-engine-device.md.
+use crate::dither::Dither;
 use crate::protocol::{DeviceInfo, Event};
 use crate::sink::Sink;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -129,6 +130,16 @@ pub struct DeviceSink {
     user_props: Option<OsString>,
     /// Whether the device is one that the engine alone holds, where a track plays in its own format
     held: bool,
+    dither: Dither,
+}
+
+/// The bits that samples are rounded to before a stream of this format, on a held device. 32 bit and float need no dither
+fn dithered_bits(format: SampleFormat, held: bool) -> Option<u32> {
+    match format {
+        SampleFormat::I16 if held => Some(16),
+        SampleFormat::I24 if held => Some(24),
+        _ => None,
+    }
 }
 
 /// Whether the device of this id is held for the engine: the exclusive entries, and the `hw:` devices of ALSA
@@ -333,7 +344,7 @@ impl Backend for Shared {
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
         let user_props = std::env::var_os("PULSE_PROP");
-        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props, held: is_held(id) })
+        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props, held: is_held(id), dither: Dither::default() })
     }
 }
 
@@ -383,6 +394,9 @@ impl Sink for DeviceSink {
 
     fn write(&mut self, mut samples: Vec<f64>) -> io::Result<()> {
         let output = self.output.as_mut().ok_or_else(|| failed("the device is not open"))?;
+        if let Some(bits) = dithered_bits(output.format.2, self.held) {
+            self.dither.apply(&mut samples, bits);
+        }
         if cfg!(target_os = "linux") {
             to_alsa_order(&mut samples, output.format.1);
         }
@@ -492,7 +506,7 @@ mod tests {
     #[test]
     fn hears_the_queued_samples_out_before_the_tail_is_over() {
         let mut sink =
-            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None, held: false };
+            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None, held: false, dither: Dither::default() };
         assert_eq!(sink.tail(), Duration::ZERO);
         let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200 };
         sink.output = Some(queued);
@@ -504,7 +518,20 @@ mod tests {
 
     fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
         let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0 };
-        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate, user_props: None, held }
+        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate, user_props: None, held, dither: Dither::default() }
+    }
+
+    #[test]
+    fn dithers_what_a_held_device_cuts_to_16_or_24_bits() {
+        let bits = |format| (dithered_bits(format, true), dithered_bits(format, false));
+        assert_eq!((bits(SampleFormat::I16), bits(SampleFormat::I24)), ((Some(16), None), (Some(24), None)));
+        assert_eq!((bits(SampleFormat::I32), bits(SampleFormat::F32)), ((None, None), (None, None)));
+        let mut sink = sink_playing((48000, 2, SampleFormat::I16), true, false);
+        let (chunks, queued) = sync_channel(1);
+        sink.output.as_mut().unwrap().chunks = chunks;
+        sink.write(vec![0.3 / 32768.0; 64]).unwrap();
+        assert!(queued.recv().unwrap().1.iter().all(|sample| (sample * 32768.0).fract() == 0.0));
+        sink.output = None;
     }
 
     #[test]
