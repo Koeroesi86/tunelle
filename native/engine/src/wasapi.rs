@@ -7,7 +7,7 @@ use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender, TryRe
 use std::thread::JoinHandle;
 use windows::core::{w, Error, Result, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
-use windows::Win32::Media::Audio::{
+use windows::Win32::Media::Audio::{WAVE_FORMAT_PCM,
     IAudioClient, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED, AUDCLNT_E_DEVICE_INVALIDATED,
     AUDCLNT_E_DEVICE_IN_USE, AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED, AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
     WAVEFORMATEX, WAVEFORMATEXTENSIBLE, WAVEFORMATEXTENSIBLE_0,
@@ -92,10 +92,29 @@ fn description(wave: Wave, rate: u32, channels: u16) -> WAVEFORMATEXTENSIBLE {
     }
 }
 
-fn supported(client: &IAudioClient, wave: Wave, rate: u32, channels: u16) -> Result<bool> {
-    let format = description(wave, rate, channels);
+/// The forms a format is asked in, preferred first: some drivers take 16 bit mono and stereo only as a plain `WAVEFORMATEX`,
+/// which is the start of the extensible one, so it is passed on in the same way
+fn forms(wave: Wave, rate: u32, channels: u16) -> impl Iterator<Item = WAVEFORMATEXTENSIBLE> {
+    let extensible = description(wave, rate, channels);
+    let mut plain = extensible;
+    plain.Format.wFormatTag = WAVE_FORMAT_PCM as u16;
+    plain.Format.cbSize = 0;
+    [Some(extensible), (wave == Wave::I16 && channels <= 2).then_some(plain)].into_iter().flatten()
+}
+
+/// The first form that the device takes
+fn accepted(client: &IAudioClient, wave: Wave, rate: u32, channels: u16) -> Result<Option<WAVEFORMATEXTENSIBLE>> {
+    for format in forms(wave, rate, channels) {
+        if takes(client, &format)? {
+            return Ok(Some(format));
+        }
+    }
+    Ok(None)
+}
+
+fn takes(client: &IAudioClient, format: &WAVEFORMATEXTENSIBLE) -> Result<bool> {
     // SAFETY: an extensible format starts with the plain one, and says its own size
-    let answer = unsafe { client.IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, (&format as *const WAVEFORMATEXTENSIBLE).cast(), None) };
+    let answer = unsafe { client.IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, (format as *const WAVEFORMATEXTENSIBLE).cast(), None) };
     if answer == AUDCLNT_E_DEVICE_INVALIDATED || answer == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED {
         return Err(answer.into());
     }
@@ -123,7 +142,7 @@ impl Exclusive {
         counts.dedup();
         let asked = counts.iter().flat_map(|&channels| rates(rate, default_rate).into_iter().map(move |rate| (channels, rate)));
         for ((channels, rate), wave) in asked.flat_map(|asked| Wave::ALL.map(|wave| (asked, wave))) {
-            if supported(&client, wave, rate, channels)? {
+            if accepted(&client, wave, rate, channels)?.is_some() {
                 ranges.push(Range { channels, min: rate, max: rate, format: wave.sample_format() });
             }
         }
@@ -240,11 +259,11 @@ impl Stream {
         let (rate, channels, sample_format) = format;
         let probe = activate(id)?;
         let mut waves = Wave::ALL.into_iter().filter(|wave| wave.sample_format() == sample_format);
-        let wave = waves
-            .find(|&wave| supported(&probe, wave, rate, channels).unwrap_or(false))
+        let (wave, description) = waves
+            .find_map(|wave| accepted(&probe, wave, rate, channels).ok().flatten().map(|format| (wave, format)))
             .ok_or_else(|| Error::from(windows::Win32::Media::Audio::AUDCLNT_E_UNSUPPORTED_FORMAT))?;
         drop(probe);
-        let client = client(id, &description(wave, rate, channels), rate)?;
+        let client = client(id, &description, rate)?;
         // SAFETY: an auto-reset event without a name, which `Signal` closes after the client is released
         unsafe {
             let signal = Signal(CreateEventW(None, false, false, None)?);
@@ -348,6 +367,16 @@ mod tests {
         assert_eq!((tag, block, container, valid, mask), (WAVE_FORMAT_EXTENSIBLE as u16, 6, 24, 24, 0x3));
         assert_eq!(bytes_per_second, 96_000 * 6);
         assert_eq!(usize::from(size), size_of::<WAVEFORMATEXTENSIBLE>() - size_of::<WAVEFORMATEX>());
+    }
+
+    #[test]
+    fn asks_for_16_bit_mono_and_stereo_as_a_plain_format_too() {
+        let tags = |wave, channels| forms(wave, 44_100, channels).map(|format| (format.Format.wFormatTag, format.Format.cbSize)).map(|(tag, size)| (u32::from(tag), size)).collect::<Vec<_>>();
+        let extensible = (WAVE_FORMAT_EXTENSIBLE, 22);
+        assert_eq!(tags(Wave::I16, 2), [extensible, (WAVE_FORMAT_PCM, 0)]);
+        assert_eq!(tags(Wave::I16, 1), [extensible, (WAVE_FORMAT_PCM, 0)]);
+        assert_eq!(tags(Wave::I16, 6), [extensible]);
+        assert_eq!(tags(Wave::I24, 2), [extensible]);
     }
 
     #[test]
