@@ -14,6 +14,10 @@ pub trait Sink {
     fn follow(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
         self.open(sample_rate, channels, bits)
     }
+    /// A device that the engine alone plays on, which opens again for a track of another depth
+    fn held(&self) -> bool {
+        false
+    }
     /// Takes the next interleaved samples, and blocks while the output has enough of them
     fn write(&mut self, samples: Vec<f32>) -> io::Result<()>;
     fn pause(&mut self) {}
