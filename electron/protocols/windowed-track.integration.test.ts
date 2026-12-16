@@ -109,11 +109,9 @@ describe('windowedTrack with the real ffmpeg', () => {
   });
 
   it('writes the header and the samples of a whole decode for a 5.1 file', async () => {
-    const source = path.join(temp, 'surround.flac');
+    const source = fixture('noise', 'flac-6ch-24-48000.flac');
     const whole = path.join(temp, 'surround.wav');
-    const sines = [200, 300, 400, 500, 600, 700].map((hertz) => `sin(${hertz}*2*PI*t)/2`).join('|');
-    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `aevalsrc=${sines}:c=5.1:d=3`, '-sample_fmt', 's32', source]);
-    execFileSync('ffmpeg', ['-v', 'error', '-i', source, '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'pcm_s24le', whole]);
+    execFileSync(ffmpegProgram(), ['-v', 'error', '-i', source, '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'pcm_s24le', whole]);
     const expected = fs.readFileSync(whole);
 
     const track = await open(source, 'FLAC', 24);
