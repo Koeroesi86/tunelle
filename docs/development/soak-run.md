@@ -72,6 +72,12 @@ Symptom: the working set of the app rises by some 20 MB a round while the heaps,
 
 So the run of 25 rounds levelled off, which points to what Chromium keeps of the media it loaded; which cache it is was not found out, and the level differs between runs. Ten rounds end while it still rises, so the limit of `totalMb` leaves room for it (138 MB by thirds in the full run, which took 10 minutes). A leak that is smaller than that room is only seen by a longer run: set `SOAK_ROUNDS` to 25 and read `tabMb` of the changes of track from round 12 on.
 
+## A main process heap that goes up and down
+
+Symptom: `mainHeapMb` swings from round to round and falls back to its low point, and the run fails now and then on macOS with a rise over the limit: `36.2, 25.9, 25.1, 45.5, 43.2, 25.6, 48.4, 40.9, 37.7, 25.8` ([a run on 2026-12-15](https://github.com/Koeroesi86/tunelle/actions/runs/49644369010)).
+
+Cause: the heap of the page was read after a garbage collection and that of the main process was not, so the reading held what was not collected yet. `memory()` (`e2e/perf/measure.ts`, which the perf scenarios use too) collects in both through the CDP `HeapProfiler.collectGarbage`, in the main process by a `node:inspector` session. To check: the `mainHeapMb` of the rounds in the log stays within a few MB.
+
 ## The three systems
 
 The medians of the first and the last third of the rounds of changes of track, in MB, of [a run on 2026-11-28](https://github.com/Koeroesi86/tunelle/actions/runs/46152532290):
