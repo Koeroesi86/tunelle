@@ -357,6 +357,8 @@ mod tests {
     }
 
     #[test]
+    // `wave` is built with the device output only
+    #[cfg(feature = "device")]
     fn keeps_every_bit_of_a_32_bit_integer_file_to_the_output_until_something_changes_it() {
         let source = [i32::MIN, i32::MAX, 0x1234_5679, -0x0765_4321, 1];
         let data: Vec<u8> = source.iter().flat_map(|sample| sample.to_le_bytes()).collect();
