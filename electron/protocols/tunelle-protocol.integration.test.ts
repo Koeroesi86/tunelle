@@ -74,7 +74,7 @@ describe('tunelle protocol', () => {
 
   afterAll(() => {
     global._database = undefined;
-    fs.rmSync(folder, { recursive: true, force: true });
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   describe('the page', () => {

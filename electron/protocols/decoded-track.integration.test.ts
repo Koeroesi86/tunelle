@@ -80,7 +80,7 @@ describe('scanning and decoding the formats that Chromium does not play', () => 
   afterAll(() => {
     expectNoFallbacks();
     global._database = undefined;
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it.each(formats)(

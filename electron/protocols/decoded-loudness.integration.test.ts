@@ -92,7 +92,7 @@ describe('the loudness of the decoded sound of the formats that Chromium does no
 
   afterAll(() => {
     global._database = undefined;
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('measures an ideal sine of half the full scale at the level that the end to end test of Chromium expects', () => {
