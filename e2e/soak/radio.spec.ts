@@ -1,10 +1,11 @@
-// Needs the real app: what minutes of one stream do in Chromium or in the native engine to the media element, its buffer, the audio graph and the engine's queue, on each of the two channels
+// Needs the real app: what minutes of one stream do in Chromium or in the native engine to the media element, its buffer, the audio graph, the engine's queue and the stream of a sound device, on each of the two channels
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { expect, navigate, test as base } from '../support/app';
 import { clearProbe, expectTone, expectToneOnRight, listenToBoth } from '../support/audio';
-import { buildEngine, channelsSince, engineEnv, pitchOf, toggleEngine } from '../support/engine';
+import { buildEngine, channelsSince, engineEnv, engineProcesses, pitchOf, toggleEngine } from '../support/engine';
+import { buildDeviceEngine, hasSoundServer, openNullSink } from '../support/null-sink';
 import { player } from '../support/player';
 import { startToneStations } from '../support/radio-station';
 
@@ -13,7 +14,12 @@ const stretchSeconds = 30;
 const stretches = Math.ceil((minutes * 60) / stretchSeconds);
 const frequency = 440;
 
-const test = base.extend<{ stations: Awaited<ReturnType<typeof startToneStations>> }>({
+const test = base.extend<{ stations: Awaited<ReturnType<typeof startToneStations>>; sink: ReturnType<typeof openNullSink> | undefined }>({
+  sink: async ({}, use) => {
+    const sink = hasSoundServer() ? openNullSink() : undefined;
+    await use(sink);
+    sink?.close();
+  },
   stations: async ({}, use) => {
     // longer than the test listens, so the stream does not end before it does
     const stations = await startToneStations([{ frequency }], minutes * 60 + 120);
@@ -78,4 +84,40 @@ test(`plays one station on both channels of the native engine for ${minutes} min
   expect(stations.connections(), 'connections to the station').toBe(1);
   await player(page).expectPlaying();
   rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+test(`plays one station on a sound device without a dropout for ${minutes} minutes`, async ({ start, stations, sink }) => {
+  // only Linux has a device that nobody hears to record: elsewhere the file output above stands in
+  if (!sink) return test.skip(true, 'needs pactl and a sound server');
+  test.setTimeout(minutes * 60_000 + 600_000);
+  buildDeviceEngine();
+  const { app, page } = await start({ env: sink.env });
+  await toggleEngine(page);
+  await navigate(page, 'Radio stations');
+  await page.getByText('Night Owl FM').dblclick();
+  await expect.poll(() => sink.take().left, { timeout: 30_000, intervals: [1000] }).toBeGreaterThan(0.1);
+  // the first second of a stream is not judged: the sink ran before the sound came
+  await new Promise((done) => setTimeout(done, 1000));
+  sink.take();
+  const [engine] = await engineProcesses(app);
+
+  for (let stretch = 1; stretch <= stretches; stretch += 1) {
+    await new Promise((done) => setTimeout(done, stretchSeconds * 1000));
+    const heard = sink.take();
+    const engines = await engineProcesses(app);
+    console.log(JSON.stringify({ stretch, ...heard, engines }));
+    const when = `in the ${stretchSeconds} s up to ${stretch * stretchSeconds} s`;
+    expect(heard.dropouts, `silences of 5 ms or more ${when}, the longest ${heard.longestMs} ms`).toBe(0);
+    expect(heard.seconds, `seconds recorded ${when}`).toBeGreaterThan(stretchSeconds * 0.98);
+    expect(heard.apart, `frames with channels of different levels ${when}`).toBe(0);
+    expect(Math.min(heard.left, heard.right), `the level of the quieter channel ${when}`).toBeGreaterThan(0.1);
+    expect(
+      engines.map(({ pid }) => pid),
+      `the engine ${when}`
+    ).toEqual([engine.pid]);
+    expect(engines[0].mb, `megabytes of the engine ${when}`).toBeLessThan(engine.mb + 5);
+  }
+
+  expect(stations.connections(), 'connections to the station').toBe(1);
+  await player(page).expectPlaying();
 });
