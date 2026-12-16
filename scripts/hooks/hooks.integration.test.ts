@@ -402,9 +402,11 @@ describe.skipIf(!hasTools)('hooks', () => {
   });
 
   describe('idle-warning', () => {
+    // One clock for every send: the hook tells idle periods apart by the transcript's second.
+    const now = Date.now();
     const send = (minutes: number, tokens: number, session: string, prompt = 'go on') => {
       const transcript = join(project, `${session}.jsonl`);
-      const timestamp = new Date(Date.now() - minutes * 60_000).toISOString();
+      const timestamp = new Date(now - minutes * 60_000).toISOString();
       writeFileSync(transcript, `${JSON.stringify({ type: 'assistant', timestamp, message: { usage: { cache_read_input_tokens: tokens } } })}\n`);
       return spawnSync('bash', [join(hooks, 'idle-warning.sh')], {
         input: JSON.stringify({ transcript_path: transcript, session_id: session, prompt }),
