@@ -89,7 +89,7 @@ export const stopMainLoop = (app: ElectronApplication) =>
 
 const megabytes = (bytes: number) => Math.round((bytes / 1e6) * 10) / 10;
 
-/** The memory of the app in MB: the working set of its processes (by kind), the JS heap of the page after a garbage collection, and the heap and the resident set of the main process */
+/** The memory of the app in MB: the working set of its processes (by kind), the JS heaps of the page and of the main process after a garbage collection, and the resident set of the main process */
 export const memory = async (app: ElectronApplication, page: Page) => {
   const session = await page.context().newCDPSession(page);
   const heap = await session
@@ -99,7 +99,15 @@ export const memory = async (app: ElectronApplication, page: Page) => {
   const processes = await app.evaluate(({ app: electron }) =>
     electron.getAppMetrics().map(({ type, memory: used }) => ({ type, kilobytes: used.workingSetSize }))
   );
-  const main = await app.evaluate(() => process.memoryUsage());
+  // both heaps are read after a collection, see docs/development/soak-run.md
+  const main = await app.evaluate(async () => {
+    const { Session } = process.getBuiltinModule('inspector');
+    const inspector = new Session();
+    inspector.connect();
+    await new Promise<void>((done, fail) => inspector.post('HeapProfiler.collectGarbage', (error) => (error ? fail(error) : done())));
+    inspector.disconnect();
+    return process.memoryUsage();
+  });
   return {
     totalMb: megabytes(processes.reduce((sum, { kilobytes }) => sum + kilobytes * 1000, 0)),
     byProcessMb: processes.reduce<Record<string, number>>(
