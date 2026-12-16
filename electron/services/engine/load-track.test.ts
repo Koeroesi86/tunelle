@@ -23,7 +23,7 @@ describe('loadTrack', () => {
     const { signal } = new AbortController();
 
     await expect(loadTrack(engine, track, signal, failed)).resolves.toBe(true);
-    expect(serveBytes).toHaveBeenCalledWith(engine, track.path, windowed, signal, undefined, failed);
+    expect(serveBytes).toHaveBeenCalledWith(engine, track.path, { ...windowed, depth: 16 }, signal, undefined, failed);
     expect(playableFile).not.toHaveBeenCalled();
   });
 
@@ -32,10 +32,18 @@ describe('loadTrack', () => {
     const load = new AbortController();
 
     await expect(loadTrack(engine, track, load.signal, failed)).resolves.toBe(true);
-    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: '/cache/copy.wav' });
+    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: '/cache/copy.wav', depth: 16 });
     expect(isHeld('/cache/copy.wav')).toBe(true);
     load.abort();
     expect(isHeld('/cache/copy.wav')).toBe(false);
+  });
+
+  it('says no depth for a track of an unknown one', async () => {
+    vi.mocked(playableFile).mockResolvedValue('/cache/copy.wav');
+
+    await loadTrack(engine, { ...track, bitDepth: null }, new AbortController().signal, failed);
+
+    expect(engine.send).toHaveBeenCalledWith({ cmd: 'load', path: '/cache/copy.wav', depth: undefined });
   });
 
   it('loads nothing when no decoder plays the track or the load is over', async () => {

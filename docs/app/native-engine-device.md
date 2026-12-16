@@ -4,7 +4,17 @@ A part of [native-engine.md](native-engine.md).
 
 ## Device output
 
-The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`), and exclusive output of its own on macOS and Windows ([below](#exclusive-output-on-macos-and-windows)); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file). A rate or channel count that the device does not have is converted to (below). The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail (a queued track does not).
+The `device` cargo feature adds output through [cpal](https://github.com/RustAudio/cpal) (`native/engine/src/device.rs`), and exclusive output of its own on macOS and Windows ([below](#exclusive-output-on-macos-and-windows)); on Linux it needs `libasound2-dev`. `tunelle-engine --list-devices` prints the ids, `--output device` plays to the default device and `--output device:<id>` to one of them. The stream is opened at the rate and channel count of each file, in `f32` when the device takes it, else in the widest integer (16 bit only for a 16 bit file), or at the depth of the track on a [held device](#bit-depth-of-a-held-device). A rate or channel count that the device does not have is converted to (below). The `position` events count the samples handed to the output, so they run ahead of what is heard by the queue (4 chunks of 1024 frames) and the buffer of the device, and a `load` right after `ended` can cut that tail (a queued track does not).
+
+### Bit depth of a held device
+
+A held device is one the engine alone plays on: the `exclusive:` entries and ALSA's `hw:` ids. It runs at the narrowest format that holds the bits of the track (`pick_format`): 16 bit for a 16 bit track, 24 for 17 to 24, else float or 32 bit, and a wider one where the device lacks that. A shared device keeps the format above, as its hardware format is the system's to set. A track deeper than the device can take is not played there: the page shows the engine's message, as for any output that does not open.
+
+The WAV does not say the depth, as the [decoder](decoder-formats.md) writes 16 bit audio as 24 bit. So the app sends `depth` with `load`, from the library. Without it (a station, an unknown depth) and for a float WAV the depth of the WAV counts.
+
+The volume, gain and equalizer are applied before the samples are cut to that depth, with no dither, so on a held device with a 16 bit track they are rounded to 16 bit.
+
+A track of another depth opens the stream again, so two tracks of different depths are not gapless on a held device, as two of different rates are not.
 
 ### Tried on Linux
 
@@ -15,6 +25,17 @@ A laptop with an ALC298 codec, PipeWire 1.6.12, cpal 0.18.2, silent files of 2.5
 | `alsa:hw:CARD=3,DEV=0` | 44.1 kHz, 16 bit | 44.1 kHz, `S32_LE` | device busy |
 | `alsa:hw:CARD=3,DEV=0` | 48 kHz, 24 bit | 48 kHz, `S32_LE` | device busy |
 | `alsa:hw:CARD=3,DEV=0` | 96 kHz, 24 bit | refused by the engine: the device does not offer it | |
+
+A `hw:` device can not be asked what it supports while the engine's own stream has it open: cpal answers "The requested device is temporarily busy", and every `load` after the first failed with `playbackFailed`. The engine now keeps the last answer of the device and uses it then (`remembered` in `device.rs`).
+
+On 2026-12-16, the same laptop, the engine run by hand on `alsa:hw:CARD=3,DEV=0`, one process, silent files loaded one after another, `hw_params` read a second after each:
+
+| File | `depth` sent | Hardware |
+|---|---|---|
+| 44.1 kHz, 24 bit WAV | 16 | 44.1 kHz, `S16_LE` |
+| 44.1 kHz, 24 bit WAV | none | 44.1 kHz, `S32_LE` |
+| 48 kHz, 16 bit WAV | none | 48 kHz, `S16_LE` |
+| 48 kHz, 24 bit WAV | 16 | 48 kHz, `S16_LE` |
 
 So the direct ALSA device gives rate switching and exclusive use with cpal alone. `alsa:default` goes through PipeWire and opened at all three rates, but the default sink was a Bluetooth device, so what the hardware does there is not known. Not tried: audible output, glitches over a long time, unplugging, taking a device that PipeWire is using.
 
@@ -32,11 +53,11 @@ On these systems every output device is listed twice: as cpal names it, and righ
 
 The engine writes its process id to `kAudioDevicePropertyHogMode` before cpal builds the stream, and reads it back: if another process holds the device, the error says it is in use. Writing the property toggles it, so it is written only when the device is free. It is written back to `-1` when another device is selected, the stream reports its device lost, a stream can not be built, or the engine exits; the system drops it too when a process dies.
 
-cpal 0.18.2 sets the rate of an output device itself when it builds a stream: it first tries to set the physical format to the sample format of the stream (`f32`), and else only `kAudioDevicePropertyNominalSampleRate`. So this happens while the device is held. An integer DAC has no `f32` physical format, so **the bit depth stays as Audio MIDI Setup has it**: a 24 bit file on a device left at 16 bit loses bits, which the engine does not notice.
+cpal 0.18.2 sets the rate of an output device itself when it builds a stream: it first tries to set the physical format to the sample format of the stream (`f32`), and else only `kAudioDevicePropertyNominalSampleRate`. So this happens while the device is held. An integer DAC has no `f32` physical format, so cpal leaves the depth as it is. After the stream is built, `hog.rs` therefore sets `kAudioStreamPropertyPhysicalFormat` of the first output stream to the [depth of the track](#bit-depth-of-a-held-device) (`physical.rs` chooses, among mixable linear PCM formats with the channel count the stream has) and waits up to 2 s until the device reports it. The stream of cpal stays `f32`. The format the device had before the first stream is written back when the device is let go; a killed engine leaves it as it was set.
 
 ### Windows: WASAPI exclusive mode (`wasapi.rs`)
 
-cpal opens WASAPI in shared mode only, so this path is the engine's own, with the `windows` crate. The stream is event driven with a buffer of the default device period, on a thread of its own with the "Pro Audio" priority. The format is asked with `IsFormatSupported` over `WAVEFORMATEXTENSIBLE` and chosen by the same `pick` as elsewhere: `f32`, 32 bit, 24 in 32, packed 24, and 16 bit only for a 16 bit file. A buffer that is not aligned (`AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED`) is opened again with the size the device gives. A device in use and exclusive use turned off in the sound settings have their own messages; any failure of a running stream is `deviceLost`. The device is held while a stream is open, also a paused one.
+cpal opens WASAPI in shared mode only, so this path is the engine's own, with the `windows` crate. The stream is event driven with a buffer of the default device period, on a thread of its own with the "Pro Audio" priority. The format is asked with `IsFormatSupported` over `WAVEFORMATEXTENSIBLE` and chosen by the same `pick` as elsewhere: the [depth of the track](#bit-depth-of-a-held-device) first, in 16 bit, 24 in 32 or packed, 32 bit or `f32`. A buffer that is not aligned (`AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED`) is opened again with the size the device gives. A device in use and exclusive use turned off in the sound settings have their own messages; any failure of a running stream is `deviceLost`. The device is held while a stream is open, also a paused one.
 
 To check on hardware: the two entries, a second app while a track plays and is paused, the rate and bit depth of the device for 44.1 and 96 kHz files, pause and seek (no stale or missing audio), a USB DAC that only takes 24 bit, unplugging, and on macOS a hogged device that was the system default.
 

@@ -10,7 +10,7 @@
 
 ## Where the samples come from
 
-`load {path}` reads a WAV file: a whole decode of the cache. `load {path, id, size}` is a WAV of `size` bytes that the app has and no file holds, as [windowed decoding](decoder-windowed.md) makes it. `load-track.ts` picks between the two and `serve-bytes.ts` answers. A track of a server is downloaded first and then takes the same way (`load-source-track.ts`); its file is held until the load ends.
+`load {path}` reads a WAV file: a whole decode of the cache. Either form may carry `depth`, the [bit depth of the track](native-engine-device.md#bit-depth-of-a-held-device). `load {path, id, size}` is a WAV of `size` bytes that the app has and no file holds, as [windowed decoding](decoder-windowed.md) makes it. `load-track.ts` picks between the two and `serve-bytes.ts` answers. A track of a server is downloaded first and then takes the same way (`load-source-track.ts`); its file is held until the load ends.
 
 - The engine asks with `need {id, offset, bytes}`; the app answers with the line `data {id, offset, length}` followed by `length` raw bytes on stdin. `id` is the one the app gave with the load, so the reads of the current and the queued track are apart.
 - **Backpressure:** one question waits at a time, at most 256 KiB, and none while 512 KiB are held ahead.

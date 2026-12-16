@@ -128,7 +128,7 @@ impl Exclusive {
 impl Backend for Exclusive {
     fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
         let (ranges, default_rate) = self.ranges(rate, channels).map_err(readable)?;
-        pick(&ranges, default_rate, rate, channels, bits)
+        pick(&ranges, default_rate, rate, channels, bits, true)
     }
 
     fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {

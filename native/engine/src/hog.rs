@@ -1,15 +1,22 @@
 //! Exclusive output on macOS: the stream of cpal on a device that CoreAudio gives to this process alone ("hog mode").
-//! The system also lets go of it when the process ends. See docs/app/native-engine-device.md.
+//! The system also lets go of it when the process ends. The device runs at the depth of the track. See docs/app/native-engine-device.md.
 use crate::device::{failed, Backend, Format, Lost, Playing, Queue, Shared};
+use crate::physical::{choose, Physical};
+use cpal::SampleFormat;
 use objc2_core_audio::{
-    kAudioDevicePropertyHogMode, kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal,
-    kAudioObjectSystemObject, AudioObjectGetPropertyData, AudioObjectID, AudioObjectPropertyAddress, AudioObjectSetPropertyData,
+    kAudioDevicePropertyHogMode, kAudioDevicePropertyStreams, kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain,
+    kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject, kAudioStreamPropertyAvailablePhysicalFormats,
+    kAudioStreamPropertyPhysicalFormat, AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectID, AudioObjectPropertyAddress,
+    AudioObjectSetPropertyData, AudioStreamRangedDescription,
 };
+use objc2_core_audio_types::{kAudioFormatFlagIsFloat, kAudioFormatFlagIsNonMixable, kAudioFormatLinearPCM, AudioStreamBasicDescription};
 use objc2_core_foundation::CFString;
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::io;
 use std::mem::size_of;
 use std::ptr::{null, NonNull};
+use std::time::{Duration, Instant};
 
 /// The owner that CoreAudio reports for a device no process holds
 const NOBODY: i32 = -1;
@@ -48,6 +55,95 @@ fn device_of(uid: &str) -> io::Result<AudioObjectID> {
         return Err(failed("no such output device"));
     }
     Ok(device)
+}
+
+/// How long a device is given to take a physical format
+const SETTLE: Duration = Duration::from_secs(2);
+
+/// A property that is a list of `T`
+fn list<T: Copy>(object: AudioObjectID, selector: u32, scope: u32) -> io::Result<Vec<T>> {
+    let mut property = AudioObjectPropertyAddress { mScope: scope, ..address(selector) };
+    let mut size = 0u32;
+    // SAFETY: only the size is written
+    checked(unsafe { AudioObjectGetPropertyDataSize(object, NonNull::from(&mut property), 0, null(), NonNull::from(&mut size)) })?;
+    let mut items: Vec<T> = Vec::with_capacity(size as usize / size_of::<T>());
+    let Some(data) = NonNull::new(items.as_mut_ptr()) else { return Ok(items) };
+    size = (items.capacity() * size_of::<T>()) as u32;
+    // SAFETY: the buffer holds `size` bytes, and CoreAudio says in `size` how many it wrote, which are whole items
+    unsafe {
+        checked(AudioObjectGetPropertyData(object, NonNull::from(&mut property), 0, null(), NonNull::from(&mut size), data.cast()))?;
+        items.set_len(size as usize / size_of::<T>());
+    }
+    Ok(items)
+}
+
+/// The depth of a linear PCM format, as `pick_format` knows it
+fn depth_of(format: &AudioStreamBasicDescription) -> Option<SampleFormat> {
+    if format.mFormatID != kAudioFormatLinearPCM || format.mFormatFlags & kAudioFormatFlagIsNonMixable != 0 {
+        return None;
+    }
+    match (format.mFormatFlags & kAudioFormatFlagIsFloat != 0, format.mBitsPerChannel) {
+        (true, 32) => Some(SampleFormat::F32),
+        (false, 32) => Some(SampleFormat::I32),
+        (false, 24) => Some(SampleFormat::I24),
+        (false, 16) => Some(SampleFormat::I16),
+        _ => None,
+    }
+}
+
+/// The first output stream of a device, whose physical format is what the hardware runs at
+#[derive(Clone, Copy)]
+struct Hardware(AudioObjectID);
+
+impl Hardware {
+    fn of(device: AudioObjectID) -> io::Result<Self> {
+        let streams: Vec<AudioObjectID> = list(device, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput)?;
+        streams.first().copied().map(Hardware).ok_or_else(|| failed("the device has no output stream"))
+    }
+
+    fn current(&self) -> io::Result<AudioStreamBasicDescription> {
+        let formats = list(self.0, kAudioStreamPropertyPhysicalFormat, kAudioObjectPropertyScopeGlobal)?;
+        formats.first().copied().ok_or_else(|| failed("the device has no format"))
+    }
+
+    fn set(&self, mut format: AudioStreamBasicDescription) -> io::Result<()> {
+        let mut property = address(kAudioStreamPropertyPhysicalFormat);
+        let size = size_of::<AudioStreamBasicDescription>() as u32;
+        // SAFETY: the property is a stream description, which is what is passed with its size
+        checked(unsafe { AudioObjectSetPropertyData(self.0, NonNull::from(&mut property), 0, null(), size, NonNull::from(&mut format).cast()) })
+    }
+
+    /// The format to set for a track of `bits` bits, with the channels the stream has now
+    fn matching(&self, rate: u32, bits: u16) -> io::Result<(AudioStreamBasicDescription, SampleFormat)> {
+        let channels = self.current()?.mChannelsPerFrame;
+        let ranged: Vec<AudioStreamRangedDescription> =
+            list(self.0, kAudioStreamPropertyAvailablePhysicalFormats, kAudioObjectPropertyScopeGlobal)?;
+        let available: Vec<(AudioStreamBasicDescription, Physical)> = ranged
+            .iter()
+            .filter_map(|one| {
+                let (min, max) = (one.mSampleRateRange.mMinimum, one.mSampleRateRange.mMaximum);
+                depth_of(&one.mFormat).map(|format| (one.mFormat, Physical { format, channels: one.mFormat.mChannelsPerFrame, min, max }))
+            })
+            .collect();
+        let physical: Vec<Physical> = available.iter().map(|(_, physical)| *physical).collect();
+        let index = choose(&physical, rate, channels, bits).ok_or_else(|| failed(format!("the device does not play a {bits} bit file")))?;
+        let (mut format, physical) = available[index];
+        format.mSampleRate = f64::from(rate);
+        Ok((format, physical.format))
+    }
+
+    /// Sets the format and waits until the device reports its depth, which it does after the call returns
+    fn switch(&self, format: AudioStreamBasicDescription) -> io::Result<()> {
+        self.set(format)?;
+        let asked = Instant::now();
+        while depth_of(&self.current()?) != depth_of(&format) {
+            if asked.elapsed() > SETTLE {
+                return Err(failed("the device did not take the bit depth of the file"));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
+    }
 }
 
 /// The hold on one device
@@ -96,38 +192,68 @@ impl Hog {
     }
 }
 
-/// A device that is held from its first stream until this is dropped
+/// A device that is held from its first stream until this is dropped, which gives it back its format
 pub struct Hogged {
     shared: Shared,
     hog: Hog,
+    hardware: Hardware,
+    /// The physical format before the first stream, which changes it
+    original: Cell<Option<AudioStreamBasicDescription>>,
+    /// Of the track that `format` was asked for last, which `start` follows
+    bits: Cell<u16>,
 }
 
 impl Hogged {
     pub fn new(shared: Shared, id: &str) -> io::Result<Self> {
         let uid = id.split_once(':').map_or(id, |(_, uid)| uid);
-        Ok(Hogged { shared, hog: Hog(device_of(uid)?) })
-    }
-}
-
-impl Drop for Hogged {
-    fn drop(&mut self) {
-        self.hog.release();
-    }
-}
-
-impl Backend for Hogged {
-    fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
-        self.shared.format(rate, channels, bits)
+        let device = device_of(uid)?;
+        Ok(Hogged { shared, hog: Hog(device), hardware: Hardware::of(device)?, original: Cell::new(None), bits: Cell::new(0) })
     }
 
-    /// cpal sets the rate of the device when it builds the stream, so that happens while the device is held
-    fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
-        self.hog.take()?;
+    fn restore(&self) {
+        let Some(original) = self.original.take() else { return };
+        self.hardware.set(original).unwrap_or_else(|problem| eprintln!("cannot restore the format of the device: {problem}"));
+    }
+
+    /// cpal sets the rate, and a float format where the device has one, so the depth is set after it
+    fn open(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
+        let (rate, channels, _) = format;
+        if self.original.get().is_none() {
+            self.original.set(Some(self.hardware.current()?));
+        }
         let hog = self.hog;
         let on_lost = move || {
             hog.release();
             lost.report();
         };
-        self.shared.stream(format, queue, on_lost).inspect_err(|_| self.hog.release())
+        let stream = self.shared.stream((rate, channels, SampleFormat::F32), queue, on_lost)?;
+        let (physical, _) = self.hardware.matching(rate, self.bits.get())?;
+        self.hardware.switch(physical)?;
+        Ok(stream)
+    }
+}
+
+impl Drop for Hogged {
+    fn drop(&mut self) {
+        self.restore();
+        self.hog.release();
+    }
+}
+
+impl Backend for Hogged {
+    /// The sample format of the answer is the physical one of the device; the stream itself is float
+    fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
+        let (rate, channels, _) = self.shared.format(rate, channels, bits)?;
+        let (_, physical) = self.hardware.matching(rate, bits)?;
+        self.bits.set(bits);
+        Ok((rate, channels, physical))
+    }
+
+    fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
+        self.hog.take()?;
+        self.open(format, queue, lost).inspect_err(|_| {
+            self.restore();
+            self.hog.release();
+        })
     }
 }

@@ -123,4 +123,18 @@ mod tests {
         assert_eq!(aligned_period(448, 44100), 101_587);
         assert_eq!(aligned_period(480, 48000), 100_000);
     }
+
+    #[test]
+    fn keeps_the_samples_of_a_16_and_a_24_bit_track_in_a_format_of_that_depth() {
+        for (wave, bits) in [(Wave::I16, 16), (Wave::I24, 24)] {
+            let max = (1i32 << (bits - 1)) - 1;
+            let values = [-max - 1, -1, 0, 1, max];
+            let samples = values.map(|value| (f64::from(value) / f64::from(max + 1)) as f32);
+            let width = usize::from(wave.container_bytes());
+            let mut bytes = vec![0; values.len() * width];
+            wave.encode(&samples, &mut bytes);
+            let expected: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()[..width].to_vec()).collect();
+            assert_eq!(bytes, expected);
+        }
+    }
 }

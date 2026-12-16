@@ -26,11 +26,13 @@ struct Track {
     live: bool,
     /// The factor of the normalization that takes over with a queued track
     gain: Option<f64>,
+    /// The bit depth of the track, when the host said it
+    depth: Option<u16>,
 }
 
 impl Track {
     fn new(path: &str, source: Source) -> Self {
-        Track { path: path.to_string(), source, info: None, position: 0, seek_to: 0.0, live: false, gain: None }
+        Track { path: path.to_string(), source, info: None, position: 0, seek_to: 0.0, live: false, gain: None, depth: None }
     }
 
     fn file(path: &str) -> io::Result<Self> {
@@ -224,6 +226,23 @@ impl Player {
     /// The format of the current track, once its header is known
     pub fn info(&self) -> Option<WavInfo> {
         self.current.as_ref().and_then(|track| track.info)
+    }
+
+    /// The bits the output has to hold: those of the track, as the decoder writes 16 bit audio into a 24 bit WAV. Float and unknown depths
+    /// are those of the WAV
+    pub fn depth(&self) -> u16 {
+        let Some(track) = &self.current else { return 0 };
+        let Some(info) = track.info else { return 0 };
+        // 1 is the depth of DSD, which is decoded to the depth of its WAV
+        track.depth.filter(|depth| *depth >= 8 && !info.float).map_or(info.bits, |depth| depth.min(info.bits))
+    }
+
+    /// Of the current track, or of the queued one
+    pub fn set_depth(&mut self, depth: Option<u16>, queued: bool) {
+        let track = if queued { self.next.as_mut() } else { self.current.as_mut() };
+        if let Some(track) = track {
+            track.depth = depth;
+        }
     }
 
     pub fn set_volume(&mut self, value: f64) {
@@ -428,6 +447,24 @@ mod tests {
         player.unqueue();
         assert!(!player.advance());
         std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn asks_the_output_for_the_depth_of_the_track_within_that_of_its_wav() {
+        let path = std::env::temp_dir().join(format!("tunelle-engine-depth-{}.wav", std::process::id()));
+        std::fs::write(&path, build_wav(1, 44100, 24, false, &[0; 6])).unwrap();
+        let mut player = Player::new();
+        player.load(path.to_str().unwrap()).unwrap();
+        for (said, asked) in [(None, 24), (Some(16), 16), (Some(32), 24), (Some(1), 24)] {
+            player.set_depth(said, false);
+            assert_eq!(player.depth(), asked);
+        }
+        player.queue(path.to_str().unwrap(), None, 1.0).unwrap();
+        player.set_depth(Some(16), true);
+        assert_eq!(player.depth(), 24);
+        assert!(player.advance());
+        assert_eq!(player.depth(), 16);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

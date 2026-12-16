@@ -6,6 +6,8 @@ mod convert;
 mod device;
 #[cfg(all(feature = "device", target_os = "macos"))]
 mod hog;
+#[cfg(all(feature = "device", any(target_os = "macos", test)))]
+mod physical;
 mod effects;
 mod player;
 mod protocol;
@@ -78,7 +80,7 @@ fn read_commands(mut input: impl BufRead, sender: mpsc::Sender<Command>) -> io::
 /// Opens the output again for a loaded track, at the position that is rendered next; the queued samples of the old one are lost
 fn reopen(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
     let Some(info) = player.info() else { return Ok(()) };
-    let (rate, channels) = sink.open(info.sample_rate, info.channels, info.bits)?;
+    let (rate, channels) = sink.open(info.sample_rate, info.channels, player.depth())?;
     player.set_output(rate, channels);
     if player.playing {
         sink.resume();
@@ -119,9 +121,9 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
         }
     };
     let output = if player.take_followed() {
-        sink.follow(info.sample_rate, info.channels, info.bits)
+        sink.follow(info.sample_rate, info.channels, player.depth())
     } else {
-        sink.open(info.sample_rate, info.channels, info.bits)
+        sink.open(info.sample_rate, info.channels, player.depth())
     };
     let (rate, channels) = match output {
         Ok(output) => output,
@@ -181,19 +183,26 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
         let command = if player.playing && !waiting { receiver.try_recv().ok() } else { tail.wait(&receiver) };
         match command {
             Some(Command::Quit) => break,
-            Some(Command::Load { path, id, size, next: Some(next) }) => {
+            Some(Command::Load { path, id, size, depth, next: Some(next) }) => {
                 if let Err(problem) = player.queue(&path, id.map(|id| (id, size)), next.gain) {
                     error(format!("cannot load {path}: {problem}"));
                 }
+                player.set_depth(depth, true);
             }
-            Some(Command::Load { path, id, size, next: None }) => {
+            Some(Command::Load { path, id, size, depth, next: None }) => {
                 tail.cancel();
                 sink.discard();
                 sink.pause();
                 match id {
-                    Some(id) => player.load_from_host(&path, id, size),
+                    Some(id) => {
+                        player.load_from_host(&path, id, size);
+                        player.set_depth(depth, false);
+                    }
                     None => match player.load(&path) {
-                        Ok(info) => opened(&mut player, sink.as_mut(), Ok(info)),
+                        Ok(info) => {
+                            player.set_depth(depth, false);
+                            opened(&mut player, sink.as_mut(), Ok(info));
+                        }
                         Err(problem) => error(format!("cannot load {path}: {problem}")),
                     },
                 }
