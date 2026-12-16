@@ -43,12 +43,12 @@ impl Wave {
     }
 
     /// Writes the samples into `bytes`, little endian; an integer format takes the upper bytes of the 32 bit sample, which clips
-    pub fn encode(self, samples: &[f32], bytes: &mut [u8]) {
+    pub fn encode(self, samples: &[f64], bytes: &mut [u8]) {
         let width = usize::from(self.container_bytes());
         for (sample, out) in samples.iter().zip(bytes.chunks_exact_mut(width)) {
-            let full = (f64::from(*sample) * 2_147_483_648.0) as i32;
+            let full = (*sample * 2_147_483_648.0) as i32;
             match self {
-                Wave::F32 => out.copy_from_slice(&sample.to_le_bytes()),
+                Wave::F32 => out.copy_from_slice(&(*sample as f32).to_le_bytes()),
                 Wave::I24In32 => out.copy_from_slice(&(full & !0xff).to_le_bytes()),
                 _ => out.copy_from_slice(&full.to_le_bytes()[4 - width..]),
             }
@@ -73,7 +73,7 @@ pub fn aligned_period(frames: u32, rate: u32) -> i64 {
 mod tests {
     use super::*;
 
-    fn encoded(wave: Wave, sample: f32) -> Vec<u8> {
+    fn encoded(wave: Wave, sample: f64) -> Vec<u8> {
         let mut bytes = vec![0; usize::from(wave.container_bytes())];
         wave.encode(&[sample], &mut bytes);
         bytes
@@ -81,12 +81,12 @@ mod tests {
 
     #[test]
     fn keeps_the_bits_of_an_integer_sample() {
-        let sample = 0x12_3456 as f32 / 8_388_608.0;
+        let sample = f64::from(0x12_3456) / 8_388_608.0;
         assert_eq!(encoded(Wave::I32, sample), [0x00, 0x56, 0x34, 0x12]);
         assert_eq!(encoded(Wave::I24In32, sample), [0x00, 0x56, 0x34, 0x12]);
         assert_eq!(encoded(Wave::I24, sample), [0x56, 0x34, 0x12]);
-        assert_eq!(encoded(Wave::I16, -0x1234 as f32 / 32768.0), (-0x1234_i16).to_le_bytes());
-        assert_eq!(encoded(Wave::F32, sample), sample.to_le_bytes());
+        assert_eq!(encoded(Wave::I16, f64::from(-0x1234) / 32768.0), (-0x1234_i16).to_le_bytes());
+        assert_eq!(encoded(Wave::F32, sample), (sample as f32).to_le_bytes());
     }
 
     #[test]
@@ -129,7 +129,7 @@ mod tests {
         for (wave, bits) in [(Wave::I16, 16), (Wave::I24, 24)] {
             let max = (1i32 << (bits - 1)) - 1;
             let values = [-max - 1, -1, 0, 1, max];
-            let samples = values.map(|value| (f64::from(value) / f64::from(max + 1)) as f32);
+            let samples = values.map(|value| f64::from(value) / f64::from(max + 1));
             let width = usize::from(wave.container_bytes());
             let mut bytes = vec![0; values.len() * width];
             wave.encode(&samples, &mut bytes);

@@ -150,7 +150,7 @@ fn opened(player: &mut Player, sink: &mut dyn Sink, info: io::Result<WavInfo>) {
 }
 
 /// Nothing is rendered while the header is awaited, when the output may not be open yet
-fn write(sink: &mut dyn Sink, samples: Vec<f32>) -> io::Result<()> {
+fn write(sink: &mut dyn Sink, samples: Vec<f64>) -> io::Result<()> {
     if samples.is_empty() {
         return Ok(());
     }
@@ -353,7 +353,7 @@ mod tests {
     }
 
     impl Sink for Fake {
-        fn write(&mut self, _samples: Vec<f32>) -> io::Result<()> {
+        fn write(&mut self, _samples: Vec<f64>) -> io::Result<()> {
             self.written += 1;
             Ok(())
         }

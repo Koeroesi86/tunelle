@@ -19,7 +19,7 @@ pub trait Sink {
         false
     }
     /// Takes the next interleaved samples, and blocks while the output has enough of them
-    fn write(&mut self, samples: Vec<f32>) -> io::Result<()>;
+    fn write(&mut self, samples: Vec<f64>) -> io::Result<()>;
     fn pause(&mut self) {}
     fn resume(&mut self) {}
     /// How long the samples that were taken go on being heard
@@ -68,8 +68,8 @@ impl Sink for FileSink {
     fn open(&mut self, sample_rate: u32, channels: u16, _bits: u16) -> io::Result<(u32, u16)> {
         Ok((self.rate.unwrap_or(sample_rate), channels.min(2)))
     }
-    fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
-        let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
+    fn write(&mut self, samples: Vec<f64>) -> io::Result<()> {
+        let bytes: Vec<u8> = samples.iter().flat_map(|sample| (*sample as f32).to_le_bytes()).collect();
         self.file.write_all(&bytes)?;
         self.file.flush()
     }

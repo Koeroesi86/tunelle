@@ -90,13 +90,13 @@ pub fn read_header<R: Read + Seek>(reader: &mut R, length: u64) -> io::Result<Wa
     }
 }
 
-/// The value of one sample as the audio graph of Chromium makes it: `sample / 2^(bits - 1)`, so a 24 bit file arrives as it is in the file
-pub fn sample_to_f32(bytes: &[u8], bits: u16, float: bool) -> f32 {
+/// The value of one sample as the audio graph of Chromium makes it: `sample / 2^(bits - 1)`, in `f64` so that all bits of a 32 bit integer stay
+pub fn sample_value(bytes: &[u8], bits: u16, float: bool) -> f64 {
     match (bits, float) {
-        (32, true) => f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
-        (16, _) => f32::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32768.0,
-        (24, _) => (i32::from_le_bytes([0, bytes[0], bytes[1], bytes[2]]) >> 8) as f32 / 8_388_608.0,
-        _ => i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f32 / 2_147_483_648.0,
+        (32, true) => f64::from(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])),
+        (16, _) => f64::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32768.0,
+        (24, _) => f64::from(i32::from_le_bytes([0, bytes[0], bytes[1], bytes[2]]) >> 8) / 8_388_608.0,
+        _ => f64::from(i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])) / 2_147_483_648.0,
     }
 }
 
@@ -168,9 +168,9 @@ mod tests {
 
     #[test]
     fn converts_samples_as_the_audio_graph_does() {
-        assert_eq!(sample_to_f32(&0x7FFFi16.to_le_bytes(), 16, false), 32767.0 / 32768.0);
-        assert_eq!(sample_to_f32(&[0x00, 0x00, 0x80], 24, false), -1.0);
-        assert_eq!(sample_to_f32(&[0xFF, 0xFF, 0x7F], 24, false), 8_388_607.0 / 8_388_608.0);
-        assert_eq!(sample_to_f32(&0.25f32.to_le_bytes(), 32, true), 0.25);
+        assert_eq!(sample_value(&0x7FFFi16.to_le_bytes(), 16, false), 32767.0 / 32768.0);
+        assert_eq!(sample_value(&[0x00, 0x00, 0x80], 24, false), -1.0);
+        assert_eq!(sample_value(&[0xFF, 0xFF, 0x7F], 24, false), 8_388_607.0 / 8_388_608.0);
+        assert_eq!(sample_value(&0.25f32.to_le_bytes(), 32, true), 0.25);
     }
 }

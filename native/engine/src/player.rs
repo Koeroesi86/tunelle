@@ -2,7 +2,7 @@
 use crate::convert::Converter;
 use crate::effects::Effects;
 use crate::source::HostSource;
-use crate::wav::{read_header, sample_to_f32, WavInfo};
+use crate::wav::{read_header, sample_value, WavInfo};
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
@@ -107,7 +107,7 @@ impl Track {
     }
 
     /// Up to `frames` frames as they are in the file
-    fn read(&mut self, frames: usize) -> io::Result<Vec<f32>> {
+    fn read(&mut self, frames: usize) -> io::Result<Vec<f64>> {
         let Some(info) = self.info else { return Ok(Vec::new()) };
         let count = (frames as u64).min(info.frames() - self.position.min(info.frames())) as usize;
         let frame_size = info.frame_size() as usize;
@@ -125,7 +125,7 @@ impl Track {
         };
         self.position += (bytes.len() / frame_size) as u64;
         let width = usize::from(info.bits / 8);
-        Ok(bytes.chunks_exact(width).map(|sample| sample_to_f32(sample, info.bits, info.float)).collect())
+        Ok(bytes.chunks_exact(width).map(|sample| sample_value(sample, info.bits, info.float)).collect())
     }
 }
 
@@ -297,11 +297,13 @@ impl Player {
         self.current.as_ref().is_some_and(|track| !track.at_end() && starved(track))
     }
 
-    /// The next frames of the output as interleaved `f32`: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
-    pub fn render(&mut self, frames: usize) -> io::Result<Vec<f32>> {
+    /// The next frames of the output, interleaved: fewer at the end of the file or of what the host has sent, none at the end or while the bytes are awaited
+    pub fn render(&mut self, frames: usize) -> io::Result<Vec<f64>> {
         let Some(track) = self.current.as_mut() else { return Ok(Vec::new()) };
-        let mut samples = track.read(frames)?;
-        samples.iter_mut().for_each(|sample| *sample *= self.volume);
+        let read = track.read(frames)?;
+        // what nothing changes leaves as it was read, with the bits that `f32` can not hold
+        let untouched = self.volume == 1.0 && !self.effects.is_active() && self.output.as_ref().is_none_or(|output| output.from == output.to);
+        let mut samples: Vec<f32> = read.iter().map(|sample| *sample as f32 * self.volume).collect();
         // what the converter holds back is lost unless the queued track goes on in the same converter and stream
         let reopens = |next: &Track| next.format() != track.format() || (self.held && next.output_depth() != track.output_depth());
         let flush = track.at_end() && self.next.as_ref().is_none_or(reopens);
@@ -312,13 +314,17 @@ impl Player {
             }
         }
         let (rate, channels) = self.output_format();
+        // also for untouched samples, as the spectrum is taken here
         self.effects.process(&mut samples, f64::from(rate), usize::from(channels));
+        if untouched {
+            return Ok(read.into_iter().map(|sample| if sample.is_finite() { sample } else { 0.0 }).collect());
+        }
         // a mix of channels, the gain and the equalizer can go over full scale; bit-perfect output has none of them and is not cut
         let mixed = self.output.as_ref().is_some_and(|output| output.from.1 != output.to.1);
         if mixed || self.effects.is_active() {
             samples.iter_mut().for_each(|sample| *sample = sample.clamp(-1.0, 1.0));
         }
-        Ok(samples)
+        Ok(samples.into_iter().map(f64::from).collect())
     }
 }
 
@@ -348,6 +354,24 @@ mod tests {
         player.effects.set_gain(2.0, false);
         assert_eq!(player.render(2).unwrap(), vec![1.0, -1.0]);
         std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn keeps_every_bit_of_a_32_bit_integer_file_to_the_output_until_something_changes_it() {
+        let source = [i32::MIN, i32::MAX, 0x1234_5679, -0x0765_4321, 1];
+        let data: Vec<u8> = source.iter().flat_map(|sample| sample.to_le_bytes()).collect();
+        let path = std::env::temp_dir().join(format!("tunelle-engine-int32-{}.wav", std::process::id()));
+        std::fs::write(&path, build_wav(1, 4, 32, false, &data)).unwrap();
+        let mut player = Player::new();
+        player.load(path.to_str().unwrap()).unwrap();
+        let samples = player.render(source.len()).unwrap();
+        let mut bytes = vec![0; data.len()];
+        crate::wave::Wave::I32.encode(&samples, &mut bytes);
+        assert_eq!(bytes, data);
+        player.seek(0.0);
+        player.set_volume(0.5);
+        assert_eq!(player.render(1).unwrap(), vec![-0.5]);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -533,7 +557,7 @@ mod tests {
             let data: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()[..usize::from(bits / 8)].to_vec()).collect();
             let path = std::env::temp_dir().join(format!("tunelle-engine-exact-{}-{bits}.wav", std::process::id()));
             std::fs::write(&path, build_wav(1, 44100, bits, false, &data)).unwrap();
-            let expected: Vec<f32> = values.iter().map(|value| *value as f32 / (max + 1) as f32).collect();
+            let expected: Vec<f64> = values.iter().map(|value| f64::from(*value) / f64::from(max + 1)).collect();
             let render = |bands: Vec<Band>, from: f64| {
                 let mut player = Player::new();
                 player.load(path.to_str().unwrap()).unwrap();
@@ -564,7 +588,7 @@ mod tests {
         let rendered = player.render(values.len()).unwrap();
         std::fs::remove_file(path).ok();
         for (value, sample) in values.iter().zip(rendered) {
-            let back = (f64::from(sample) * 2_147_483_648.0).round() as i64;
+            let back = (sample * 2_147_483_648.0).round() as i64;
             // half of the step of an `f32` at that size, nothing below 2^24
             let half_step = value.unsigned_abs().checked_ilog2().filter(|size| *size >= 24).map_or(0, |size| 1i64 << (size - 24));
             assert!((back - i64::from(*value)).abs() <= half_step, "{value} came back as {back}");

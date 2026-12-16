@@ -203,7 +203,7 @@ struct Stream {
     wave: Wave,
     /// Of the whole buffer, which is what each event asks for
     frames: u32,
-    samples: Vec<f32>,
+    samples: Vec<f64>,
     /// Whether a buffer was handed over, which the device wants before its first start
     primed: bool,
 }

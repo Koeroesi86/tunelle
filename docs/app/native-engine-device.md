@@ -8,7 +8,7 @@ The `device` cargo feature adds output through [cpal](https://github.com/RustAud
 
 ### Bit depth of a held device
 
-A held device is one the engine alone plays on: the `exclusive:` entries and ALSA's `hw:` ids. It runs at the narrowest format that holds the bits of the track (`pick_format`): 16 bit for a 16 bit track, 24 for 17 to 24, else float or 32 bit, and a wider one where the device lacks that. A shared device keeps the format above, as its hardware format is the system's to set. A track deeper than the device can take is not played there: the page shows the engine's message, as for any output that does not open.
+A held device is one the engine alone plays on: the `exclusive:` entries and ALSA's `hw:` ids. It runs at the narrowest format that holds the bits of the track (`pick_format`): 16 bit for a 16 bit track, 24 for 17 to 24, else 32 bit integer (`f32` holds 24 bits) or float, and a wider one where the device lacks that. All bits of a 32 bit integer file arrive when nothing changes the samples, a channel or rate conversion included, but not on macOS, where CoreAudio mixes in `f32`. A shared device keeps the format above, as its hardware format is the system's to set. A track deeper than the device can take is not played there: the page shows the engine's message, as for any output that does not open.
 
 The WAV does not say the depth, as the [decoder](decoder-formats.md) writes 16 bit audio as 24 bit. So the app sends `depth` with `load`, from the library. Without it (a station, an unknown depth) and for a float WAV the depth of the WAV counts.
 
