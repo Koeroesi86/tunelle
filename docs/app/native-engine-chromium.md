@@ -46,3 +46,16 @@ The engine is flat up to its cut (95 % of the lower Nyquist frequency, 20.9 kHz 
 ## Spectrum
 
 The bytes of 1024 bins at 44.1, 48 and 96 kHz: the largest difference is 2, 4 and 13 steps (a step is 0.27 dB), in 4, 13 and 12 bins of 1024, the mean 0.006, 0.017 and 0.078. The peak is 234 in both. The difference lies in the skirts of the tones, where the window of Chromium ends a render quantum (128 frames) away from that of the engine, so a tone that is not at a bin differs by a little. Not changed. `gives_the_bytes_of_chromium_within_a_few_steps` of `spectrum.rs` holds seven peaks and one skirt value of Chromium at 48 kHz to 4 steps.
+
+## Channels
+
+The mix to two channels ([#840](https://github.com/Koeroesi86/tunelle/issues/840)), measured on 2026-12-16 at 48 kHz. Each channel of a 32 bit float WAV (written by ffmpeg with the named layout) had a tone of its own, 0.1 loud; the level of each tone in the left and right output is its share. Chromium: an `<audio>` element and a `MediaElementAudioSourceNode` into a node with `channelCount = 2` and `channelCountMode = 'explicit'`, as the input of the app's graph, captured with a `ScriptProcessorNode`. Read the median of short windows: the capture has gaps, which lower a level taken over a long one.
+
+| Layout | Chromium | Engine |
+| --- | --- | --- |
+| quad, 5.1 | as the specification | the same |
+| 3.0, 5.0, 6.1, 7.1 | the first two channels as they are, all others dropped | centre at 0.707 in both, surrounds mixed in ([levels](native-engine.md#channels-and-rate)) |
+
+So a file of 3, 5, 7 or 8 channels has more in it on the engine than on the audio elements, and can be louder; what passes full scale is cut. The engine is **not changed** to copy Chromium, which loses the centre. The levels are those of the specification and are not scaled down, so quad and 5.1 sound the same with both.
+
+The engine goes by the number of channels only: 2.1 is mixed as 3.0 (the low frequency channel as the centre) and 4.0 as quad. Neither was measured.
