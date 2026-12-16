@@ -24,7 +24,7 @@ const EXCLUSIVE: &str = "exclusive:";
 const HAS_EXCLUSIVE: bool = cfg!(any(windows, target_os = "macos"));
 
 /// Samples with the generation they belong to
-type Chunk = (u64, Vec<f32>);
+type Chunk = (u64, Vec<f64>);
 
 /// The rate, channel count and sample format of a stream
 pub type Format = (u32, u16, SampleFormat);
@@ -58,7 +58,7 @@ pub struct Queue {
     chunks: Receiver<Chunk>,
     /// Raised to drop what is queued
     generation: Arc<AtomicU64>,
-    pending: VecDeque<f32>,
+    pending: VecDeque<f64>,
     current: u64,
 }
 
@@ -69,7 +69,7 @@ impl Queue {
     }
 
     /// Fills the buffer of a device, with silence where there are no samples
-    pub fn fill<T: SizedSample + FromSample<f32>>(&mut self, data: &mut [T]) {
+    pub fn fill<T: SizedSample + FromSample<f64>>(&mut self, data: &mut [T]) {
         let wanted = self.generation.load(Ordering::Acquire);
         if wanted != self.current {
             self.pending.clear();
@@ -142,7 +142,7 @@ fn takes(format: Format, channels: u16, bits: u16) -> bool {
 }
 
 /// ALSA has the back pair of 5.1 and 7.1 before the centre and the low frequency channel, a WAV after them
-fn to_alsa_order(samples: &mut [f32], channels: u16) {
+fn to_alsa_order(samples: &mut [f64], channels: u16) {
     if matches!(channels, 6 | 8) {
         samples.chunks_exact_mut(usize::from(channels)).for_each(|frame| frame[2..6].rotate_left(2));
     }
@@ -219,7 +219,8 @@ pub fn pick_format(supported: &[SampleFormat], bits: u16, held: bool) -> Option<
         _ if !held => [F32, I32, I24, I16],
         0..=16 => [I16, I24, I32, F32],
         17..=24 => [I24, I32, F32, I16],
-        _ => [F32, I32, I24, I16],
+        // `f32` holds 24 bits only, and a 32 bit integer device holds all of a float sample within full scale
+        _ => [I32, F32, I24, I16],
     };
     preferred.into_iter().find(|format| supported.contains(format) && (*format != I16 || bits <= 16))
 }
@@ -264,7 +265,7 @@ pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits:
     picked.ok_or_else(|| failed(format!("the device does not play a {bits} bit file of {channels} channels")))
 }
 
-fn build<T: SizedSample + FromSample<f32>>(
+fn build<T: SizedSample + FromSample<f64>>(
     device: &Device,
     config: StreamConfig,
     mut queue: Queue,
@@ -380,7 +381,7 @@ impl Sink for DeviceSink {
         Ok((sample_rate, channels))
     }
 
-    fn write(&mut self, mut samples: Vec<f32>) -> io::Result<()> {
+    fn write(&mut self, mut samples: Vec<f64>) -> io::Result<()> {
         let output = self.output.as_mut().ok_or_else(|| failed("the device is not open"))?;
         if cfg!(target_os = "linux") {
             to_alsa_order(&mut samples, output.format.1);
@@ -581,14 +582,14 @@ mod tests {
         use SampleFormat::{F32, I16, I24, I32};
         let all = [F32, I32, I24, I16];
         let held = |bits| pick_format(&all, bits, true);
-        assert_eq!((held(16), held(20), held(24), held(32)), (Some(I16), Some(I24), Some(I24), Some(F32)));
+        assert_eq!((held(16), held(20), held(24), held(32)), (Some(I16), Some(I24), Some(I24), Some(I32)));
         assert_eq!(pick_format(&[F32, I32], 16, true), Some(I32));
         assert_eq!(pick_format(&all, 16, false), Some(F32));
     }
 
     #[test]
     fn hands_the_samples_of_a_track_unchanged_to_a_format_of_its_depth() {
-        fn filled<T: SizedSample + FromSample<f32>>(samples: &[f32]) -> Vec<T> {
+        fn filled<T: SizedSample + FromSample<f64>>(samples: &[f64]) -> Vec<T> {
             let (chunks, queued) = sync_channel(1);
             let mut queue = Queue::new(queued, Arc::default());
             chunks.send((0, samples.to_vec())).unwrap();
@@ -597,9 +598,9 @@ mod tests {
             data
         }
         let short = [i16::MIN, -1, 0, 1, i16::MAX];
-        assert_eq!(filled::<i16>(&short.map(|value| f32::from(value) / 32768.0)), short);
+        assert_eq!(filled::<i16>(&short.map(|value| f64::from(value) / 32768.0)), short);
         let long = [-8_388_608, -1, 0, 1, 8_388_607];
-        let samples = long.map(|value| value as f32 / 8_388_608.0);
+        let samples = long.map(|value| f64::from(value) / 8_388_608.0);
         assert_eq!(filled::<cpal::I24>(&samples).iter().map(|sample| sample.inner()).collect::<Vec<_>>(), long);
     }
 
