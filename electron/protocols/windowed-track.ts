@@ -116,7 +116,9 @@ const probeLayout = async (path: string, codec: string | null, encoder: string[]
   const length = await probeAudio(path, codec);
   if (!length) return length;
   const { probedBy, ...frames } = length;
-  return raw && frames.channels <= 2 ? { probedBy, layout: { ...frames, bytesPerSample: raw.bytesPerSample, float: raw.float } } : false;
+  // more than two channels need their speakers in the header
+  const described = frames.channels <= 2 || frames.channelMask !== undefined;
+  return raw && described ? { probedBy, layout: { ...frames, bytesPerSample: raw.bytesPerSample, float: raw.float } } : false;
 };
 
 /**

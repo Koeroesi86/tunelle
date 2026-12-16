@@ -8,7 +8,7 @@ import { behindBytes, decodeLimitMs, idleStopMs, maxWindows, restAfterMs, window
 import { probeAudio } from './probe-audio';
 import { serveWindowed } from './serve-windowed';
 import { sourceSpeed } from './source-speed';
-import { wavHeader, type WavLayout } from './wav-header';
+import { wavHeader, wavSize, type WavLayout } from './wav-header';
 
 const temp = path.join(path.sep, 'temp');
 const cache = cacheFolder('whole-decodes');
@@ -178,10 +178,16 @@ describe('windowedTrack', () => {
     expect((await open('fast', 'WMA')).track).toBeUndefined();
   });
 
-  it('leaves a track of more than two channels to the whole decode', async () => {
+  it('leaves a track of more than two channels without a known layout to the whole decode', async () => {
     vi.mocked(probeAudio).mockResolvedValue({ ...layout, channels: 6 });
 
     expect((await open()).track).toBeUndefined();
+  });
+
+  it('decodes a track of a known layout of six channels in windows', async () => {
+    vi.mocked(probeAudio).mockResolvedValue({ ...layout, channels: 6, channelMask: 0x3f });
+
+    expect((await open()).track?.size).toBe(wavSize({ ...layout, channels: 6, channelMask: 0x3f }));
   });
 
   it.each([

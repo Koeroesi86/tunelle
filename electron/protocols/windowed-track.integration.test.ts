@@ -108,6 +108,19 @@ describe('windowedTrack with the real ffmpeg', () => {
     expect(fs.existsSync(cacheFolder('whole-decodes'))).toBe(false);
   });
 
+  it('writes the header and the samples of a whole decode for a 5.1 file', async () => {
+    const source = fixture('noise', 'flac-6ch-24-48000.flac');
+    const whole = path.join(temp, 'surround.wav');
+    execFileSync(ffmpegProgram(), ['-v', 'error', '-i', source, '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'pcm_s24le', whole]);
+    const expected = fs.readFileSync(whole);
+
+    const track = await open(source, 'FLAC', 24);
+    const served = await readAll(track.read(0, track.size - 1, new AbortController().signal));
+
+    expect(served.subarray(20, 60)).toEqual(expected.subarray(20, 60));
+    expect(served.subarray(68).equals(expected.subarray(expected.indexOf('data') + 8))).toBe(true);
+  });
+
   it('leaves a codec without an exact length to the whole decode', async () => {
     await expect(
       windowedTrack({ path: fixture('wma', '1-concert-a.wma'), codec: 'WMA', bitDepth: null }, new AbortController().signal)

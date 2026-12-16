@@ -52,8 +52,8 @@ const windowedDecode = async (track: z.infer<typeof trackSchema>) => {
   return file;
 };
 
-/** More than two channels, and the containers whose length ffprobe does not give exactly (docs/app/decoder-windowed.md) */
-const decodedWholeOnly = (file: string) => /-6ch-|^caf-alac-|^mka-/.test(file);
+/** The containers whose length ffprobe does not give exactly (docs/app/decoder-windowed.md) */
+const decodedWholeOnly = (file: string) => /^caf-alac-|^mka-/.test(file);
 
 describe('the samples of lossless files through the scan and the decoder', () => {
   let database: Database;

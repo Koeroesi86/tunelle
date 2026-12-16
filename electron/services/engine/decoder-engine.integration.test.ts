@@ -35,8 +35,8 @@ const trackSchema = z.object({ path: z.string(), codec: z.string(), bitDepth: z.
 type Track = z.infer<typeof trackSchema>;
 const signal = () => new AbortController().signal;
 
-/** More than two channels, and the containers whose length ffprobe does not give exactly (docs/app/decoder-windowed.md) */
-const decodedWholeOnly = (file: string) => /-6ch-|^caf-alac-|^mka-/.test(file);
+/** The containers whose length ffprobe does not give exactly (docs/app/decoder-windowed.md) */
+const decodedWholeOnly = (file: string) => /^caf-alac-|^mka-/.test(file);
 
 /** The frames of the fixture as the engine writes them: a sample is its value over 2^23, as the decoder gives 16 bit ones in 24 */
 const framesOf = (fixture: NoiseFixture) => {
