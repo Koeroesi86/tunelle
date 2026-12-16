@@ -63,7 +63,7 @@ cpal opens WASAPI in shared mode only, so this path is the engine's own, with th
 
 To check on hardware: the two entries, a second app while a track plays and is paused, the rate and bit depth of the device for 44.1 and 96 kHz files, pause and seek (no stale or missing audio), a USB DAC that only takes 24 bit, unplugging, and on macOS a hogged device that was the system default.
 
-Not handled: drivers that take 16 bit only as a plain `WAVEFORMATEX`, and more than two channels.
+Not handled: drivers that take 16 bit only as a plain `WAVEFORMATEX`.
 
 ## Rate switching through the sound server
 
