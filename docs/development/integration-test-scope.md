@@ -18,3 +18,9 @@ The `integration` project loads `electron/test-utility-process.ts` as its setup 
 Coverage: `npm run test:coverage` does not run this project, so a line that only an integration test reaches counts as not covered. Counting it was tried (the first version of #388 moved all 66 files here and added `--project integration`) and dropped: the number then says nothing about the unit tests, and a mocked unit test is the one that fails in a few milliseconds.
 
 `sliced-loudness.integration.test.ts` (in `electron/protocols/`) measures a 13 minute WAV in pieces with `measureSliced`, on a real file that a stub of `fetch` serves in ranges, and checks that the level is the one of the whole file. It replaced the end to end test of a 50 minute file, which waited for a hidden window to decode it. The stub is set in the test, not in `beforeAll`: the project restores the globals before each test (**symptom:** every read was `unreadable` and the stub was never called). The software rendering tests and the restart of the library are gone from `e2e/` too: `gpu-acceleration.test.ts`, the reducer and the theme provider cover the first, `collections.spec.ts` restarts the whole app and `library-sync.integration.test.ts` covers the stored library.
+
+## Removing the temporary folder on Windows
+
+Symptom: every test passes and the file fails in `afterAll` with `EPERM, Permission denied` on its folder of `%TEMP%`, seen once in `stream-decode.integration.test.ts` ([a run on 2026-12-16](https://github.com/Koeroesi86/tunelle/actions/runs/49762832151)).
+
+Cause (not reproduced): Windows does not remove what is still open, most likely by an ffmpeg that has not exited yet. So the cleanups of `electron/protocols/` pass `maxRetries: 10, retryDelay: 100` to `rmSync`; a new one does the same.

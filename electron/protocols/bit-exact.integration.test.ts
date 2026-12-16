@@ -70,7 +70,7 @@ describe('the samples of lossless files through the scan and the decoder', () =>
   afterAll(() => {
     expectNoFallbacks();
     global._database = undefined;
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it.each(noiseFixtures)('keeps every sample of $file', async (fixture) => {

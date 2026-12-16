@@ -59,7 +59,7 @@ describe.skipIf(process.platform === 'win32')('the decode with a binary of the u
   // the ffmpeg of a Flatpak runtime is a third decoder, which this test does not mean (the stubs end with each test)
   beforeEach(() => vi.stubEnv('FLATPAK_ID', ''));
 
-  afterAll(() => fs.rmSync(temp, { recursive: true, force: true }));
+  afterAll(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('decodes the same samples with a copy of the bundled build as the first binary', async () => {
     vi.stubEnv('TUNELLE_FFMPEG', same);

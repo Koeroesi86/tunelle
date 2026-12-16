@@ -51,7 +51,7 @@ describe('windowedTrack with the real ffmpeg', () => {
     vi.resetModules();
     ({ windowedTrack } = await import('./windowed-track'));
   });
-  afterAll(() => fs.rmSync(temp, { recursive: true, force: true }));
+  afterAll(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   // one row for each codec of `progressiveCodecs`, and the containers and depths that differ in how they are sought
   it.each([

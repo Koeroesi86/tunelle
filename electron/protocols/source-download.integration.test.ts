@@ -31,7 +31,7 @@ describe('downloadSource from a real server', () => {
     vi.useRealTimers();
     server.closeAllConnections();
     server.close();
-    fs.rmSync(temp.folder, { recursive: true, force: true });
+    fs.rmSync(temp.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('ends the request of a server that goes silent midway, and keeps no file', async () => {

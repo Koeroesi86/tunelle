@@ -93,7 +93,7 @@ describe('the streaming decode of radio stations and server tracks', () => {
 
   afterAll(() => {
     station.close();
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it.each([
