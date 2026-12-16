@@ -2,6 +2,8 @@
 //! A file gets `f32` little endian, interleaved, so a test can compare it with the file that was decoded.
 //! See docs/app/native-engine.md.
 mod convert;
+#[cfg(any(feature = "device", test))]
+mod dither;
 #[cfg(feature = "device")]
 mod device;
 #[cfg(all(feature = "device", target_os = "macos"))]
