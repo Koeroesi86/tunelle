@@ -35,7 +35,7 @@ That is why the page connects a station late. Measured the same day with the sta
 | 5 s | none | 5.0 s |
 | 4 s | about 1 s of silence | 5.1 s |
 
-Under 5 s the station is still held back (`atLiveEdge` hands out nothing before 4 s are held, or after 5 s) when the track ends. 6 s leaves a second to spare for the connection; a plain load of a station is about 4 s behind. If the station does not connect, the track ends as it would and the page loads it. The sound was not listened to; one run for each lead; the script was not kept (the numbers above are all it gave).
+Under 5 s the station is still held back (`atLiveEdge` hands out nothing before what it starts with is held, 4 s when measured, or after 5 s) when the track ends. 6 s leaves a second to spare for the connection; a plain load of a station is about 4 s behind. If the station does not connect, the track ends as it would and the page loads it. The sound was not listened to; one run for each lead; the script was not kept (the numbers above are all it gave).
 
 **The end.** With nothing queued, `ended` is sent only once the samples already handed to the device had time to be heard (`tail.rs`: the queue, the chunk the stream holds and 200 ms). Sent with the last render, the page paused the output and about 0.1 s or more of the track was never played. The engine does not block meanwhile: a `load` or `stop` drops the `ended`, a `pause` holds it until `play`, and a `seek` plays on. The file output has no tail, so no test on it shows this; check it by ear on a device.
 

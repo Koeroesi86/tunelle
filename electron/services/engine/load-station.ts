@@ -11,7 +11,7 @@ const serveStation = (engine: Engine, uuid: string, audio: Readable, signal: Abo
     audio.destroy();
     return false;
   }
-  const chunks = atLiveEdge(audio);
+  const chunks = atLiveEdge(audio, uuid);
   serveBytes(engine, uuid, { read: () => chunks }, signal, next);
   // after the listener of `serveBytes`, so the read knows that it was ended
   signal.addEventListener('abort', () => audio.destroy(), { once: true });

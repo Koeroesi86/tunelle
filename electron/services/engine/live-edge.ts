@@ -8,8 +8,10 @@ const headerLimit = 64 * 1024;
 const settleWindow = 500;
 const settledSeconds = 1;
 const settleLimit = 5000;
-/** The seconds a station is started and caught up with, as some send in lumps over a second late */
-const reserve = 4;
+/** The seconds a station is started and caught up with, and those for one that ran dry, as some send in lumps over a second late */
+const reserve = 1;
+const lumpyReserve = 4;
+const lumpy = new Set<string>();
 
 interface Layout {
   byteRate: number;
@@ -31,7 +33,10 @@ const layoutOf = (bytes: Buffer, at = 12, format?: Omit<Layout, 'start'>): Layou
 };
 
 /** What has arrived and was not read; once the header is known, its samples are kept near the newest ones */
-const createBacklog = (released: () => void) => {
+const createBacklog = (station: string, released: () => void) => {
+  const kept = () => (lumpy.has(station) ? lumpyReserve : reserve);
+  // when the samples run out, if they are played as they are handed on
+  let dryAt = Infinity;
   let chunks: Buffer[] = [];
   let length = 0;
   let layout: Layout | undefined;
@@ -52,7 +57,8 @@ const createBacklog = (released: () => void) => {
   const trim = ({ byteRate, frameSize }: Layout, lag = maxLiveLag) => {
     if (length <= lag * byteRate) return;
 
-    const dropped = Math.floor((length - reserve * byteRate) / frameSize) * frameSize;
+    const dropped = Math.floor((length - kept() * byteRate) / frameSize) * frameSize;
+    dryAt -= (dropped / byteRate) * 1000;
     const rest = Buffer.concat(chunks).subarray(dropped);
     chunks = [rest];
     length = rest.length;
@@ -61,18 +67,32 @@ const createBacklog = (released: () => void) => {
   const release = () => {
     clearTimeout(settling);
     holding = false;
-    if (layout) trim(layout, reserve);
+    if (layout) {
+      trim(layout, kept());
+      dryAt = Date.now() + (length / layout.byteRate) * 1000;
+    }
     released();
   };
 
   const settle = (waited: number) => {
     const seen = arrived;
     settling = setTimeout(() => {
-      const early = layout && (arrived - seen > settledSeconds * layout.byteRate || length < reserve * layout.byteRate);
+      const early = layout && (arrived - seen > settledSeconds * layout.byteRate || length < kept() * layout.byteRate);
       if (early && waited + settleWindow < settleLimit) return settle(waited + settleWindow);
 
       release();
     }, settleWindow);
+  };
+
+  // the first time it runs dry, the station is held again until the longer reserve is there
+  const watch = ({ byteRate }: Layout, size: number) => {
+    const late = Date.now() > dryAt;
+    dryAt = Math.max(dryAt, Date.now()) + (size / byteRate) * 1000;
+    if (!late || lumpy.has(station)) return;
+
+    lumpy.add(station);
+    holding = true;
+    settle(0);
   };
 
   // the header stands apart from the samples, so it is never dropped
@@ -96,7 +116,10 @@ const createBacklog = (released: () => void) => {
     if (head) return readHead(Buffer.concat([head, chunk]));
 
     append(chunk);
-    if (layout) trim(layout);
+    if (!layout) return;
+
+    if (!holding) watch(layout, chunk.length);
+    trim(layout);
   };
 
   return {
@@ -127,11 +150,11 @@ const createBacklog = (released: () => void) => {
  * The bytes of a station that is read as it arrives, so that its connection does not hold old audio back:
  * what the reader is too far behind on is dropped. See docs/app/native-engine.md
  */
-export const atLiveEdge = (audio: Readable): AsyncGenerator<Buffer> => {
+export const atLiveEdge = (audio: Readable, station: string): AsyncGenerator<Buffer> => {
   let over = false;
   let failure: Error | undefined;
   let wake: (() => void) | undefined;
-  const backlog = createBacklog(() => wake?.());
+  const backlog = createBacklog(station, () => wake?.());
 
   audio.on('data', (chunk: Buffer) => {
     backlog.push(chunk);
