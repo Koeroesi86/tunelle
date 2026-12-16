@@ -141,6 +141,13 @@ fn takes(format: Format, channels: u16, bits: u16) -> bool {
     format.1 >= channels.min(2) && (format.2 != SampleFormat::I16 || bits <= 16)
 }
 
+/// ALSA has the back pair of 5.1 and 7.1 before the centre and the low frequency channel, a WAV after them
+fn to_alsa_order(samples: &mut [f32], channels: u16) {
+    if matches!(channels, 6 | 8) {
+        samples.chunks_exact_mut(usize::from(channels)).for_each(|frame| frame[2..6].rotate_left(2));
+    }
+}
+
 /// The properties of the next stream: those of the user, and with a `rate` the one that makes PipeWire run at it
 fn pulse_props(user: Option<OsString>, rate: Option<u32>) -> Option<OsString> {
     let Some(rate) = rate else { return user };
@@ -239,9 +246,10 @@ pub struct Range {
 }
 
 /// The rate, channel count and sample format to open for a file: its own where the device has them, else the rate of the device
-/// (as Chromium does) or the nearest one, and two channels
-pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16, held: bool) -> io::Result<Format> {
-    let picked = [channels.min(2), 2].into_iter().find_map(|channels| {
+/// (as Chromium does) or the nearest one, and two channels. `surround` says that the counts of the ranges are those of the speakers
+pub fn pick(ranges: &[Range], default_rate: u32, rate: u32, channels: u16, bits: u16, held: bool, surround: bool) -> io::Result<Format> {
+    let own = (surround && matches!(channels, 4 | 6 | 8)).then_some(channels);
+    let picked = own.into_iter().chain([channels.min(2), 2]).find_map(|channels| {
         let fitting: Vec<&Range> = ranges.iter().filter(|range| range.channels == channels).collect();
         let mut rates = vec![rate, default_rate];
         let mut nearest: Vec<u32> = fitting.iter().map(|range| rate.clamp(range.min, range.max)).collect();
@@ -312,7 +320,8 @@ impl Backend for Shared {
         });
         let ranges = remembered(asked, &self.seen)?;
         let default_rate = self.device.default_output_config().map_or(rate, |config| config.sample_rate());
-        pick(&ranges, default_rate, rate, channels, bits, self.held)
+        // a sound server of Linux takes any count, whatever it plays to
+        pick(&ranges, default_rate, rate, channels, bits, self.held, self.held || !cfg!(target_os = "linux"))
     }
 
     fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
@@ -336,6 +345,8 @@ impl Sink for DeviceSink {
     /// track is brought to the rate of the stream. A device held for the engine, or a rate that is matched, opens at the rate of the file.
     fn follow(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
         let kept = self.output.as_ref().map(|output| output.format).filter(|format| !self.held && !self.match_rate && !self.lost.raised() && takes(*format, channels, bits));
+        // with more than two channels on either side, only the count the device would be opened with goes on
+        let kept = kept.filter(|format| format.1.max(channels) <= 2 || self.backend.format(sample_rate, channels, bits).is_ok_and(|wanted| wanted.1 == format.1));
         match kept {
             Some((rate, channels, _)) => Ok((rate, channels)),
             None => self.open(sample_rate, channels, bits),
@@ -369,8 +380,11 @@ impl Sink for DeviceSink {
         Ok((sample_rate, channels))
     }
 
-    fn write(&mut self, samples: Vec<f32>) -> io::Result<()> {
+    fn write(&mut self, mut samples: Vec<f32>) -> io::Result<()> {
         let output = self.output.as_mut().ok_or_else(|| failed("the device is not open"))?;
+        if cfg!(target_os = "linux") {
+            to_alsa_order(&mut samples, output.format.1);
+        }
         output.longest = output.longest.max(samples.len());
         let mut chunk = (self.generation.load(Ordering::Acquire), samples);
         // the callback of a lost device takes nothing more, so a full queue is not waited for without looking
@@ -523,6 +537,31 @@ mod tests {
     }
 
     #[test]
+    fn plays_the_channels_of_a_file_only_where_the_device_has_them() {
+        let ranges = [2, 6].map(|channels| Range { channels, min: 48000, max: 48000, format: SampleFormat::I32 });
+        let picked = |ranges: &[Range], channels, surround| pick(ranges, 48000, 48000, channels, 24, false, surround).unwrap().1;
+        assert_eq!(picked(&ranges, 6, true), 6);
+        assert_eq!(picked(&ranges, 6, false), 2);
+        assert_eq!(picked(&ranges, 8, true), 2);
+        assert_eq!(picked(&ranges[..1], 6, true), 2);
+    }
+
+    #[test]
+    fn opens_again_after_a_surround_track_for_one_with_fewer_channels() {
+        let mut sink = sink_playing((48000, 6, SampleFormat::F32), false, false);
+        assert_eq!(sink.follow(48000, 6, 24).unwrap(), (48000, 6));
+        assert_eq!(sink.follow(48000, 2, 24).unwrap(), (48000, 2));
+        sink.output = None;
+    }
+
+    #[test]
+    fn puts_the_back_pair_before_the_centre_for_alsa() {
+        let mut frames = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+        to_alsa_order(&mut frames[..6], 6);
+        assert_eq!(frames, [0.0, 1.0, 4.0, 5.0, 2.0, 3.0, 6.0, 7.0]);
+    }
+
+    #[test]
     fn holds_the_exclusive_entries_and_the_hw_devices() {
         assert!(is_held(Some("exclusive:wasapi:x")) && is_held(Some("alsa:hw:CARD=3,DEV=0")));
         assert!(!is_held(None) && !is_held(Some("alsa:default")) && !is_held(Some("alsa:plughw:CARD=3,DEV=0")));
@@ -587,12 +626,12 @@ mod tests {
     #[test]
     fn keeps_the_rate_of_the_file_where_the_device_has_it() {
         let ranges = [44100, 48000].map(|rate| Range { channels: 2, min: rate, max: rate, format: SampleFormat::I32 });
-        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24, false).map(|(rate, channels, _)| (rate, channels)).ok();
+        let picked = |rate, channels| pick(&ranges, 48000, rate, channels, 24, false, false).map(|(rate, channels, _)| (rate, channels)).ok();
         assert_eq!(picked(44100, 2), Some((44100, 2)));
         assert_eq!(picked(96000, 6), Some((48000, 2)));
         assert_eq!(picked(22050, 1), Some((48000, 2)));
-        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24, false).map(|(rate, ..)| rate).ok(), Some(44100));
-        assert!(pick(&[], 48000, 44100, 2, 16, false).is_err());
+        assert_eq!(pick(&ranges[..1], 48000, 96000, 2, 24, false, false).map(|(rate, ..)| rate).ok(), Some(44100));
+        assert!(pick(&[], 48000, 44100, 2, 16, false, false).is_err());
     }
 
     #[test]

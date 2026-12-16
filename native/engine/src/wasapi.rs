@@ -80,8 +80,14 @@ fn description(wave: Wave, rate: u32, channels: u16) -> WAVEFORMATEXTENSIBLE {
             cbSize: (size_of::<WAVEFORMATEXTENSIBLE>() - size_of::<WAVEFORMATEX>()) as u16,
         },
         Samples: WAVEFORMATEXTENSIBLE_0 { wValidBitsPerSample: wave.valid_bits() },
-        // front centre for one channel, front left and right for two
-        dwChannelMask: if channels == 1 { 0x4 } else { 0x3 },
+        // the speakers of one channel (front centre), quad, 5.1 and 7.1, else front left and right
+        dwChannelMask: match channels {
+            1 => 0x4,
+            4 => 0x33,
+            6 => 0x3F,
+            8 => 0x63F,
+            _ => 0x3,
+        },
         SubFormat: if wave == Wave::F32 { KSDATAFORMAT_SUBTYPE_IEEE_FLOAT } else { KSDATAFORMAT_SUBTYPE_PCM },
     }
 }
@@ -113,7 +119,7 @@ impl Exclusive {
         let client = activate(&self.id)?;
         let default_rate = mix_rate(&client)?;
         let mut ranges = Vec::new();
-        let mut counts = vec![channels.min(2), 2];
+        let mut counts = vec![channels, channels.min(2), 2];
         counts.dedup();
         let asked = counts.iter().flat_map(|&channels| rates(rate, default_rate).into_iter().map(move |rate| (channels, rate)));
         for ((channels, rate), wave) in asked.flat_map(|asked| Wave::ALL.map(|wave| (asked, wave))) {
@@ -128,7 +134,7 @@ impl Exclusive {
 impl Backend for Exclusive {
     fn format(&self, rate: u32, channels: u16, bits: u16) -> io::Result<Format> {
         let (ranges, default_rate) = self.ranges(rate, channels).map_err(readable)?;
-        pick(&ranges, default_rate, rate, channels, bits, true)
+        pick(&ranges, default_rate, rate, channels, bits, true, true)
     }
 
     fn start(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
@@ -356,6 +362,11 @@ mod tests {
         assert_eq!(shape(Wave::I16, 48_000, 1).6, 0x4);
         assert_eq!(shape(Wave::I16, 48_000, 2).6, 0x3);
         assert_eq!(shape(Wave::I16, 48_000, 1).2, 2);
+    }
+
+    #[test]
+    fn names_the_speakers_of_quad_5_1_and_7_1() {
+        assert_eq!([4, 6, 8].map(|channels| shape(Wave::I16, 48_000, channels).6), [0x33, 0x3F, 0x63F]);
     }
 
     #[test]
