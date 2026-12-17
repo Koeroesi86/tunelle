@@ -50,7 +50,7 @@ interface EngineAudioComponentProps {
 const maxSkippedFiles = 10;
 
 /** A station is queued only this many seconds before the end of the track: it holds what it has received while it waits, and plays that from its start. See docs/app/native-engine-gapless.md */
-const stationLead = 6;
+const stationLead = 4;
 
 const flat: number[] = [];
 

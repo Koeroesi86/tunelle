@@ -15,6 +15,7 @@
   "include": [
     "scripts/**/*.ts",
     "scripts/**/*.js",
+    "shared/types/global.d.ts",
     ".github/workflows/*.test.ts",
     "packaging/**/*.test.ts"
   ]
