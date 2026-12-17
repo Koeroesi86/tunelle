@@ -319,11 +319,29 @@ fn run(mut sink: Box<dyn Sink>, realtime: bool) {
     }
 }
 
+/// `--restore-format <uid> <json of the format>`: puts the format that an engine that died had changed back, and ends
+#[cfg(all(feature = "device", target_os = "macos"))]
+fn restore_format(uid: Option<&String>, format: Option<&String>) {
+    let parsed = format.map(|format| serde_json::from_str::<protocol::DeviceFormat>(format));
+    let (Some(uid), Some(Ok(format))) = (uid, parsed) else {
+        eprintln!("usage: tunelle-engine --restore-format <uid> <json of the format>");
+        std::process::exit(2);
+    };
+    if let Err(problem) = hog::restore_format(uid, &format) {
+        eprintln!("cannot restore the format of the device: {problem}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let realtime = args.iter().any(|arg| arg == "--realtime");
     if args.iter().any(|arg| arg == "--list-devices") {
         return sink::list_devices();
+    }
+    #[cfg(all(feature = "device", target_os = "macos"))]
+    if let Some(at) = args.iter().position(|arg| arg == "--restore-format") {
+        return restore_format(args.get(at + 1), args.get(at + 2));
     }
     let Some(target) = args.iter().position(|arg| arg == "--output").and_then(|at| args.get(at + 1)) else {
         eprintln!("usage: tunelle-engine --output file:<path>|device|device:<id> [--realtime] | --list-devices");

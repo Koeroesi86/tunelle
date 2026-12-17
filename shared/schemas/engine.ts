@@ -68,6 +68,24 @@ const engineNotices = [
   z.object({ event: z.literal('spectrum'), bins: z.array(z.number().int().min(0).max(255)) }),
 ] as const;
 
+/** The physical format of a device, as the engine reads it from the system */
+const deviceFormatSchema = z.object({
+  sampleRate: z.number(),
+  formatId: z.number().int(),
+  formatFlags: z.number().int(),
+  bytesPerPacket: z.number().int(),
+  framesPerPacket: z.number().int(),
+  bytesPerFrame: z.number().int(),
+  channels: z.number().int(),
+  bits: z.number().int(),
+});
+
+/** What the main process keeps for itself: the format a device had before the engine changed it, and that it has it again. See docs/app/native-engine-device.md */
+export const engineDeviceFormatSchema = z.discriminatedUnion('event', [
+  z.object({ event: z.literal('deviceFormat'), device: z.string(), format: deviceFormatSchema }),
+  z.object({ event: z.literal('deviceRestored') }),
+]);
+
 export const engineEventSchema = z.discriminatedUnion('event', [
   ...engineNotices,
   z.object({ event: z.literal('need'), id: z.number(), offset: z.number(), bytes: z.number() }),

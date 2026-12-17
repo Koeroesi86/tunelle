@@ -2,7 +2,8 @@ import { spawn } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { createInterface } from 'readline';
-import { engineCommandSchema, engineDataSchema, engineEventSchema } from '@shared/schemas/engine';
+import type { z } from 'zod';
+import { engineCommandSchema, engineDataSchema, engineDeviceFormatSchema, engineEventSchema } from '@shared/schemas/engine';
 import type { EngineCommand, EngineEvent } from '@shared/schemas/engine';
 import { logError } from '../../utils/log-error';
 
@@ -38,6 +39,13 @@ const parseEvent = (line: string): EngineEvent | undefined => {
   return parsed.data;
 };
 
+/** Writes the format that a device had back, with a short run of the engine, for one that ended before it did. See docs/app/native-engine-device.md */
+const restoreDeviceFormat = (device: string, format: unknown) => {
+  const restorer = spawn(enginePath(), ['--restore-format', device, JSON.stringify(format)], { stdio: ['ignore', 'ignore', 'pipe'] });
+  restorer.stderr.on('data', (data: Buffer) => logError(new Error(`engine: ${data.toString().trim()}`)));
+  restorer.on('error', logError);
+};
+
 /** Where the engine is: `TUNELLE_ENGINE` in the tests and in development, the resources of the package otherwise. See docs/app/native-engine.md */
 const enginePath = () =>
   process.env.TUNELLE_ENGINE ?? join(process.resourcesPath, 'engine', process.platform === 'win32' ? 'tunelle-engine.exe' : 'tunelle-engine');
@@ -53,7 +61,15 @@ export const startEngine = (): Engine => {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
+  // the format the device had before the engine changed it, until the engine says that it has put it back
+  let changed: Extract<z.infer<typeof engineDeviceFormatSchema>, { event: 'deviceFormat' }> | undefined;
+
   createInterface({ input: child.stdout }).on('line', (line) => {
+    const kept = engineDeviceFormatSchema.safeParse(readJson(line));
+    if (kept.success) {
+      changed = kept.data.event === 'deviceFormat' ? kept.data : undefined;
+      return;
+    }
     const event = parseEvent(line);
     if (event) listeners.forEach((listener) => listener(event));
   });
@@ -61,7 +77,10 @@ export const startEngine = (): Engine => {
   child.stdin.on('error', logError);
 
   const exited = new Promise<number | null>((resolve) => {
-    child.once('exit', (code) => resolve(code));
+    child.once('exit', (code) => {
+      if (changed) restoreDeviceFormat(changed.device, changed.format);
+      resolve(code);
+    });
     child.once('error', (error) => {
       logError(error);
       resolve(null);
