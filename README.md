@@ -98,6 +98,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The page and the native audio engine](docs/app/native-engine-page.md)
 - [Listening to the native audio engine, and losing its device](docs/app/native-engine-listening.md)
 - [Gapless playback of the native audio engine](docs/app/native-engine-gapless.md)
+- [The native audio engine in the Flatpak](docs/app/native-engine-flatpak.md)
 - [Multichannel output of the native audio engine](docs/app/native-engine-multichannel.md)
 - [The native engine against Chromium](docs/app/native-engine-chromium.md)
 - [Radio in the native audio engine](docs/app/native-engine-radio.md)
