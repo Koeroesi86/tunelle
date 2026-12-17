@@ -21,3 +21,13 @@ Symptom if it is checked again: the engine keeps playing after the device is gon
 - A Bluetooth sink, and the engine on a device that PipeWire is using at the time.
 - A USB DAC pulled out of an ALSA `hw:` device while a track plays (the `deviceLost` path).
 - A soak run on a real device: the one on a null sink is in [the soak run](../development/soak-run.md#the-native-engine), and has no hardware underruns.
+
+## A saved device across the two players
+
+Checked on 2026-12-17 against [#875](https://github.com/Koeroesi86/tunelle/issues/875) on the same laptop, from the code and the lists, not by running the app with two players.
+
+- Listing a plugged in device is met in code: the settings ask for `devices` when shown and every 2 s (`OutputDevice.tsx`), and the engine enumerates with cpal on each call (`list()` in `device.rs`). No USB device was plugged in while they were open.
+- Keeping the choice when the player changes is not met on Linux. The saved `{id, label}` stays, but `resolveOutputId` finds it by id, then by label, and neither agrees: the engine lists ALSA names (`HD-Audio Generic, ALC298 Analog`, `HD Pro Webcam C920`, ids `alsa:...`), Chromium the sinks of the sound server (`Ryzen HD Audio Controller Speaker`, `soundcore Motion 300`, opaque ids). A device chosen with one player shows as missing with the other and plays on the default.
+- Several ALSA entries carry one label (`front`, `surround21` to `surround71` of one card), so a label match takes the first of them.
+
+A fix lists the sinks of the sound server in the engine, with their description as the label as Chromium does, and keeps the `alsa:` entries beside them. It needs a PulseAudio or PipeWire binding that cpal does not give, so it is its own change. macOS and Windows were not compared.
