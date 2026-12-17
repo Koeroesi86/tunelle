@@ -18,7 +18,7 @@ It opens again after 200 ms, so that the end of the last track is heard, and tha
 - the rate is matched (bit-perfect on Linux), for the same reason;
 - the stream is of 16 bit integers and the file has more bits, or the stream has fewer channels than the file (up to two).
 
-A queued track whose header has not arrived when the current one ends starts when it does, and takes the same way. A station is queued behind a track only in the last 6 s of it, while it plays (`stationLead` and `stationDue` in `EngineAudioComponent.tsx`; a pause or a seek back takes it out again), as one queued earlier plays from far behind the live edge (below). Nothing is queued behind a station, which never ends: the track after it is a `load`, not a join.
+A queued track whose header has not arrived when the current one ends starts when it does, and takes the same way. A station is queued behind a track only in the last 4 s of it, while it plays (`stationLead` and `stationDue` in `EngineAudioComponent.tsx`; a pause or a seek back takes it out again), as one queued earlier plays from far behind the live edge (below). Nothing is queued behind a station, which never ends: the track after it is a `load`, not a join.
 
 ### A station queued behind a track
 
@@ -27,7 +27,7 @@ Measured 2026-12-15 with the real `serveBytes` and `atLiveEdge`, the same null s
 - The join has no gap (none that 10 ms windows show), and the station starts from its first second, not from the live edge. Behind a 12 s track it was heard 11.6 s behind, behind a 30 s one 29.6 s behind for the first 4 s.
 - Then the engine reaches what `atLiveEdge` trimmed and jumps ahead, but still plays 9.5 to 10.5 s behind: the 8 s that may be held and the read ahead of the engine come together. So "up to 8 s" was too little, and the delay at the join grows with the length of the track.
 
-That is why the page connects a station late. Measured the same day with the station queued N s before the end of a 12 s track (the connection starts then, so it is N s behind at the join):
+That is why the page connects a station late. Measured the same day with the station queued N s before the end of a 12 s track (the connection starts then, so it is N s behind at the join), when a station started with 4 s held:
 
 | Lead | Gap at the join | Station behind the live edge |
 | --- | --- | --- |
@@ -35,7 +35,17 @@ That is why the page connects a station late. Measured the same day with the sta
 | 5 s | none | 5.0 s |
 | 4 s | about 1 s of silence | 5.1 s |
 
-Under 5 s the station is still held back (`atLiveEdge` hands out nothing before what it starts with is held, 4 s when measured, or after 5 s) when the track ends. 6 s leaves a second to spare for the connection; a plain load of a station is about 4 s behind. If the station does not connect, the track ends as it would and the page loads it. The sound was not listened to; one run for each lead; the script was not kept (the numbers above are all it gave).
+Since a station starts with 1 s held ([native-engine.md](native-engine.md)), `npx tsx scripts/engine/station-join.ts [lead ...]` repeats it (Linux, `pactl`, `cargo`; the real `serveBytes`, `atLiveEdge` and engine on a null sink that `parec` records, a track of 2000 Hz and a simulated station that is sent in real time). The page queues on the `position` events, and the engine reports a position ahead of what is heard, so the leads are those of the page. On 2026-12-17, one run for each, gaps in 10 ms windows, the delay from the wall clock of the connection to the first mark of the station:
+
+| Lead | Gap at the join | Station behind the live edge |
+| --- | --- | --- |
+| 6 s (before) | none | 5.6 s |
+| 4 s (used) | none | 3.6 s |
+| 3 s | none | 2.5 s |
+| 2 s | none | 1.5 s |
+| 1 s | none | 0.9 s |
+
+The simulated station connects at once. The real one needs its HTTP request and ffmpeg: on a live MP3 into ffmpeg the first byte of the WAV came after 1.03 s (three runs, a source that is itself sent in real time). With that and the 1 s held, 2 s was about the least that did not gap, so the page uses 4 s for 1.5 to 2 s to spare, and a station is about 2 s nearer to live than with 6 s. A station that ran dry holds 4 s again (`lumpy` in `live-edge.ts`), so for it 4 s is the lead of the old table: about 1 s of silence at the join is expected, and was not measured with this script. A first run of the script once heard no station at all (lead 6) and was run again; the cause was not looked for. The sound was not listened to. If the station does not connect, the track ends as it would and the page loads it.
 
 **The end.** With nothing queued, `ended` is sent only once the samples already handed to the device had time to be heard (`tail.rs`: the queue, the chunk the stream holds and 200 ms). Sent with the last render, the page paused the output and about 0.1 s or more of the track was never played. The engine does not block meanwhile: a `load` or `stop` drops the `ended`, a `pause` holds it until `play`, and a `seek` plays on. The file output has no tail, so no test on it shows this; check it by ear on a device.
 
