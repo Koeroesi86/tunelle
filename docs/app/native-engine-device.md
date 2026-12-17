@@ -55,7 +55,7 @@ The engine writes its process id to `kAudioDevicePropertyHogMode` before cpal bu
 
 cpal 0.18.2 sets the rate of an output device itself when it builds a stream: it first tries to set the physical format to the sample format of the stream (`f32`), and else only `kAudioDevicePropertyNominalSampleRate`. So this happens while the device is held. An integer DAC has no `f32` physical format, so cpal leaves the depth as it is. After the stream is built, `hog.rs` therefore sets `kAudioStreamPropertyPhysicalFormat` of the first output stream to the [depth of the track](#bit-depth-of-a-held-device) (`physical.rs` chooses, among mixable linear PCM formats with the channel count the stream has) and waits up to 2 s until the device reports it. The stream of cpal stays `f32`. The format the device had before the first stream is written back when the device is let go; a killed engine leaves it as it was set.
 
-The format of before is written back when the device is released, which includes quitting or force quitting the app, as the engine then sees its stdin close. An engine that crashes or is killed does not write it back: the system lets go of the device, but it stays at the rate and bit depth of the last track until Audio MIDI Setup or another app changes them.
+The format of before is written back when the device is released, which includes quitting or force quitting the app, as the engine then sees its stdin close. An engine that crashes or is killed can not do it, so the main process gives it back: see [the format of a device after a crash](native-engine-restore-format.md).
 
 ### Windows: WASAPI exclusive mode (`wasapi.rs`)
 

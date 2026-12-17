@@ -2,6 +2,7 @@
 //! The system also lets go of it when the process ends. The device runs at the depth of the track. See docs/app/native-engine-device.md.
 use crate::device::{failed, Backend, Format, Lost, Playing, Queue, Shared};
 use crate::physical::{choose, Physical};
+use crate::protocol::{DeviceFormat, Event};
 use cpal::SampleFormat;
 use objc2_core_audio::{
     kAudioDevicePropertyHogMode, kAudioDevicePropertyStreams, kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain,
@@ -89,6 +90,38 @@ fn depth_of(format: &AudioStreamBasicDescription) -> Option<SampleFormat> {
         (false, 16) => Some(SampleFormat::I16),
         _ => None,
     }
+}
+
+fn described(format: &AudioStreamBasicDescription) -> DeviceFormat {
+    DeviceFormat {
+        sample_rate: format.mSampleRate,
+        format_id: format.mFormatID,
+        format_flags: format.mFormatFlags,
+        bytes_per_packet: format.mBytesPerPacket,
+        frames_per_packet: format.mFramesPerPacket,
+        bytes_per_frame: format.mBytesPerFrame,
+        channels: format.mChannelsPerFrame,
+        bits: format.mBitsPerChannel,
+    }
+}
+
+fn from_described(format: &DeviceFormat) -> AudioStreamBasicDescription {
+    AudioStreamBasicDescription {
+        mSampleRate: format.sample_rate,
+        mFormatID: format.format_id,
+        mFormatFlags: format.format_flags,
+        mBytesPerPacket: format.bytes_per_packet,
+        mFramesPerPacket: format.frames_per_packet,
+        mBytesPerFrame: format.bytes_per_frame,
+        mChannelsPerFrame: format.channels,
+        mBitsPerChannel: format.bits,
+        mReserved: 0,
+    }
+}
+
+/// Writes a format that the host kept back to a device, for an engine that ended without doing it. See docs/app/native-engine-device.md
+pub fn restore_format(uid: &str, format: &DeviceFormat) -> io::Result<()> {
+    Hardware::of(device_of(uid)?)?.set(from_described(format))
 }
 
 /// The first output stream of a device, whose physical format is what the hardware runs at
@@ -195,6 +228,7 @@ impl Hog {
 /// A device that is held from its first stream until this is dropped, which gives it back its format
 pub struct Hogged {
     shared: Shared,
+    uid: String,
     hog: Hog,
     hardware: Hardware,
     /// The physical format before the first stream, which changes it
@@ -207,19 +241,24 @@ impl Hogged {
     pub fn new(shared: Shared, id: &str) -> io::Result<Self> {
         let uid = id.split_once(':').map_or(id, |(_, uid)| uid);
         let device = device_of(uid)?;
-        Ok(Hogged { shared, hog: Hog(device), hardware: Hardware::of(device)?, original: Cell::new(None), bits: Cell::new(0) })
+        Ok(Hogged { shared, uid: uid.to_string(), hog: Hog(device), hardware: Hardware::of(device)?, original: Cell::new(None), bits: Cell::new(0) })
     }
 
     fn restore(&self) {
         let Some(original) = self.original.take() else { return };
-        self.hardware.set(original).unwrap_or_else(|problem| eprintln!("cannot restore the format of the device: {problem}"));
+        match self.hardware.set(original) {
+            Ok(()) => crate::emit(&Event::DeviceRestored),
+            Err(problem) => eprintln!("cannot restore the format of the device: {problem}"),
+        }
     }
 
     /// cpal sets the rate, and a float format where the device has one, so the depth is set after it
     fn open(&self, format: Format, queue: Queue, lost: Lost) -> io::Result<Box<dyn Playing>> {
         let (rate, channels, _) = format;
         if self.original.get().is_none() {
-            self.original.set(Some(self.hardware.current()?));
+            let current = self.hardware.current()?;
+            self.original.set(Some(current));
+            crate::emit(&Event::DeviceFormat { device: self.uid.clone(), format: described(&current) });
         }
         let hog = self.hog;
         let on_lost = move || {

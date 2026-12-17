@@ -9,6 +9,20 @@ pub struct DeviceInfo {
     pub label: String,
 }
 
+/// The physical format of a device as the system describes it, for the host to give back if the engine dies before it does
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceFormat {
+    pub sample_rate: f64,
+    pub format_id: u32,
+    pub format_flags: u32,
+    pub bytes_per_packet: u32,
+    pub frames_per_packet: u32,
+    pub bytes_per_frame: u32,
+    pub channels: u32,
+    pub bits: u32,
+}
+
 /// The normalization factor that takes over with a queued track
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 pub struct Next {
@@ -83,6 +97,12 @@ pub enum Event {
     /// The device that was played on is gone; playing stops until `play`, after a `device` where it does not come back
     #[cfg_attr(not(feature = "device"), allow(dead_code))]
     DeviceLost,
+    /// The device was changed: this is its format from before, which `--restore-format` writes back if the engine ends without `DeviceRestored`
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    DeviceFormat { device: String, format: DeviceFormat },
+    /// The device has its format from before again
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    DeviceRestored,
 }
 
 #[cfg(test)]
@@ -107,6 +127,13 @@ mod tests {
         );
         assert_eq!(serde_json::to_string(&Event::Ended).unwrap(), r#"{"event":"ended"}"#);
         assert_eq!(serde_json::to_string(&Event::DeviceLost).unwrap(), r#"{"event":"deviceLost"}"#);
+        assert_eq!(serde_json::to_string(&Event::DeviceRestored).unwrap(), r#"{"event":"deviceRestored"}"#);
+        let format = DeviceFormat { sample_rate: 44100.0, format_id: 1, format_flags: 12, bytes_per_packet: 6, frames_per_packet: 1, bytes_per_frame: 6, channels: 2, bits: 24 };
+        assert_eq!(
+            serde_json::to_string(&Event::DeviceFormat { device: "uid".into(), format }).unwrap(),
+            r#"{"event":"deviceFormat","device":"uid","format":{"sampleRate":44100.0,"formatId":1,"formatFlags":12,"bytesPerPacket":6,"framesPerPacket":1,"bytesPerFrame":6,"channels":2,"bits":24}}"#
+        );
+        assert_eq!(serde_json::from_str::<DeviceFormat>(&serde_json::to_string(&format).unwrap()).unwrap(), format);
         let failed = Event::PlaybackFailed { message: "busy".into() };
         assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"event":"playbackFailed","message":"busy"}"#);
     }

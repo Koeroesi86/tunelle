@@ -110,6 +110,43 @@ describe('startEngine', () => {
     expect(logError).toHaveBeenCalled();
   });
 
+  describe('the format of a device that the engine changed', () => {
+    const format = { sampleRate: 44100, formatId: 1, formatFlags: 12, bytesPerPacket: 6, framesPerPacket: 1, bytesPerFrame: 6, channels: 2, bits: 24 };
+    const changed = JSON.stringify({ event: 'deviceFormat', device: 'uid-1', format });
+
+    const run = async (lines: string[]) => {
+      const { child } = fakeChild();
+      const engine = startEngine();
+      const heard = vi.fn();
+      engine.onEvent(heard);
+      lines.forEach((line) => child.stdout.write(`${line}\n`));
+      await new Promise((resolve) => setImmediate(resolve));
+      vi.mocked(spawn).mockClear();
+      child.emit('exit', null);
+      await engine.exited;
+      return heard;
+    };
+
+    it('is written back by a run of the engine when it ends without having done it, and is not heard by the player', async () => {
+      const heard = await run([changed]);
+
+      expect(spawn).toHaveBeenCalledWith('/engine/tunelle-engine', ['--restore-format', 'uid-1', JSON.stringify(format)], expect.anything());
+      expect(heard).not.toHaveBeenCalled();
+    });
+
+    it('is left as it is when the engine says that it has put it back', async () => {
+      await run([changed, '{"event":"deviceRestored"}']);
+
+      expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it('is not asked for when no device was changed', async () => {
+      await run(['{"event":"ended"}']);
+
+      expect(spawn).not.toHaveBeenCalled();
+    });
+  });
+
   it('quits, and kills the process that does not', () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     const { child, written } = fakeChild();
