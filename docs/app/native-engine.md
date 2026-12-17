@@ -1,6 +1,6 @@
-# The native audio engine (spike of #287)
+# The native audio engine
 
-`native/engine/` is a Rust program that plays decoded PCM outside Chromium. It is the first step of [#287](https://github.com/Koeroesi86/tunelle/issues/287): it decides nothing about the output library yet, and the player does not use it. The page still plays through the [audio context](audio-context.md).
+`native/engine/` is a Rust program that plays decoded PCM outside Chromium. It comes from [#287](https://github.com/Koeroesi86/tunelle/issues/287). The player uses it when "Native audio engine (experimental)" is on in the settings ([the page](native-engine-page.md)); it is off by default, and the page then plays through the [audio context](audio-context.md).
 
 ## What exists
 
@@ -21,11 +21,11 @@
 
 ### Radio
 
-`load {path, id}` without a `size` is a WAV of no set length: `load-station.ts` opens the station as the [radio proxy](decoder-sources.md) does and `path` is its uuid. The sizes in the header that ffmpeg writes to a pipe (`0xFFFFFFFF`) say nothing, so the engine reads until an answer of no bytes. `loaded` has no `duration` and a `seek` does nothing. Aborting the signal of the load closes the connection to the station. The decode is read as it arrives, not as the engine plays it (`live-edge.ts`): when more than 8 s are held, all but the newest 1 s (4 s for a station that ran dry) are dropped, in whole frames (the audio elements keep 1 s, having a buffer of their own). The engine holds up to 512 KiB of its own ahead of that. Many stations open with a burst of audio that has aired (Oxygen The 90s Hits: 42 s in 2 s, measured 2026-12-13), and trimming it as it arrived skipped audibly five times. So the samples are handed out only once the burst is over (at most 1 s of audio in 500 ms) and that second is held, or after 5 s. 101 Smooth Jazz sends in lumps, and with 1 s held ran dry six times in 25 s, heard as popping; with 4 s it did not. So a station whose audio arrives after what was handed on has run out is held again until it has 4 s, and is started with 4 s for as long as the app runs: one gap, which only a lumpy station has. Measured 2026-12-16 with an engine simulated at real time, 180 s: the engine held 1.5 s of Oxygen and SomaFM Groove Salad (3 s before), and 101 Smooth Jazz ran dry at 7 s and then not until a hiccup of the network at 119 s that stopped all three, before and after. The page stops a paused station, so nothing piles up while it is paused. A station that stops (`ended`, `loadFailed`, or a `cannot load` error for a stream that ends before its header) is loaded again by the page after the pauses of `client/audio/reconnect.ts`, as with the audio elements. A connection that sends nothing is ended by the idle timeout of the radio proxy, so it needs no watch of its own.
+A station is a WAV of no set length that the engine reads until an answer of no bytes, and it keeps only the newest 1 s (4 s once it ran dry) of what arrives. See [radio](native-engine-radio.md).
 
 ## The player of the main process
 
-`engine-player.ts` is what the page will steer: it takes the track paths of the page (a file of the library or an opened one, `radio:<uuid>`, a track of a server), picks the loader and ends a load when another replaces it. `play` and `pause` while a track is still loading are remembered, and a queued track waits for the current one, which would otherwise drop it. A `queue` or `unqueue` in the same moment as the engine says `advanced` can cut the feed of the track that took over. `load` gives `false` when the track could not be loaded and `undefined` when another load came first.
+`engine-player.ts` is what the page steers: it takes the track paths of the page (a file of the library or an opened one, `radio:<uuid>`, a track of a server), picks the loader and ends a load when another replaces it. `play` and `pause` while a track is still loading are remembered, and a queued track waits for the current one, which would otherwise drop it. A `queue` or `unqueue` in the same moment as the engine says `advanced` can cut the feed of the track that took over. `load` gives `false` when the track could not be loaded and `undefined` when another load came first.
 
 `register-engine-listeners.ts` is the IPC of the player. The page sends `ENGINE_COMMAND` (`load {path, play}`, `queue {path, gain}`, `unqueue`, `play`, `pause`, `stop` and the commands of the engine that need nothing from the app), and hears `ENGINE_EVENT`: the events of the engine but `need`, `loadFailed {path}`, `readFailed {path}`, and `exited` when the engine ended on its own, after which the next command starts another one with nothing loaded. The schemas are `enginePlayerCommandSchema` and `enginePlayerEventSchema`. The page sends it when the [setting](native-engine-page.md) is on.
 
@@ -69,4 +69,7 @@ The issue suggests a native addon in a `utilityProcess`. A program with pipes ne
 
 ## What is not done
 
-- The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows: [exclusive output](native-engine-device.md#exclusive-output-on-macos-and-windows) is written for both and has not run on either.
+- The criteria of the issue (the device changes format, other applications can not play, no glitches) on macOS and Windows: [exclusive output](native-engine-device.md#exclusive-output-on-macos-and-windows) is written for both and has not run on either ([#837](https://github.com/Koeroesi86/tunelle/issues/837), [#878](https://github.com/Koeroesi86/tunelle/issues/878)).
+- Nobody has listened to it on a device, or unplugged one while it plays ([#843](https://github.com/Koeroesi86/tunelle/issues/843)).
+- Output is at most stereo ([#869](https://github.com/Koeroesi86/tunelle/issues/869)) and keeps 24 bits of 32 bit integer files ([#870](https://github.com/Koeroesi86/tunelle/issues/870)).
+- The Web Audio path is still there, as the default.
