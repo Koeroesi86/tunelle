@@ -61,12 +61,14 @@ pub struct Queue {
     generation: Arc<AtomicU64>,
     pending: VecDeque<f64>,
     current: u64,
+    /// The microseconds from a callback of the device to when its samples are heard, as the device last told it
+    delay: Arc<AtomicU64>,
 }
 
 impl Queue {
     fn new(chunks: Receiver<Chunk>, generation: Arc<AtomicU64>) -> Self {
         let current = generation.load(Ordering::Acquire);
-        Queue { chunks, generation, pending: VecDeque::new(), current }
+        Queue { chunks, generation, pending: VecDeque::new(), current, delay: Arc::default() }
     }
 
     /// Fills the buffer of a device, with silence where there are no samples
@@ -115,6 +117,8 @@ struct Output {
     chunks: SyncSender<Chunk>,
     /// The most samples of one chunk so far
     longest: usize,
+    /// `Queue::delay` of the stream
+    delay: Arc<AtomicU64>,
 }
 
 pub struct DeviceSink {
@@ -284,7 +288,14 @@ fn build<T: SizedSample + FromSample<f64>>(
 ) -> Result<Stream, cpal::Error> {
     device.build_output_stream(
         config,
-        move |data: &mut [T], _: &cpal::OutputCallbackInfo| queue.fill(data),
+        move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+            // only the sound server of Linux has a buffer long enough to tell. See docs/app/native-engine-load.md
+            if cfg!(target_os = "linux") {
+                let times = info.timestamp();
+                queue.delay.store(times.playback.duration_since(times.callback).as_micros() as u64, Ordering::Relaxed);
+            }
+            queue.fill(data)
+        },
         move |problem| match problem.kind() {
             ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => on_lost(),
             _ => eprintln!("stream: {problem}"),
@@ -387,8 +398,10 @@ impl Sink for DeviceSink {
             Some(props) => std::env::set_var("PULSE_PROP", props),
             None => std::env::remove_var("PULSE_PROP"),
         }
-        let stream = self.backend.start(format, Queue::new(queue, self.generation.clone()), self.lost.clone())?;
-        self.output = Some(Output { stream, format, chunks, longest: 0 });
+        let queue = Queue::new(queue, self.generation.clone());
+        let delay = queue.delay.clone();
+        let stream = self.backend.start(format, queue, self.lost.clone())?;
+        self.output = Some(Output { stream, format, chunks, longest: 0, delay });
         Ok((sample_rate, channels))
     }
 
@@ -437,8 +450,9 @@ impl Sink for DeviceSink {
     }
 
     fn queued(&self) -> Duration {
-        let Some(Output { format: (rate, channels, _), longest, .. }) = &self.output else { return Duration::ZERO };
+        let Some(Output { format: (rate, channels, _), longest, delay, .. }) = &self.output else { return Duration::ZERO };
         Duration::from_secs_f64(((QUEUED_CHUNKS + 1) * longest / usize::from(*channels)) as f64 / f64::from(*rate))
+            + Duration::from_micros(delay.load(Ordering::Relaxed))
     }
 
     fn discard(&mut self) {
@@ -508,7 +522,7 @@ mod tests {
         let mut sink =
             DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None, held: false, dither: Dither::default() };
         assert_eq!(sink.tail(), Duration::ZERO);
-        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200 };
+        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default() };
         sink.output = Some(queued);
         assert_eq!(sink.tail(), TAIL + Duration::from_millis(500));
         assert_eq!(sink.queued_frames(1000), 500);
@@ -517,7 +531,7 @@ mod tests {
     }
 
     fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
-        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0 };
+        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default() };
         DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate, user_props: None, held, dither: Dither::default() }
     }
 

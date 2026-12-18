@@ -16,4 +16,6 @@ Part of [the native audio engine](native-engine.md).
 
 A freeze longer than the reserve of the station is still heard.
 
-**Pops are not fixed.** Under `load` there were also gaps of 9 to 20 ms, from none to 18 in a minute, with the same build. Queueing 8 chunks of 1024 frames to the device instead of 4 changed nothing that these runs could tell apart (26 gaps in four runs with 4, 20 with 8). Where they come from is not known. The real-time priority of cpal (its `realtime` feature) is not an answer on Linux as such, as it leaves out the PulseAudio and PipeWire devices of ALSA.
+**Cause of the pops (Linux):** the ALSA plugin of PulseAudio asked the sound server for 512 samples at a time, 12 ms at 44.1 kHz (`node.latency` in `pactl list sink-inputs`), and under `load` that was missed: gaps of 9 to 20 ms, up to 78 in a minute. The engine ran out of queued audio no more often in a run with gaps than in one without, so queueing more to the device changes nothing. `paplay`, which asks for 186 ms, had no gap under the same load. The app now starts the engine with `PULSE_LATENCY_MSEC=100` (20 ms at a time), unless the variable is set already. Five pairs of `load` runs, 2026-12-18: 16 gaps without it, none with it.
+
+The real-time priority of cpal (its `realtime` feature) is not an answer on Linux as such, as it leaves out the PulseAudio and PipeWire devices of ALSA.
