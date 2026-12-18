@@ -42,9 +42,8 @@ On the `ubuntu-26.04` runner image apt failed with `Temporary failure resolving`
 ## `tar` override and node-gyp
 
 - Symptom: `npm ci` fails in a `node-gyp rebuild` with `gyp ERR! TypeError: extract needs input or file`. It was seen when the app still compiled the `sqlite3` addon; `node-gyp` remains a dependency of electron-builder.
-- Cause: the `tar` override of `package.json` was `^8.0.5` for all packages (#688, OSV advisories), and node-gyp 12.4.0 (also 13.1.0, `tar ^7.5.7`) calls `tar.extract` in a way tar 8 rejects.
-- Fix: `overrides` keeps `tar` 8 and pins `node-gyp` to `tar` `^7.5.22`; `osv-scanner.toml` ignores that tar 7 copy (build time only) until node-gyp supports tar 8.
-- Dependency review fails on the tar 7 copy (19 advisories, fixed only in tar 8), so `security.yml` lists them in `allow-ghsas`. Remove that list, the `osv-scanner.toml` entry and the pin together once node-gyp supports tar 8.
+- Cause: the `tar` override of `package.json` is `^8` for all packages (#688, OSV advisories), and node-gyp up to 13.1.0 calls `tar.extract` in a way tar 8 rejects.
+- Fix: `overrides` raises `node-gyp` to `^13.2.0`, which asks for `tar` 8, as `@electron/rebuild` still asks for `node-gyp` `^12.2.0`. Remove the override once it allows 13.2.0. node-gyp 13 needs Node `^22.22.2`, `^24.15.0` or 26 and later.
 
 ## `semver` override
 
