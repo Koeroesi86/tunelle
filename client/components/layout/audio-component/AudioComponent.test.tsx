@@ -1122,6 +1122,36 @@ describe('AudioComponent gapless', () => {
     expect(standby.play).toHaveBeenCalledTimes(1);
   });
 
+  it('steps at once when the second element fails while it starts and the playing track has ended', () => {
+    const { playing, standby } = playFirstOfTwo();
+    standby.play = vi.fn(() => new Promise<void>(() => {}));
+    standby.pause = vi.fn();
+    vi.advanceTimersByTime(6000);
+    defineProperties(playing, { ended: true });
+    fireEvent.ended(playing);
+    expect(trackEnded).not.toHaveBeenCalled();
+
+    fireEvent.error(standby);
+
+    expect(trackEnded).toHaveBeenCalledTimes(1);
+    // the wait for the second element to play is over too
+    vi.advanceTimersByTime(2000);
+    expect(trackEnded).toHaveBeenCalledTimes(1);
+    expect(standby.pause).not.toHaveBeenCalled();
+  });
+
+  it('keeps the timed start when the second element waits, and a started hand-off when the playing one stalls', () => {
+    const { playing, standby } = playFirstOfTwo();
+
+    fireEvent.waiting(standby);
+    vi.advanceTimersByTime(6000);
+    expect(standby.play).toHaveBeenCalledTimes(1);
+
+    fireEvent.waiting(playing);
+    fireEvent.playing(standby);
+    expect(activateNode).toHaveBeenCalledWith(standby);
+  });
+
   // paths of their own, as a renewed address stays renewed for the tests that follow
   const cut: Track = { ...station, path: '/music/cut.flac' };
   const cutNext: Track = { ...station, path: '/music/cut-next.flac' };

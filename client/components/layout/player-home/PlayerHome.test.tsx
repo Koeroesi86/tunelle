@@ -4,7 +4,20 @@ import PlayerHome from './PlayerHome';
 import type { NavigationSlot, TitleBarSlot } from './PlayerHome';
 
 // the parts of the window are replaced: the test is about what the window does when the page is left
-vi.mock('../../ui/confirm', () => ({ default: () => null }));
+vi.mock('../../ui/confirm', () => ({
+  default: ({ message, confirm, cancel }: { message: string | null; confirm: () => void; cancel: () => void }) =>
+    message ? (
+      <div role="dialog">
+        {message}
+        <button type="button" onClick={confirm}>
+          confirm
+        </button>
+        <button type="button" onClick={cancel}>
+          cancel
+        </button>
+      </div>
+    ) : null,
+}));
 vi.mock('../audio-spectrum', () => ({ default: () => null }));
 
 const slots = {
@@ -66,8 +79,30 @@ describe('PlayerHome', () => {
       expect(drop([{ path: '/other' }], files)).toHaveBeenCalledWith(files);
     });
 
-    it('waits for the answer of the dialog when a path of them is in a folder of the library', () => {
-      expect(drop([{ path: '/music/a.flac' }], dropped('a.flac'))).not.toHaveBeenCalled();
+    it('does nothing with a drop that holds no file', () => {
+      expect(drop([{ path: '/music' }], dropped())).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('asks first when a path of them is in a folder of the library, and adds them once confirmed', () => {
+      const files = dropped('a.flac');
+      const addFiles = drop([{ path: '/music' }], files);
+      expect(addFiles).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog').textContent).toContain('/music/a.flac');
+
+      fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+
+      expect(addFiles).toHaveBeenCalledWith(files);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('does not add them when the question is cancelled', () => {
+      const addFiles = drop([{ path: '/music' }], dropped('a.flac'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+
+      expect(addFiles).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
 
