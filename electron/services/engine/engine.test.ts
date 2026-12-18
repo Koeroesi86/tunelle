@@ -57,6 +57,20 @@ describe('startEngine', () => {
     );
   });
 
+  it('asks the sound server for a buffer that a busy machine can fill', () => {
+    vi.stubEnv('PULSE_LATENCY_MSEC', undefined);
+    fakeChild();
+    startEngine();
+    expect(vi.mocked(spawn).mock.calls[0][2]?.env?.PULSE_LATENCY_MSEC).toBe('100');
+  });
+
+  it('keeps a buffer that the user asked for', () => {
+    vi.stubEnv('PULSE_LATENCY_MSEC', '250');
+    fakeChild();
+    startEngine();
+    expect(vi.mocked(spawn).mock.calls[0][2]?.env?.PULSE_LATENCY_MSEC).toBe('250');
+  });
+
   it('asks for the real time when the variable says so', () => {
     vi.stubEnv('TUNELLE_ENGINE_REALTIME', '1');
     fakeChild();

@@ -59,6 +59,8 @@ export const startEngine = (): Engine => {
   const listeners = new Set<(event: EngineEvent) => void>();
   const child = spawn(enginePath(), ['--output', output, ...(process.env.TUNELLE_ENGINE_REALTIME === '1' ? ['--realtime'] : [])], {
     stdio: ['pipe', 'pipe', 'pipe'],
+    // the ALSA plugin of PulseAudio asks for 12 ms otherwise, which a busy machine misses. See docs/app/native-engine-load.md
+    env: { PULSE_LATENCY_MSEC: '100', ...process.env },
   });
 
   // the format the device had before the engine changed it, until the engine says that it has put it back
