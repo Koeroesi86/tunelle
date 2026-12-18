@@ -15,6 +15,7 @@ import { restoreOutputDevice } from '../../audio/output-device';
 import { clampGain, defaultGains, restoreGains } from '../../audio/equalizer';
 import { autoAccent } from '../../constants/theme';
 import { coverSizes } from '../../constants/cover-size';
+import { asFolder, withForwardSlashes } from '../../utils/folder-path';
 
 const allSources: OnlineGroup[] = ['archive', 'subsonic', 'jellyfin', 'plex'];
 
@@ -111,13 +112,11 @@ const restoreOnlineView = (): OnlineView => 'radio';
 
 const byPath = (tracks: Track[]) => Object.fromEntries(tracks.map((track) => [track.path, track]));
 
-const slashes = (path: string) => path.replace(/\\/g, '/');
-
 /**
  * Whether a file is in the folder, a folder with the same start in its name is another one. The library stores the paths of tracks with forward
  * slashes and a folder keeps the ones it was picked with, so the two are compared with the same slash
  */
-const isInside = (file: string, folder: string) => slashes(file).startsWith(`${slashes(folder).replace(/\/+$/, '')}/`);
+const isInside = (file: string, folder: string) => withForwardSlashes(file).startsWith(asFolder(folder));
 
 const toNumber = (value: number | string) => parseFloat(`${value || 0}`);
 
