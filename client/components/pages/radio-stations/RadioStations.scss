@@ -194,7 +194,7 @@
 
     .station {
       display: grid;
-      grid-template-columns: 26px minmax(0, 1.4fr) minmax(0, 1.2fr) 64px 56px minmax(0, 0.8fr) 30px;
+      grid-template-columns: 26px minmax(0, 1.4fr) minmax(0, 1.2fr) 64px 56px 56px minmax(0, 0.8fr) 30px;
       gap: 10px;
       align-items: center;
       height: 28px;
@@ -349,7 +349,7 @@
   // (the play button, the name, the genres, the codec, the bitrate, the country and the heart are the cells of a row, in this order)
   @container (max-width: 760px) {
     .stations .station {
-      grid-template-columns: 26px minmax(0, 1fr) 64px 56px minmax(0, 0.7fr) 30px;
+      grid-template-columns: 26px minmax(0, 1fr) 64px 56px 56px minmax(0, 0.7fr) 30px;
 
       > :nth-child(3) {
         display: none;
@@ -362,7 +362,8 @@
       grid-template-columns: 26px minmax(0, 1fr) 64px 30px;
 
       > :nth-child(5),
-      > :nth-child(6) {
+      > :nth-child(6),
+      > :nth-child(7) {
         display: none;
       }
     }

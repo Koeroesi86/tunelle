@@ -7,6 +7,8 @@ export const radioStationSchema = z.object({
   tags: z.array(z.string()),
   codec: z.string(),
   bitrate: z.number(),
+  /** How often the station was started in the last 24 hours, by the directory; it has no count of who is listening now */
+  plays: z.number().optional(),
   /** The directory has a logo (an http(s) image) for the station; it is served at `/radio-logo/<uuid>` and the address stays in the main process */
   hasLogo: z.boolean().optional(),
 });

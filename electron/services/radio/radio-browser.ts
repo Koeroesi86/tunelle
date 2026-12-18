@@ -38,9 +38,19 @@ const logoUrl = text.transform((favicon) => {
 
 // the audio element can not play an HLS playlist, and the directory filter for them does not catch all
 const stationSchema = z
-  .object({ stationuuid: text, name: text, country: text, tags: text, codec: text, bitrate: count, favicon: logoUrl, hls: z.unknown().optional() })
+  .object({
+    stationuuid: text,
+    name: text,
+    country: text,
+    tags: text,
+    codec: text,
+    bitrate: count,
+    clickcount: count,
+    favicon: logoUrl,
+    hls: z.unknown().optional(),
+  })
   .refine(({ stationuuid, name, hls }) => stationuuid && name.trim() && hls !== 1)
-  .transform(({ stationuuid, name, country, tags, codec, bitrate, favicon }) => ({
+  .transform(({ stationuuid, name, country, tags, codec, bitrate, clickcount, favicon }) => ({
     station: {
       uuid: stationuuid,
       name: name.trim(),
@@ -48,6 +58,7 @@ const stationSchema = z
       tags: tags.split(',').filter(Boolean),
       codec,
       bitrate,
+      plays: clickcount || undefined,
       hasLogo: favicon !== undefined,
     } satisfies RadioStation,
     logo: favicon,
