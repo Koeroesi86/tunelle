@@ -104,6 +104,21 @@ describe('PlayerHome', () => {
       expect(addFiles).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+
+    it.each([
+      ['lies in a folder of the library', '/music'],
+      ['holds a folder of the library', '/music/a/b'],
+      ['is a folder of the library with a slash at its end', '/music/a/'],
+      ['lies in a folder that was picked with backslashes', '\\music'],
+    ])('asks first when a path of them %s', (_name, path) => {
+      expect(drop([{ path }], dropped('a'))).not.toHaveBeenCalled();
+    });
+
+    it.each(['/music/ab', '/mus'])('adds them at once beside the folder %s, whose name only starts the same', (path) => {
+      const files = dropped('a');
+
+      expect(drop([{ path }], files)).toHaveBeenCalledWith(files);
+    });
   });
 
   it('has a skip link that moves the focus to the player controls', () => {

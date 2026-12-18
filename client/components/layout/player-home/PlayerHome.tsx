@@ -5,6 +5,7 @@ import type { Folder } from '@shared/types/library';
 import { useLatest } from '../../../hooks/use-latest';
 import { useBreakpoint } from '../../../hooks/use-breakpoint';
 import { useTranslation } from '../../../i18n';
+import { asFolder } from '../../../utils/folder-path';
 import style from './PlayerHome.scss';
 import Confirm from '../../ui/confirm';
 import { playerId } from '../player-controls/PlayerControls';
@@ -49,7 +50,9 @@ interface Confirmation {
 const findContainedPath = (files: FileList, folders: Folder[], pathForFile: (file: File) => string) =>
   Array.from(files)
     .map((file) => pathForFile(file))
-    .findLast((filePath) => folders.some((folder) => folder.path.startsWith(filePath) || filePath.startsWith(folder.path)));
+    .findLast((filePath) =>
+      folders.some((folder) => asFolder(folder.path).startsWith(asFolder(filePath)) || asFolder(filePath).startsWith(asFolder(folder.path)))
+    );
 
 const PlayerHome = ({
   maximized,
