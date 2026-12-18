@@ -103,5 +103,6 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Multichannel output of the native audio engine](docs/app/native-engine-multichannel.md)
 - [The native engine against Chromium](docs/app/native-engine-chromium.md)
 - [Radio in the native audio engine](docs/app/native-engine-radio.md)
+- [The native audio engine on a busy machine](docs/app/native-engine-load.md)
 - [The media controls of macOS and Windows with the native engine](docs/app/native-media-controls.md)
 - [Trying a Flatpak of the current code](docs/development/try-flatpak.md)

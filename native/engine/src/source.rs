@@ -1,8 +1,8 @@
 //! The bytes of a WAV that the host has, not a file: the engine asks for them and holds some ahead. See docs/app/native-engine.md.
 use std::collections::VecDeque;
 
-/// What is held ahead of the position, and the most that one question asks for
-const AHEAD: usize = 512 * 1024;
+/// What is held ahead of the position (6 s of a station, see docs/app/native-engine-load.md), and the most that one question asks for
+const AHEAD: usize = 2 * 1024 * 1024;
 const ASK: usize = 256 * 1024;
 
 pub struct HostSource {
