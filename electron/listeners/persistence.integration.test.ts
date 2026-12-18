@@ -76,19 +76,21 @@ describe('what the listener builds up in the app is there after it starts again'
   beforeAll(async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { database } = await start();
+    // before the scan, so a setup that fails or times out still leaves the database to close
+    current = database;
     global._database = database;
     global._appDataPath = temp;
     await scanFolder(path.join(root, 'e2e', 'fixtures', 'mp3'), { send: vi.fn() } as unknown as WebContents);
     tracks.push(
       ...(await executeQuery(database, { query: 'SELECT path, title, artist, album FROM library ORDER BY path', variables: [] }, libraryTrackSchema))
     );
-    current = database;
-  });
+    // the scan takes over the default 10 s of a hook on a slow runner, see docs/development/integration-test-scope.md
+  }, 60_000);
 
   afterAll(async () => {
     global._database = undefined;
     if (current) await closeDatabase(current);
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   /** The app as it is now, started on the file that the earlier tests wrote */
