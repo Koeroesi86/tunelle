@@ -1140,7 +1140,7 @@ describe('AudioComponent gapless', () => {
     expect(standby.pause).not.toHaveBeenCalled();
   });
 
-  it('keeps the timed start when the second element waits, and the started one when the playing one stalls', () => {
+  it('keeps the timed start when the second element waits, and a started hand-off when the playing one stalls', () => {
     const { playing, standby } = playFirstOfTwo();
 
     fireEvent.waiting(standby);

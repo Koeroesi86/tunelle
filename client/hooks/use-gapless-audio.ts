@@ -210,7 +210,7 @@ export const useGaplessAudio = ({ currentSong, upNext, activateNode, onEnded, on
     },
     /** The playing element stalls: the start that was timed for its position is too early now, and it is timed again when it plays */
     handleWaiting: (index: number) => {
-      if (!isActive(index) || handoffStartedAt.current !== undefined) return;
+      if (!isActive(index)) return;
 
       clearTimeout(handoffTimer.current);
       handoffTimer.current = undefined;
