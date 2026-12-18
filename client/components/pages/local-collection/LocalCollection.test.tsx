@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { LibraryView } from '../../../domain/navigation';
 import LocalCollection from './LocalCollection';
 
@@ -68,6 +68,18 @@ describe('LocalCollection', () => {
 
     expect(screen.getByRole('textbox', { name: 'search' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Filter by name' })).toBeNull();
+  });
+
+  it('adds the files that are dropped on it, and keeps the window from opening them', () => {
+    const addFiles = vi.fn();
+    const files = [new File([''], 'a.flac')];
+    renderPage('albums', { addFiles });
+
+    // false when the default of the event was prevented, without which a file cannot be dropped
+    expect(fireEvent.dragOver(screen.getByText('albums list'))).toBe(false);
+    expect(fireEvent.drop(screen.getByText('albums list'), { dataTransfer: { files } })).toBe(false);
+
+    expect(addFiles).toHaveBeenCalledWith(files);
   });
 
   it('has no search or folders on the page of the folders', () => {

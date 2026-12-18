@@ -83,8 +83,10 @@ const toServer = (value: unknown) => {
 const isMirrorHost = (name: string) => name.endsWith('.api.radio-browser.info');
 
 /** The mirrors behind the round robin host, from the reverse records of its addresses (the way the directory documents) */
-const resolveMirrors = async (host = directoryHost) => {
-  const addresses = (await Promise.allSettled([resolve4(host), resolve6(host)])).flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+const resolveMirrors = async () => {
+  const addresses = (await Promise.allSettled([resolve4(directoryHost), resolve6(directoryHost)])).flatMap((result) =>
+    result.status === 'fulfilled' ? result.value : []
+  );
   const names = (await Promise.allSettled(addresses.map((address) => reverse(address)))).flatMap((result) =>
     result.status === 'fulfilled' ? result.value : []
   );
@@ -154,12 +156,7 @@ const optionSources = {
 export const createRadioBrowser = (
   userAgent: string,
   directoryUrl = defaultDirectoryUrl,
-  {
-    cachePath,
-    streamsPath,
-    logosPath,
-    findMirrors = resolveMirrors,
-  }: { cachePath?: string; streamsPath?: string; logosPath?: string; findMirrors?: () => Promise<string[]> } = {}
+  { cachePath, streamsPath, logosPath }: { cachePath?: string; streamsPath?: string; logosPath?: string } = {}
 ) => {
   let servers: Promise<string[]> | undefined;
 
@@ -188,7 +185,7 @@ export const createRadioBrowser = (
   const discoverServers = async () => {
     const found = shuffled(await listServers());
     if (found.length || !isPublicDirectory) return found.length ? found : [directoryUrl];
-    const resolved = shuffled(await findMirrors().catch(() => []));
+    const resolved = shuffled(await resolveMirrors().catch(() => []));
     if (resolved.length) await writeCache(resolved);
 
     return [...resolved, ...(await readCache()), ...knownMirrors, directoryUrl].filter((server, index, all) => all.indexOf(server) === index);

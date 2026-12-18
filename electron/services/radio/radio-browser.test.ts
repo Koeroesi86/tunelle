@@ -4,6 +4,19 @@ import { createRadioBrowser, toRadioQuery, toSearchParameters } from './radio-br
 
 vi.mock('node:fs/promises', () => ({ ...memoryFs.promises, default: memoryFs.promises }));
 
+const dns = vi.hoisted(() => ({
+  resolve4: vi.fn<(host: string) => Promise<string[]>>(),
+  resolve6: vi.fn<(host: string) => Promise<string[]>>(),
+  reverse: vi.fn<(address: string) => Promise<string[]>>(),
+}));
+vi.mock('node:dns/promises', () => ({ ...dns, default: dns }));
+
+/** The DNS knows one address per name, and the reverse record of each is that name */
+const nameMirrors = (...names: string[]) => {
+  dns.resolve4.mockResolvedValue(names.map((_, index) => `192.0.2.${index}`));
+  dns.reverse.mockImplementation((address) => Promise.resolve([names[Number(address.split('.')[3])]]));
+};
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const servers = [{ name: 'de1.api.radio-browser.info' }, { name: 'nl1.api.radio-browser.info' }];
@@ -18,6 +31,7 @@ describe('radio-browser client', () => {
     memoryFs.reset();
     memoryFs.sync.mkdirSync('/radio');
     vi.stubGlobal('fetch', fetchMock);
+    Object.values(dns).forEach((lookup) => lookup.mockReset().mockRejectedValue(new Error('no DNS')));
   });
 
   afterEach(() => {
@@ -129,13 +143,28 @@ describe('radio-browser client', () => {
     });
 
     it('asks the mirrors named by the DNS when the discovery endpoint is down', async () => {
-      const findMirrors = vi.fn().mockResolvedValue(['https://nl1.api.radio-browser.info']);
+      nameMirrors('nl1.api.radio-browser.info');
       fetchMock.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json([station]));
 
-      const radio = createRadioBrowser('Tunelle', undefined, { findMirrors });
+      const radio = createRadioBrowser('Tunelle');
 
       expect((await radio.searchStations({})).stations).toHaveLength(1);
       expect(new URL(requestedUrls(fetchMock)[1]).hostname).toBe('nl1.api.radio-browser.info');
+      expect(dns.resolve4).toHaveBeenCalledWith('all.api.radio-browser.info');
+      expect(dns.resolve6).toHaveBeenCalledWith('all.api.radio-browser.info');
+    });
+
+    it('takes from the DNS each mirror of the directory once, past the lookups that fail', async () => {
+      const cachePath = '/radio/mirrors.json';
+      dns.resolve4.mockResolvedValue(['192.0.2.1', '192.0.2.2', '192.0.2.3']);
+      dns.reverse.mockImplementation((address) =>
+        address === '192.0.2.3' ? Promise.reject(new Error('no record')) : Promise.resolve(['nl1.api.radio-browser.info', 'api.radio-browser.info.example.com'])
+      );
+      fetchMock.mockResolvedValue(json({}, 503));
+
+      await expect(createRadioBrowser('Tunelle', undefined, { cachePath }).searchStations({})).rejects.toThrow('answered 503');
+
+      expect(JSON.parse(String(await memoryFs.promises.readFile(cachePath, 'utf8')))).toEqual(['https://nl1.api.radio-browser.info']);
     });
 
     it('falls back to the known mirrors, and skips one that fails', async () => {
@@ -144,7 +173,7 @@ describe('radio-browser client', () => {
         .mockResolvedValueOnce(json({}, 503))
         .mockResolvedValueOnce(json([station]));
 
-      const radio = createRadioBrowser('Tunelle', undefined, { findMirrors: () => Promise.reject(new Error('no DNS')) });
+      const radio = createRadioBrowser('Tunelle');
 
       expect((await radio.searchStations({})).stations).toHaveLength(1);
       expect(
@@ -156,26 +185,26 @@ describe('radio-browser client', () => {
 
     it('remembers the mirrors of the DNS for the next start', async () => {
       const cachePath = '/radio/mirrors.json';
-      const findMirrors = vi.fn().mockResolvedValueOnce(['https://nl1.api.radio-browser.info']).mockRejectedValue(new Error('no DNS'));
+      nameMirrors('nl1.api.radio-browser.info');
       fetchMock.mockResolvedValue(json({}, 503));
-      await createRadioBrowser('Tunelle', undefined, { cachePath, findMirrors })
+      await createRadioBrowser('Tunelle', undefined, { cachePath })
         .searchStations({})
         .catch(() => undefined);
       fetchMock.mockReset();
       fetchMock.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json([station]));
+      dns.resolve4.mockRejectedValue(new Error('no DNS'));
 
-      await createRadioBrowser('Tunelle', undefined, { cachePath, findMirrors }).searchStations({});
+      await createRadioBrowser('Tunelle', undefined, { cachePath }).searchStations({});
 
       expect(new URL(requestedUrls(fetchMock)[1]).hostname).toBe('nl1.api.radio-browser.info');
     });
 
     it('uses only the directory of the environment when it lists no servers', async () => {
-      const findMirrors = vi.fn();
       fetchMock.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json([station]));
 
-      await createRadioBrowser('Tunelle', 'http://127.0.0.1:9999', { findMirrors }).searchStations({});
+      await createRadioBrowser('Tunelle', 'http://127.0.0.1:9999').searchStations({});
 
-      expect(findMirrors).not.toHaveBeenCalled();
+      expect(dns.resolve4).not.toHaveBeenCalled();
       expect(requestedUrls(fetchMock)[1]).toContain('http://127.0.0.1:9999/json/stations/search');
     });
 
@@ -311,7 +340,7 @@ describe('radio-browser client', () => {
     const withLogo = { ...station, favicon: 'https://logo.example/a.png' };
 
     it('knows the logo of a station the directory was asked about when the directory can not be asked', async () => {
-      const options = { logosPath, findMirrors: () => Promise.resolve([]) };
+      const options = { logosPath };
       fetchMock.mockResolvedValueOnce(json(servers)).mockResolvedValueOnce(json([withLogo]));
       await createRadioBrowser('Tunelle', undefined, options).findStations(['abc-1']);
       fetchMock.mockReset();
@@ -349,7 +378,7 @@ describe('radio-browser client', () => {
 
     it('plays the stream it resolved last when the directory can not be asked', async () => {
       const streamsPath = '/radio/streams.json';
-      const options = { streamsPath, findMirrors: () => Promise.resolve([]) };
+      const options = { streamsPath };
       fetchMock.mockResolvedValueOnce(json(servers)).mockResolvedValueOnce(json({ ok: true, url: 'http://stream.example.com/live' }));
       await createRadioBrowser('Tunelle', undefined, options).resolveStream('abc');
       fetchMock.mockReset();
