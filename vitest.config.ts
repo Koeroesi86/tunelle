@@ -27,6 +27,8 @@ export default defineConfig({
         'electron/test-utility-process.ts',
         'electron/test-wav.ts',
         'electron/test-memory-fs.ts',
+        // measures a real engine on a sound server, by hand
+        'scripts/engine/station-load.ts',
       ],
       // just below the current coverage, so it can not drop; raise them as tests are added. A folder has its own, as the average would hide its drop
       thresholds: {
