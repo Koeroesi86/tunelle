@@ -8,7 +8,7 @@ export const reportFailure = (uuid: string, error: unknown, signal: AbortSignal,
   if (signal.aborted) return;
   const reason = errorMessage(error);
   // the reason can carry text of the station: a line break in it would pass for a line of the log
-  console.warn(`The station ${uuid.replace(/[\r\n]/g, '')} did not start: ${reason.replace(/[\r\n]/g, ' ')}`);
+  console.warn(`The station ${uuid.replace(/[\r\n]/g, '')} did not start: ${reason.replace(/[\r\n]/g, '')}`);
   onFailure(uuid, reason);
 };
 
