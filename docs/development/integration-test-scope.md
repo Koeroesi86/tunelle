@@ -24,3 +24,9 @@ Coverage: `npm run test:coverage` does not run this project, so a line that only
 Symptom: every test passes and the file fails in `afterAll` with `EPERM, Permission denied` on its folder of `%TEMP%`, seen once in `stream-decode.integration.test.ts` ([a run on 2026-12-16](https://github.com/Koeroesi86/tunelle/actions/runs/49762832151)).
 
 Cause (not reproduced): Windows does not remove what is still open, most likely by an ffmpeg that has not exited yet. So the cleanups of `electron/protocols/` pass `maxRetries: 10, retryDelay: 100` to `rmSync`; a new one does the same.
+
+## A setup that outlasts the hook timeout
+
+Symptom: on Windows, `persistence.integration.test.ts` fails with `Hook timed out in 10000ms` in `beforeAll`, its tests are skipped and `afterAll` adds `EPERM, Permission denied` on the folder of `%TEMP%` ([a run on 2026-12-18](https://github.com/Koeroesi86/tunelle/actions/runs/50386411083)).
+
+Cause (not reproduced): the integration project raises `testTimeout` but not `hookTimeout`, and the scan in the setup was slower than 10 s. The database was only handed to `afterAll` at the end of the setup, so it stayed open and Windows did not remove its folder. A setup that scans or decodes therefore passes its own timeout, and gives what it opens to the cleanup as soon as it is open.
