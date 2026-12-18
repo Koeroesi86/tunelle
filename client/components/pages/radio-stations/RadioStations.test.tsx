@@ -7,7 +7,15 @@ import RadioStations from './RadioStations';
 // the heart is tested with its own component, it needs the store
 const renderFavourite = () => null;
 
-const jazz: RadioStation = { uuid: 'a', name: 'Jazz FM', country: 'Hungary', tags: ['jazz', 'lounge', 'swing', 'bebop'], codec: 'MP3', bitrate: 128 };
+const jazz: RadioStation = {
+  uuid: 'a',
+  name: 'Jazz FM',
+  country: 'Hungary',
+  tags: ['jazz', 'lounge', 'swing', 'bebop'],
+  codec: 'MP3',
+  bitrate: 128,
+  plays: 1500,
+};
 const rock: RadioStation = { uuid: 'b', name: 'Rock Radio', country: '', tags: [], codec: 'flac', bitrate: 0 };
 
 const radio = (state: Partial<RadioState> = {}): RadioState => ({
@@ -109,6 +117,8 @@ describe('RadioStations', () => {
     expect(screen.getByText('Hungary')).toBeTruthy();
     expect(screen.getByText('jazz, lounge, swing')).toBeTruthy();
     expect(screen.getByTitle('Unknown bitrate').textContent).toBe('—');
+    expect(screen.getByText((1500).toLocaleString())).toBeTruthy();
+    expect(screen.getByTitle('Unknown number of plays').textContent).toBe('—');
   });
 
   it('shows the codec as a pill, the lossless one in the accent colour, and the bitrate in its own column', () => {

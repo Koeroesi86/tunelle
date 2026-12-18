@@ -7,7 +7,7 @@ vi.mock('node:fs/promises', () => ({ ...memoryFs.promises, default: memoryFs.pro
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const servers = [{ name: 'de1.api.radio-browser.info' }, { name: 'nl1.api.radio-browser.info' }];
-const station = { stationuuid: 'abc-1', name: ' Jazz FM ', country: 'Hungary', tags: 'jazz,smooth,', codec: 'MP3', bitrate: 128 };
+const station = { stationuuid: 'abc-1', name: ' Jazz FM ', country: 'Hungary', tags: 'jazz,smooth,', codec: 'MP3', bitrate: 128, clickcount: 42 };
 
 const requestedUrls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(([url]) => String(url));
 
@@ -63,7 +63,9 @@ describe('radio-browser client', () => {
       const { stations, hasMore } = await createRadioBrowser('Tunelle/1.0.0').searchStations({ name: 'jazz', tag: 'smooth' });
 
       expect(hasMore).toBe(false);
-      expect(stations).toEqual([{ uuid: 'abc-1', name: 'Jazz FM', country: 'Hungary', tags: ['jazz', 'smooth'], codec: 'MP3', bitrate: 128, hasLogo: false }]);
+      expect(stations).toEqual([
+        { uuid: 'abc-1', name: 'Jazz FM', country: 'Hungary', tags: ['jazz', 'smooth'], codec: 'MP3', bitrate: 128, plays: 42, hasLogo: false },
+      ]);
       const url = new URL(requestedUrls(fetchMock)[1]);
       expect(url.pathname).toBe('/json/stations/search');
       expect(Object.fromEntries(url.searchParams)).toMatchObject({

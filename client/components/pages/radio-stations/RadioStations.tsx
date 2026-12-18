@@ -31,11 +31,12 @@ interface RadioStationsProps {
 const searchDelay = 400;
 
 // the columns of the list; the ones with a sort sort it from their header, the names from A and the bitrate from the highest
-const columns: { column: 'name' | 'genres' | 'codec' | 'bitrate' | 'country'; sort?: { field: RadioSortField; ascending: boolean } }[] = [
+const columns: { column: 'name' | 'genres' | 'codec' | 'bitrate' | 'plays' | 'country'; sort?: { field: RadioSortField; ascending: boolean } }[] = [
   { column: 'name', sort: { field: 'name', ascending: true } },
   { column: 'genres' },
   { column: 'codec' },
   { column: 'bitrate', sort: { field: 'bitrate', ascending: false } },
+  { column: 'plays', sort: { field: 'popularity', ascending: false } },
   { column: 'country', sort: { field: 'country', ascending: true } },
 ];
 
@@ -196,7 +197,8 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
             {columns.map(({ column, sort }) => (
               <span
                 key={column}
-                className={classNames({ [style.right]: column === 'bitrate' })}
+                className={classNames({ [style.right]: column === 'bitrate' || column === 'plays' })}
+                title={column === 'plays' ? t('radio.playsTitle') : undefined}
                 role="columnheader"
                 aria-sort={sort && sortField === sort.field ? (descending ? 'descending' : 'ascending') : sort ? 'none' : undefined}
               >
@@ -255,6 +257,7 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
               )}
             </span>
             <span className={style.right}>{station.bitrate || <span title={t('radio.bitrateUnknown')}>—</span>}</span>
+            <span className={style.right}>{station.plays?.toLocaleString() ?? <span title={t('radio.playsUnknown')}>—</span>}</span>
             <span className={style.country}>{station.country}</span>
             {renderFavourite(stationFavourite(station), style.favourite)}
           </div>
