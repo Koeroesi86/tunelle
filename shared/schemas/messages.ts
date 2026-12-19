@@ -49,7 +49,6 @@ export const messageSchemas = {
   REMOTE_LISTENER_STATE: remoteListenerStateSchema,
   REMOTE_NEARBY: remoteNearbySchema,
   UPDATE_STATE: updateStateSchema,
-  CLICKED_URL: z.object({ playlist: z.array(z.object({ file: z.string(), title: z.string().optional() })), url: z.string() }),
   SCANNING_FILE: z.object({ fileName: z.string(), progress: z.number(), totalCount: z.number() }),
   SCANNING_FOLDER: z.object({ folder: z.string() }),
   RADIO_STATIONS: z.object({ query: radioSearchSchema, stations: z.array(radioStationSchema), hasMore: z.boolean().optional(), error: z.string().optional() }),

@@ -1,15 +1,3 @@
-declare module 'playlist-parser' {
-  export interface PlaylistEntry {
-    file: string;
-    title?: string;
-    length?: number;
-  }
-
-  export const PLS: {
-    parse: (body: string) => PlaylistEntry[];
-  };
-}
-
 declare module 'windows-shortcuts-appid' {
   type Callback = (error?: Error) => void;
 

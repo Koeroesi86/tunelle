@@ -26,11 +26,6 @@ export type { PersistedSettings };
 /** The lists of the library that are fetched a page at a time: the tracks, the albums, the artists, album artists or genres, and the albums of the open one of those */
 export type PageKind = 'tracks' | 'albums' | 'groupAlbums' | GroupKind;
 
-export interface PlaylistItem {
-  file: string;
-  title?: string;
-}
-
 export interface UiState extends PersistedSettings {
   /** The text the albums and the tracks are searched for, it is not saved and starts empty with every view */
   librarySearch: string;
@@ -270,7 +265,6 @@ export type AppAction =
   | PayloadAction<'FILES_ADDED', { fileList: FileList }>
   | PayloadAction<'REMOVE_FOLDER', { path: string }>
   | EmptyAction<'FOLDER_REMOVED_FROM_LIBRARY'>
-  | PayloadAction<'CLICKED_URL', { playlist: PlaylistItem[]; url: string }>
   | PayloadAction<'RESTORE_SETTINGS', { settings: Partial<PersistedSettings> }>
   | PayloadAction<'SCANNING_FOLDER', { folder: string }>
   | PayloadAction<'SCANNING_FILE', { fileName: string; progress: number; totalCount: number }>

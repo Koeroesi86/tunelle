@@ -30,7 +30,7 @@ import { actionMiddleware, onAction } from '../on-action';
 import { createPlaybackWatcher } from './playback-watcher';
 
 import type { Store } from '../on-action';
-import type { PageKind, PersistedSettings, PlaylistItem, UiState } from '../types';
+import type { PageKind, PersistedSettings, UiState } from '../types';
 
 const send = (...args: Parameters<Backend['send']>) => getBackend().send(...args);
 
@@ -55,7 +55,6 @@ function addListeners(store: Store) {
   onMessage('LIBRARY_UPDATED', emptyMessage, (payload) => store.dispatch({ type: 'LIBRARY_UPDATED', payload }));
   onMessage('TRACKS_ADDED_TO_LIBRARY', emptyMessage, (payload) => store.dispatch({ type: 'TRACKS_ADDED_TO_LIBRARY', payload }));
   onMessage('MAXIMIZED_APP', messageSchemas.MAXIMIZED_APP, (payload) => store.dispatch({ type: 'MAXIMIZED_APP', payload }));
-  onMessage('CLICKED_URL', messageSchemas.CLICKED_URL, (payload) => store.dispatch({ type: 'CLICKED_URL', payload }));
   onMessage('SET_PLAYING', messageSchemas.SET_PLAYING, (payload) => store.dispatch({ type: 'SET_PLAYING', payload }));
   onMessage('REMOTE_HOST_STATE', messageSchemas.REMOTE_HOST_STATE, (payload) => store.dispatch({ type: 'REMOTE_HOST_STATE', payload }));
   onMessage('REMOTE_NEARBY', messageSchemas.REMOTE_NEARBY, (payload) => store.dispatch({ type: 'REMOTE_NEARBY', payload }));
@@ -238,19 +237,6 @@ const saveSettings = (uiState: UiState) => send('SAVE_SETTINGS', Object.fromEntr
 /** The state is saved a moment after the last change, as the handlers run before the reducer */
 const saveLater = debounce((store: Store) => saveSettings(store.getState().uiState), 500);
 
-const toPlaylistTrack = ({ file, title }: PlaylistItem): Track => ({
-  path: file,
-  title: title ?? '',
-  artist: '',
-  album: '',
-  year: '',
-  track: '',
-  disk: '',
-  genre: '',
-  picture: null,
-  duration: 0,
-});
-
 const notifyPlaying = (track: Track, onClick: () => void) => {
   const notification: NotificationOptions & { image?: string } = {
     body: `${track.artist}\n${track.album}`,
@@ -345,7 +331,6 @@ const handleActions = actionMiddleware((store) => [
     send('CLOSE_APP', {});
   }),
   ...(['MINIMIZE_APP', 'MAXIMIZE_APP'] as const).map((type) => onAction(type, () => send(type, {}))),
-  onAction('CLICKED_URL', ({ payload }) => store.dispatch({ type: 'PLAY_TRACKS', payload: { tracks: payload.playlist.map(toPlaylistTrack) } })),
   ...(['PLAY_TRACKS', 'ADD_TO_QUEUE', 'PLAY_NEXT'] as const).map((type) => onAction(type, ({ payload }) => prioritiseLoudness(payload.tracks))),
   onAction('PLAY_TRACK', ({ payload }) => {
     if (!payload.track) return;

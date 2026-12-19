@@ -8,7 +8,6 @@ import type { ListenerContext } from './listener-context';
 import registerWindowListeners from './register-window-listeners';
 import registerStateListeners from './register-state-listeners';
 import registerLibraryListeners from './register-library-listeners';
-import registerPlaylistDownload from './register-playlist-download';
 import registerRadioListeners from './register-radio-listeners';
 import registerFavouriteListeners from './register-favourite-listeners';
 import registerHistoryListeners from './register-history-listeners';
@@ -32,7 +31,6 @@ const registrars: ((context: ListenerContext) => void)[] = [
   registerWindowListeners,
   registerStateListeners,
   registerLibraryListeners,
-  registerPlaylistDownload,
   registerRadioListeners,
   registerFavouriteListeners,
   registerHistoryListeners,
