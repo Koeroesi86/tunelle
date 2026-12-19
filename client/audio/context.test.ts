@@ -723,4 +723,170 @@ describe('audio context', () => {
     expect(transport.pause).toHaveBeenCalledOnce();
     expect(transport.seek).toHaveBeenCalledExactlyOnceWith(4);
   });
+
+  describe('listeners and failures', () => {
+    const elementAt = (currentTime: number, values: Record<string, unknown> = {}) => {
+      const node = document.createElement('audio');
+      Object.entries({ currentTime, ...values }).forEach(([key, value]) => Object.defineProperty(node, key, { value, writable: true }));
+      return node;
+    };
+
+    beforeEach(() => {
+      setSinkId.mockReset().mockResolvedValue(undefined);
+      Object.keys(deviceRates).forEach((id) => delete deviceRates[id]);
+      brokenDevices.clear();
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('tells a listener that was removed nothing more', async () => {
+      const { audio } = await setup();
+      const status = vi.fn();
+      const replaced = vi.fn();
+      audio.addPlayStatusListener(status);
+      audio.addOutputChangeListener(replaced);
+      audio.removePlayStatusListener(status);
+      audio.removeOutputChangeListener(replaced);
+
+      audio.setTransport(undefined).playing(true);
+      audio.releaseElements();
+
+      expect(status).not.toHaveBeenCalled();
+      expect(replaced).not.toHaveBeenCalled();
+    });
+
+    it('calls a listener of the mount at once when an element is there already', async () => {
+      const { audio } = await setup();
+      audio.connectNode(document.createElement('audio'));
+      const listener = vi.fn();
+
+      audio.onAudioMounted(listener);
+
+      expect(listener).toHaveBeenCalledOnce();
+    });
+
+    it('seeks the element, but not for the drift between its clock and the one of the player', async () => {
+      const { audio } = await setup();
+      const node = elementAt(7, { duration: 100 });
+      audio.connectNode(node);
+      node.currentTime = 7;
+
+      audio.seek(7.05);
+      expect(node.currentTime).toBe(7);
+
+      audio.seek(30);
+      expect(node.currentTime).toBe(30);
+    });
+
+    it('does not take the pause of an element at its end for one of the listener', async () => {
+      const { audio } = await setup();
+      const node = elementAt(7, { ended: true });
+      const status = vi.fn();
+      audio.addPlayStatusListener(status);
+      audio.connectNode(node);
+
+      node.dispatchEvent(new Event('pause'));
+
+      expect(status).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of an element that waits and fails', async () => {
+      const { audio } = await setup();
+      const standby = document.createElement('audio');
+      const failed = vi.fn();
+      audio.addPlayFailureListener(failed);
+      audio.connectNode(document.createElement('audio'));
+      audio.connectStandbyNode(standby);
+
+      standby.dispatchEvent(new Event('error'));
+
+      expect(failed).not.toHaveBeenCalled();
+    });
+
+    it('has no output to check while an element plays before the filters are connected', async () => {
+      const { audio } = await setup();
+      const node = document.createElement('audio');
+      const thrown = vi.fn((event: ErrorEvent) => event.preventDefault());
+      window.addEventListener('error', thrown);
+      audio.connectNode(node);
+
+      node.dispatchEvent(new Event('timeupdate'));
+      window.removeEventListener('error', thrown);
+
+      expect(thrown).not.toHaveBeenCalled();
+    });
+
+    it('does not tell the time of the element while another player plays', async () => {
+      const { audio } = await setup();
+      const listener = vi.fn();
+      audio.addTimeChangeListener(listener);
+      audio.connectNode(elementAt(7));
+
+      audio.setTransport({ play: vi.fn(), pause: vi.fn(), seek: vi.fn(), analyser: { frequencyBinCount: 1, getByteFrequencyData: vi.fn() } });
+      vi.advanceTimersByTime(1000);
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('tells that the other player failed to play', async () => {
+      const { audio } = await setup();
+      const failed = vi.fn();
+      audio.addPlayFailureListener(failed);
+
+      audio.setTransport(undefined).failed();
+
+      expect(failed).toHaveBeenCalledOnce();
+    });
+
+    it('writes to the console when the new context does not start and the old one does not close', async () => {
+      const { audio, contexts } = await setup();
+      const stuck = new Error('stuck');
+      contexts[0].close.mockRejectedValue(stuck);
+      vi.stubGlobal(
+        'AudioContext',
+        class {
+          resume = () => Promise.reject(stuck);
+          addEventListener = vi.fn();
+          createGain = fakeGain;
+        }
+      );
+
+      audio.releaseElements();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(console.warn).toHaveBeenCalledWith('audio context not resumed', stuck);
+      expect(console.warn).toHaveBeenCalledWith('audio context not closed', stuck);
+    });
+
+    it('switches again after a switch that failed', async () => {
+      const { audio } = await setup();
+      setSinkId.mockRejectedValueOnce(new Error('unplugged')).mockRejectedValueOnce(new Error('no default'));
+
+      await expect(audio.setOutputDevice('a1')).rejects.toThrow('no default');
+      await audio.setOutputDevice('b2');
+
+      expect(setSinkId).toHaveBeenLastCalledWith('b2');
+    });
+
+    it('does not follow the default device for a context that was replaced', async () => {
+      const { audio, contexts } = await setup();
+      audio.releaseElements();
+
+      contexts[0].sinkchange();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(contexts).toHaveLength(2);
+    });
+
+    it('writes to the console when the new default device cannot be followed', async () => {
+      const { contexts } = await setup();
+      brokenDevices.add('');
+
+      contexts[0].sinkchange();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(console.warn).toHaveBeenCalledWith('default device not followed', expect.objectContaining({ message: 'unplugged' }));
+    });
+  });
 });

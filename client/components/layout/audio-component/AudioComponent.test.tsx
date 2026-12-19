@@ -1505,3 +1505,129 @@ describe('AudioComponent audio context replaced', () => {
     expect(listeners.size).toBe(0);
   });
 });
+
+describe('AudioComponent when play is refused and at its edges', () => {
+  const file: Track = { ...station, path: '/music/a.flac' };
+  const refused = new Error('not allowed');
+  const listeners = new Set<(resume: { position: number; wasPlaying: boolean }) => void>();
+  const trackEnded = vi.fn();
+  const keepPosition = vi.fn();
+  let play: MockInstance<HTMLMediaElement['play']>;
+  let error: MockInstance<typeof console.error>;
+
+  const props = (currentSong: Track | null, isPlaying: boolean, cutShort?: { path: string }) => (
+    <AudioComponent
+      readFormat={noFormat}
+      devices={[]}
+      currentSong={currentSong}
+      isPlaying={isPlaying}
+      cutShort={cutShort}
+      volume={1}
+      trackEnded={trackEnded}
+      stopPlaying={vi.fn()}
+      keepPosition={keepPosition}
+      connectNode={vi.fn()}
+      connectStandbyNode={vi.fn()}
+      activateNode={vi.fn()}
+      releaseElements={vi.fn()}
+      normalization="album"
+      setNormalization={vi.fn()}
+      outputDevice={undefined}
+      setOutputDevice={vi.fn().mockResolvedValue(undefined)}
+      addOutputChangeListener={(listener) => listeners.add(listener)}
+      removeOutputChangeListener={(listener) => listeners.delete(listener)}
+      upNext={null}
+    />
+  );
+  const elements = (view: ReturnType<typeof render>) => Array.from(view.container.querySelectorAll('audio'));
+  const playing = (song: Track) => {
+    const view = render(props(null, false));
+    view.rerender(props(song, true));
+    return view;
+  };
+
+  beforeEach(() => {
+    listeners.clear();
+    trackEnded.mockClear();
+    keepPosition.mockClear();
+    play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('logs a refused play of a new track', async () => {
+    play.mockRejectedValue(refused);
+
+    playing(file);
+
+    await waitFor(() => expect(error).toHaveBeenCalledWith(refused));
+  });
+
+  it('logs a refused play of a file that is loaded again after an error', async () => {
+    const view = playing(file);
+    play.mockRejectedValue(refused);
+
+    fireEvent.error(elements(view)[0]);
+
+    await waitFor(() => expect(error).toHaveBeenCalledWith(refused));
+  });
+
+  it('logs a refused play on the elements of a new audio context', async () => {
+    playing(file);
+    play.mockRejectedValue(refused);
+
+    act(() => listeners.forEach((listener) => listener({ position: 5, wasPlaying: true })));
+
+    await waitFor(() => expect(error).toHaveBeenCalledWith(refused));
+  });
+
+  it('logs a refused play of a station that is connected to again', async () => {
+    vi.useFakeTimers();
+    const view = playing(station);
+    play.mockRejectedValue(refused);
+
+    fireEvent.error(elements(view)[0]);
+    await act(() => vi.runOnlyPendingTimersAsync());
+
+    expect(error).toHaveBeenCalledWith(refused);
+  });
+
+  it('passes over nothing for an error while there is no track', () => {
+    const view = render(props(null, true));
+
+    fireEvent.error(elements(view)[0]);
+
+    expect(trackEnded).not.toHaveBeenCalled();
+  });
+
+  it('plays on when the file that was cut short is no longer named', () => {
+    const view = playing(file);
+    view.rerender(props(file, true, { path: '/music/other.flac' }));
+
+    view.rerender(props(file, true));
+
+    expect(elements(view)[0].getAttribute('src')).toContain(encodeURIComponent('/music/a.flac'));
+  });
+
+  it('keeps no position of the element that waits', () => {
+    const view = playing(file);
+
+    fireEvent.timeUpdate(elements(view)[1]);
+
+    expect(keepPosition).not.toHaveBeenCalled();
+  });
+
+  it('does not take a play of the element that waits for a new start of the track that ended', () => {
+    const view = playing(file);
+    fireEvent.ended(elements(view)[0]);
+
+    fireEvent.play(elements(view)[1]);
+    fireEvent.ended(elements(view)[0]);
+
+    expect(trackEnded).toHaveBeenCalledTimes(1);
+  });
+});
