@@ -252,7 +252,6 @@
     "mime-types": "^3.0.2",
     "minimist": "^1.2.8",
     "music-metadata": "^13.2.2",
-    "playlist-parser": "^0.0.12",
     "sharp": "^0.35.6",
     "slugify": "^1.6.9",
     "windows-shortcuts-appid": "^0.3.2",

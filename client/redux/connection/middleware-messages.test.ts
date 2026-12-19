@@ -40,7 +40,6 @@ const messages: { [C in Channel]: z.input<(typeof messageSchemas)[C]> } = {
   REMOTE_LISTENER_STATE: { status: 'idle' },
   REMOTE_NEARBY: [],
   UPDATE_STATE: { version: '1.0.0', electron: '1', chrome: '1', automatic: true, allowMetered: false, status: { kind: 'checking' } },
-  CLICKED_URL: { playlist: [{ file: 'http://radio.example/a' }], url: 'http://radio.example/list.m3u' },
   SCANNING_FILE: { fileName: 'a.flac', progress: 1, totalCount: 2 },
   SCANNING_FOLDER: { folder: '/music' },
   TRACK_CUT_SHORT: { path: '/music/a.flac' },
@@ -297,22 +296,6 @@ describe('connection middleware, message by message', () => {
     store.dispatch({ type: 'FILES_ADDED', payload: { fileList: Object.assign([file], { item: () => file }) } });
 
     expect(send).toHaveBeenCalledWith('ADD_FOLDERS_TO_LIBRARY', [expect.objectContaining({ name: 'a.flac', path: '/dropped/a.flac' })]);
-  });
-
-  it('plays the addresses of a playlist that was clicked, with the address as the path and what it says of the title', async () => {
-    const { receive, dispatched } = await setup();
-
-    receive('CLICKED_URL', { playlist: [{ file: 'http://radio.example/a', title: 'A' }, { file: 'http://radio.example/b' }], url: 'u' });
-
-    expect(dispatched).toContainEqual({
-      type: 'PLAY_TRACKS',
-      payload: {
-        tracks: [
-          expect.objectContaining({ path: 'http://radio.example/a', title: 'A' }),
-          expect.objectContaining({ path: 'http://radio.example/b', title: '' }),
-        ],
-      },
-    });
   });
 
   it('notifies about a track with its cover, and tells the app when the notification is clicked', async () => {
