@@ -18,9 +18,9 @@ Two apps on one machine, each with its own profile: `session` is the host (with 
 3. Host: Approve in the dialog that asks on whatever page is open. Listener: "Listening to 127.0.0.1:<port>".
 4. Host plays Pitch Perfect (440 Hz). Listener: "Listen along", and the audio it sends out is 440 Hz (`expectTone`).
 
-The same helper pairs the two apps for the other tests of the file, each asserted on the audio or the playback position: pause and play (silence, then 440 Hz again), the next track (880 Hz on both), a seek (the two positions are less than 1.5 s apart), a revoke (silence on the listener, "The host does not know this device any more"), and a skip that the listener sends after the host granted Skip (880 Hz on both).
+The same helper pairs the two apps for the other tests of the file, each asserted on the audio: pause and play (silence, then 440 Hz again); a skip that the listener sends after the host allowed Skip (880 Hz on both); and a block (the listener goes silent and is told the host does not know it, then asks again and is told it is blocked, while the host shows no dialog). A seek, a revoke and the other controls are unit and integration tests (`use-remote-follow.test.tsx`, `host-server.integration.test.ts`, `listener-client.integration.test.ts`); the offset between the clocks is `listener-client.test.ts` (`x-tunelle-time`).
 
-Not covered here: the codes are not compared (the test cannot see two screens as a person does), mDNS discovery, a clock offset between two computers, a denied or blocked device, the volume and the queue.
+Not covered here: the codes are not compared (the test cannot see two screens as a person does), mDNS discovery between two computers, a real clock offset, and the volume and the queue (a listener cannot add to the queue; the volume command is `use-remote-host.test.tsx`).
 
 ## By hand
 
