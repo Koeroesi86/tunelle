@@ -51,7 +51,7 @@ describe('the library repository', () => {
       await getFoldersInside(database, '/music/100%_pure/');
 
       expect(calls()[0].query).toContain('ORDER BY path ASC');
-      expect(calls()[1].variables).toEqual([`/music/100!%!_pure${path.sep}%`]);
+      expect(calls()[1].variables).toEqual([`/music/100%_pure${path.sep}*`]);
     });
 
     it('saves and deletes a folder with a query for each', async () => {
@@ -76,8 +76,8 @@ describe('the library repository', () => {
       await getTracksInside(database, 'C:\\Music\\');
       await hasTracksInside(database, '/music');
 
-      expect(calls()[0].variables).toEqual(['C:/Music/%', `C:\\Music${path.sep}%`].filter((value, index, all) => all.indexOf(value) === index));
-      expect(calls()[1].variables).toEqual(['/music/%', `/music${path.sep}%`].filter((value, index, all) => all.indexOf(value) === index));
+      expect(calls()[0].variables).toEqual(['C:/Music/*', `C:\\Music${path.sep}*`].filter((value, index, all) => all.indexOf(value) === index));
+      expect(calls()[1].variables).toEqual(['/music/*', `/music${path.sep}*`].filter((value, index, all) => all.indexOf(value) === index));
     });
 
     it('tells whether there is a track below a folder', async () => {
@@ -157,7 +157,7 @@ describe('the library repository', () => {
       await getLibrary(database, query);
 
       expect(last()?.query).toContain('ORDER BY path ASC');
-      expect(last()?.variables).toEqual(['/m/a/%', '/m/a\\%', '%bea%', '%bea%', '%bea%']);
+      expect(last()?.variables).toEqual(['/m/a/*', '/m/a\\*', '%bea%', '%bea%', '%bea%']);
       expect(last()?.query).toContain('title_key LIKE ?');
     });
 
@@ -201,7 +201,7 @@ describe('the library repository', () => {
         ['adam', '#112233', []],
         ['rock', undefined, ['a.png', 'b.png']],
       ]);
-      expect(calls()[0].variables).toEqual(['/m/%', '/m\\%', '%ro!_%', 20, 0]);
+      expect(calls()[0].variables).toEqual(['/m/*', '/m\\*', '%ro!_%', 20, 0]);
       expect(calls()[0].query).toContain('COUNT(*) ASC'.replace(' ASC', ' DESC'));
     });
 
@@ -237,7 +237,7 @@ describe('the library repository', () => {
 
       expect(page.total).toBe(7);
       expect(page.items[0]).toMatchObject({ id: `${path.dirname('/m/a/1.flac')} - One`, path: path.dirname('/m/a/1.flac'), accent: '#112233' });
-      expect(calls()[0].variables).toEqual(['/m/%', '/m\\%', 'adam', '%one%', '%one%', '%one%', 10, 0]);
+      expect(calls()[0].variables).toEqual(['/m/*', '/m\\*', 'adam', '%one%', '%one%', '%one%', 10, 0]);
       expect(calls()[0].query).toContain('HAVING MAX(');
       expect(calls()[0].query).toContain('ORDER BY (1 = 0) ASC, COUNT(*) DESC, MIN(path) ASC');
     });

@@ -5,6 +5,7 @@ import type { DatabaseSync as Database } from 'node:sqlite';
 import {
   deleteFolders,
   deleteTracks,
+  deleteTracksInside,
   findPlayableTrack,
   findTrackPath,
   getFolders,
@@ -55,6 +56,31 @@ describe('libraryRepository', () => {
     ]);
 
     expect((await getFoldersInside(database, path.join(music, '100%'))).map((folder) => folder.path)).toEqual([path.join(music, '100%', 'live')]);
+  });
+
+  it('takes a folder whose name differs in letter case for another one', async () => {
+    const music = path.resolve('music');
+    const upper = path.resolve('Music');
+    await saveFolders(database, [
+      { path: path.join(music, 'live'), lastModified: 1 },
+      { path: path.join(upper, 'live'), lastModified: 1 },
+    ]);
+    await addTrack(database, track('/music/one.flac'));
+    await addTrack(database, track('/Music/two.flac'));
+
+    expect((await getFoldersInside(database, music)).map((folder) => folder.path)).toEqual([path.join(music, 'live')]);
+    expect((await getLibrary(database, { sort: undefined, folders: ['/music'] })).map((stored) => stored.path)).toEqual(['/music/one.flac']);
+    await deleteTracksInside(database, '/music');
+    expect((await getLibrary(database, unsorted)).map((stored) => stored.path)).toEqual(['/Music/two.flac']);
+  });
+
+  it('finds the tracks of a folder with the characters of GLOB in its name, and of no folder they would match', async () => {
+    await addTrack(database, track('/music/[live] *?/one.flac'));
+    await addTrack(database, track('/music/l xx/two.flac'));
+
+    expect((await getLibrary(database, { sort: undefined, folders: ['/music/[live] *?'] })).map((stored) => stored.path)).toEqual([
+      '/music/[live] *?/one.flac',
+    ]);
   });
 
   it('deletes folders and tracks by path', async () => {

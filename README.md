@@ -61,6 +61,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Bit-exact output](docs/app/bit-exact-output.md)
 - [When something does not play](docs/app/playback-failures.md)
 - [Library queries](docs/app/library-queries.md)
+- [Matching paths in the library](docs/app/library-paths.md)
 - [Artist photos](docs/app/artist-photos.md)
 - [Album covers](docs/app/album-covers.md)
 - [Supported formats](docs/app/supported-formats.md)
