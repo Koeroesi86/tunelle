@@ -49,7 +49,7 @@ const presetInput = z.object({ name: presetName });
 
 export const tools = {
   run_check: tool(
-    'Run one check of the repository and return the end of its output: lint, lint_fix (ESLint with Prettier), fallow, typecheck, test, test_integration, or verify (all required checks in order).',
+    'Run one check of the repository and return the end of its output: lint, lint_fix (Oxlint and Oxfmt), fallow, typecheck, test, test_integration, or verify (all required checks in order).',
     z.object({ name: checkName }),
     ({ name }) => checks[name]
   ),

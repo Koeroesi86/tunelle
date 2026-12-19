@@ -40,7 +40,7 @@ describe('findLongBlocks', () => {
   });
 
   it('does not count a directive, and it ends a block', () => {
-    expect(findLongBlocks(`${block(3)}\n// eslint-disable-next-line x\n${block(3)}`, 'a.ts')).toEqual([]);
+    expect(findLongBlocks(`${block(3)}\n// oxlint-disable-next-line x\n${block(3)}`, 'a.ts')).toEqual([]);
   });
 
   it('reads # comments in workflows and shell scripts only', () => {

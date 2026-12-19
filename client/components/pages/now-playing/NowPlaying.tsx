@@ -144,7 +144,7 @@ const NowPlaying = ({
                   className={classNames(style.track, { [style.current]: isCurrent, [style.unavailable]: unavailable, [style.dropTarget]: overIndex === index })}
                   onDoubleClick={() => !unavailable && playTrack(track)}
                   title={`#${index + 1} ${track.title}`}
-                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the row is a stop of the keyboard, for the keys that move it
+                  // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the row is a stop of the keyboard, for the keys that move it
                   tabIndex={0}
                   {...itemProps(index, index)}
                 >

@@ -36,8 +36,8 @@
     "test:integration": "vitest run --project integration",
     "test:timing": "vitest run --project timing",
     "test:coverage": "vitest run --coverage --project backend --project frontend",
-    "lint": "eslint --cache --cache-strategy content --cache-location .cache/eslint/ .",
-    "lint:fix": "eslint --fix .",
+    "lint": "oxlint --report-unused-disable-directives && oxfmt --check",
+    "lint:fix": "oxfmt && oxlint --fix",
     "fallow": "fallow",
     "site": "node scripts/tooling/serve-site.js",
     "social-preview": "node scripts/tooling/generate-social-preview.js",
@@ -275,22 +275,18 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
-    "@typescript-eslint/parser": "^8.74.0",
     "@vitest/coverage-v8": "^5.1.2",
     "classnames": "^2.5.1",
     "css-loader": "^7.1.5",
     "electron": "^45.6.1",
     "electron-builder": "^26.15.3",
     "esbuild-loader": "^4.5.0",
-    "eslint": "^10.16.0",
-    "eslint-plugin-jsx-a11y": "^6.10.2",
-    "eslint-plugin-prettier": "^5.5.7",
     "fallow": "^3.56.0",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "path-browserify": "^1.0.1",
-    "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-icons": "^5.7.0",
@@ -302,7 +298,6 @@
     "style-loader": "^4.0.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "typescript6": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2",
     "vitest-axe": "^0.1.0",
     "webpack": "^5.113.0",
@@ -316,15 +311,6 @@
     "glob@13": "^14.0.2",
     "minimatch@10": "^11.0.1",
     "@electron/universal": "^3.0.6",
-    "@typescript-eslint/eslint-plugin": {
-      "typescript": "$typescript"
-    },
-    "@typescript-eslint/parser": {
-      "typescript": "$typescript"
-    },
-    "eslint-plugin-jsx-a11y": {
-      "eslint": "$eslint"
-    },
     "semver@~7.7.3": "^7.8.6"
   }
 }

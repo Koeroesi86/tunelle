@@ -115,7 +115,7 @@ const AddToPlaylist = ({ source, playlists, add, create, of, className, tabIndex
       {position &&
         createPortal(
           // a portal still passes events up the React tree, to the row that holds the button
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the dialog only stops those clicks, and takes the keys of what it holds
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the dialog only stops those clicks, and takes the keys of what it holds
           <div
             ref={menu}
             // a menu may hold nothing but its items, so the field of a new playlist makes this a dialog around one

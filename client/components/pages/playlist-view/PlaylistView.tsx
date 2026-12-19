@@ -151,7 +151,7 @@ const PlaylistView = ({
         {playlist.entries.map(({ id, track, available }, index) => (
           <div
             key={id}
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the entry is a stop of the keyboard, for the keys that move it
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the entry is a stop of the keyboard, for the keys that move it
             tabIndex={0}
             className={classNames(style.entry, { [style.unavailable]: !available, [style.dropTarget]: overIndex === index })}
             onDoubleClick={() => available && playTracks(getPlaylistTracks({ ...playlist, entries: playlist.entries.slice(index) }))}

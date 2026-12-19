@@ -6,7 +6,7 @@ Electron lossless audio player: main process in `electron/` (TypeScript, SQLite 
 
 CI (`.github/workflows/`: `test.yml`, `dist.yml`, wired together by `pr-checks.yml` for pull requests and `build.yml` for `master`) runs these (in this order within a job): 1, 2, 3 and 7 once on Linux (the `static` job of `test.yml`), and beside it the rest on Linux, macOS and Windows (the `test` job runs 4, 5, 6 and the build of 8; on pull requests `dist.yml` also starts at once):
 
-1. `npm run lint` (ESLint with Prettier; fix with `npm run lint:fix`, not `prettier --write`)
+1. `npm run lint` (Oxlint and `oxfmt --check`, [docs/development/lint.md](docs/development/lint.md); fix with `npm run lint:fix`, not `prettier --write`)
 2. `npm run fallow` (dead code, unused dependencies and stale suppressions fail; complexity and duplication are reported)
 3. `npm run typecheck`
 4. `npm run test:coverage` (Vitest with coverage thresholds in `vitest.config.ts`, `--project backend` or `--project frontend` for one side with `npm test`)
@@ -40,7 +40,6 @@ Delegate without being asked: a wide search to the `Explore` subagent, a CI fail
 - Choose the tier before writing a test: unit; integration only for what a unit test can not show; end to end only for what neither can, and an issue that asks for an end to end test does not waive this. Each spec and integration test file says it on its `// Needs the real …:` line ([docs/development/unit-tests.md](docs/development/unit-tests.md)).
 - The code of the app does not take a parameter, an option or a default only so that a test can replace it (`fetcher = fetch`, `now = Date.now`, `pause`, `random`, `gap`, a date that no caller passes, or a fallback for when Electron is not there): it calls `fetch`, `Date.now()`, `setTimeout`, `Math.random` and `utilityProcess` itself, and the test replaces the global (`vi.stubGlobal('fetch', …)`, `vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] })` with `vi.setSystemTime`, `vi.spyOn(Math, 'random')`) or the module (`vi.mock('electron')`; the backend tests get a fake `utilityProcess` from `electron/test-utility-process.ts`). A wait is a `setTimeout` promise, as the fake timers do not cover `timers/promises`. A parameter that the app passes, or that the user sets (a `TUNELLE_` variable), is not a test seam.
 - User-facing text goes in `shared/locales/en.json` (the complete source of truth) and is shown with `useTranslation()` in the renderer or `getMainTranslator()` in `electron/`, never written into a component; a new language is a `shared/locales/<tag>.json` that is added to `shared/locales/index.ts`, and a key it lacks shows the English text.
-- Lint runs on TypeScript 6 through a hook in `eslint.config.js` while the compiler is TypeScript 7 ([docs/development/typescript-eslint.md](docs/development/typescript-eslint.md)).
 - Data that crosses a boundary has a Zod schema and its type is inferred from it ([docs/development/validation.md](docs/development/validation.md)).
 - No `any` or casts; fallow suppressions need a reason.
 - Issues (`gh issue create`) follow the forms in `.github/ISSUE_TEMPLATE/` (`bug.yml`, `enhancement.yml`): the same sections as headings (Problem, then where it is in the code, the fix or what is wanted, and how to check it or the acceptance), with the `bug` or `enhancement` label.
