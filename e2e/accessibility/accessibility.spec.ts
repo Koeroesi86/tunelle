@@ -101,6 +101,26 @@ for (const { colorScheme, name, open } of cases) {
   });
 }
 
+/** The modes that change the colours the app is shown in: the muted text turns into the text colour, and the system palette replaces the theme. See docs/development/accessibility.md */
+const colourModes = [
+  { name: 'more contrast', media: { contrast: 'more' } },
+  { name: 'forced colours', media: { forcedColors: 'active' } },
+] as const;
+const modeScenes = scenes.filter(({ name }) => ['home', 'library', 'now playing', 'settings', 'a question dialog'].includes(name));
+
+const modeCases = (['light', 'dark'] as const).flatMap((colorScheme) =>
+  colourModes.flatMap((mode) => modeScenes.map((scene) => ({ colorScheme, mode, ...scene })))
+);
+
+for (const { colorScheme, mode, name, open } of modeCases) {
+  test(`${name} in ${colorScheme} mode with ${mode.name} has no serious accessibility violations`, async ({ session: { page } }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', ...mode.media });
+    await open(page);
+
+    expect(await accessibilityViolations(page)).toEqual([]);
+  });
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the Internet Archive and an item of it in ${colorScheme} mode have no serious accessibility violations`, async ({ start }) => {
     const archive = await startArchive();

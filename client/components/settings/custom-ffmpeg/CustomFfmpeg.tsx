@@ -109,7 +109,7 @@ const CustomFfmpeg = ({
           <div className={style.itemText}>{t('ffmpeg.suggest.body', { path: suggested.path })}</div>
           {addedBlock(suggested.added)}
           <div className={style.buttons}>
-            <button className={style.primary} onClick={() => chooseDetected(suggestedIndex)} aria-label={t('ffmpeg.useDetectedFor', { path: suggested.path })}>
+            <button className={style.primary} onClick={() => chooseDetected(suggestedIndex)} aria-label={t('ffmpeg.suggest.useFor', { path: suggested.path })}>
               {t('ffmpeg.suggest.use')}
             </button>
             <button className={style.quiet} onClick={() => setDismissed(true)}>

@@ -688,6 +688,7 @@
   "ffmpeg.suggest.title": "An ffmpeg was found on this computer",
   "ffmpeg.suggest.body": "{path} can decode formats that the bundled ffmpeg cannot. If you use it, Tunelle tries it first, and it runs on your music files and on radio streams.",
   "ffmpeg.suggest.use": "Use it",
+  "ffmpeg.suggest.useFor": "Use it: the ffmpeg at {path}",
   "ffmpeg.suggest.dismiss": "Not now",
   "ffmpeg.addedNone": "It adds no decoder to the bundled ffmpeg.",
   "ffmpeg.records": "Since it was chosen",
