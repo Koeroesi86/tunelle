@@ -191,16 +191,16 @@
     --overlay-faint: var(--overlay-strong);
   }
 
-  // fills sit on fills, so the full strong step on a dark window came to #7c7c7c and white text on it measured 4.17 (see docs/development/accessibility.md)
+  // fills sit on fills, so a stronger step than the usual one on a dark window came to #7d7d7d, and white text on it measured 4.11 (see docs/development/accessibility.md)
   :root[data-theme='dark'] {
-    --overlay: rgba(255, 255, 255, 0.14);
-    --overlay-faint: rgba(255, 255, 255, 0.14);
+    --overlay: rgba(255, 255, 255, 0.1);
+    --overlay-faint: rgba(255, 255, 255, 0.1);
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) {
-      --overlay: rgba(255, 255, 255, 0.14);
-      --overlay-faint: rgba(255, 255, 255, 0.14);
+      --overlay: rgba(255, 255, 255, 0.1);
+      --overlay-faint: rgba(255, 255, 255, 0.1);
     }
   }
 }
