@@ -158,4 +158,71 @@ describe('AddToPlaylist', () => {
 
     expect(onRowClick).not.toHaveBeenCalled();
   });
+
+  it('stays open for a pointer inside it', () => {
+    renderButton();
+    open();
+
+    fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Playlist name' }));
+
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('closes on a second press of its button', () => {
+    renderButton();
+    open();
+    const button = screen.getByRole('button', { name: 'Add to a playlist' });
+
+    fireEvent.mouseDown(button);
+    fireEvent.click(button);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(['blur', 'resize'])('closes on a %s of the window, as it is placed only once', (type) => {
+    renderButton();
+    open();
+
+    fireEvent(window, new Event(type));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('creates no playlist when a name of spaces only is submitted, and stays open', () => {
+    const { create } = renderButton();
+    open();
+
+    fireEvent.change(screen.getByLabelText('Playlist name'), { target: { value: '   ' } });
+    fireEvent.submit(screen.getByLabelText('Playlist name'));
+
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('leaves the keys other than the arrows and Escape to the field', () => {
+    renderButton();
+    open();
+    const input = screen.getByRole('textbox', { name: 'Playlist name' });
+    input.focus();
+
+    const notPrevented = fireEvent.keyDown(input, { key: 'Home' });
+
+    expect(notPrevented).toBe(true);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('does not pass a double click on its button or in it to the row that holds it', () => {
+    const onRowDoubleClick = vi.fn();
+    render(
+      <div onDoubleClick={onRowDoubleClick}>
+        <AddToPlaylist source={track} playlists={playlists} add={vi.fn()} create={vi.fn()} />
+      </div>
+    );
+
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Add to a playlist' }));
+    open();
+    fireEvent.doubleClick(screen.getByRole('dialog'));
+
+    expect(onRowDoubleClick).not.toHaveBeenCalled();
+  });
 });

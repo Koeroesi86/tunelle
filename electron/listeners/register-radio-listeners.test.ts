@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { IpcMainEvent } from 'electron';
 import type { ListenerContext } from './listener-context';
 import registerRadioListeners from './register-radio-listeners';
+import { toRadioQuery } from '../services/radio/radio-browser';
 
 type Listener = (event: IpcMainEvent, payload?: unknown) => void;
 
@@ -41,5 +42,59 @@ describe('registerRadioListeners when the directory does not answer', () => {
         'The radio directory did not answer for the tags: fetch failed: read ECONNRESET',
       ])
     );
+  });
+});
+
+describe('registerRadioListeners', () => {
+  const send = vi.fn();
+  const event = { sender: { send } } as unknown as IpcMainEvent;
+  const searchStations = vi.fn();
+  const getOptions = vi.fn();
+  const getTags = vi.fn();
+  const query = toRadioQuery({ name: 'jazz' });
+
+  beforeEach(() => {
+    listeners.clear();
+    vi.clearAllMocks();
+    registerRadioListeners({ radio: { searchStations, getOptions, getTags } } as unknown as ListenerContext);
+  });
+
+  it('answers a search with the stations, whether there are more, and the query they are for', async () => {
+    searchStations.mockResolvedValue({ stations: [{ uuid: 'abc-1' }], hasMore: true });
+
+    listeners.get('RADIO_SEARCH')?.(event, { name: 'jazz' });
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith('RADIO_STATIONS', { query, stations: [{ uuid: 'abc-1' }], hasMore: true }));
+    expect(searchStations).toHaveBeenCalledWith(query);
+  });
+
+  it('answers a search that failed with the error and no stations', async () => {
+    searchStations.mockRejectedValue(new Error('timed out'));
+
+    listeners.get('RADIO_SEARCH')?.(event, { name: 'jazz' });
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith('RADIO_STATIONS', { query, stations: [], error: 'timed out' }));
+  });
+
+  it('sends each list of filter options on its own, also when another one fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    getOptions.mockImplementation((kind: string) => (kind === 'languages' ? Promise.reject(new Error('down')) : Promise.resolve([kind])));
+
+    listeners.get('RADIO_OPTIONS')?.(event);
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls).toEqual([
+      ['RADIO_OPTIONS_LOADED', { kind: 'countries', options: ['countries'] }],
+      ['RADIO_OPTIONS_LOADED', { kind: 'codecs', options: ['codecs'] }],
+    ]);
+    vi.mocked(console.warn).mockRestore();
+  });
+
+  it('sends the tags', async () => {
+    getTags.mockResolvedValue(['jazz']);
+
+    listeners.get('RADIO_TAGS')?.(event);
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith('RADIO_TAGS_LOADED', { tags: ['jazz'] }));
   });
 });
