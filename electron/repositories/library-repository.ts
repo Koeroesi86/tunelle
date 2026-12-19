@@ -26,6 +26,9 @@ import { getAlbumArtAccents } from '../library/art/album-art-accents';
 // ! is the escape character of the LIKE below, so % and _ in a folder name match themselves
 const escapeLike = (value: string) => value.replace(/[!%_]/g, '!$&');
 
+/** The paths that start with this one, in the same letter case: LIKE ignores it, GLOB does not. See docs/app/library-paths.md */
+const toPathPrefix = (prefix: string) => `${prefix.replace(/[*?[]/g, '[$&]')}*`;
+
 /** The columns of a track that a list shows. The loudness is not among them: a lookup for each of thousands of rows is cost for nothing, the player asks for the one track (`findTrackFormat`) */
 const trackColumns = [
   'path',
@@ -86,7 +89,7 @@ export const getFolders = (database: Database) =>
 export const getFoldersInside = (database: Database, folderPath: string) =>
   executeQuery(
     database,
-    { query: `SELECT path FROM folders WHERE path LIKE ? ESCAPE '!'`, variables: [`${escapeLike(folderPath.replace(/[\\/]+$/, '') + path.sep)}%`] },
+    { query: `SELECT path FROM folders WHERE path GLOB ?`, variables: [toPathPrefix(folderPath.replace(/[\\/]+$/, '') + path.sep)] },
     folderRowSchema.pick({ path: true })
   );
 
@@ -121,10 +124,10 @@ export const findTrackFormat = (database: Database, trackPath: string) =>
 const insidePatterns = (folderPath: string) => {
   const trimmed = folderPath.replace(/[\\/]+$/, '');
 
-  return [...new Set([`${trimmed.replace(/\\/g, '/')}/`, `${trimmed}${path.sep}`])].map((prefix) => `${escapeLike(prefix)}%`);
+  return [...new Set([`${trimmed.replace(/\\/g, '/')}/`, `${trimmed}${path.sep}`])].map(toPathPrefix);
 };
 
-const insideCondition = (patterns: string[]) => patterns.map(() => `path LIKE ? ESCAPE '!'`).join(' OR ');
+const insideCondition = (patterns: string[]) => patterns.map(() => 'path GLOB ?').join(' OR ');
 
 export const deleteTracksInside = (database: Database, folderPath: string) =>
   executeQueries(database, [
@@ -251,10 +254,10 @@ const toOrderBy = <F extends string>(orders: Record<F, FieldOrder>, sort: { fiel
 
 /** The library folders as a bound condition on a path; no folder is no condition, the tracks of every folder */
 const toFolderCondition = (folders: string[]) => {
-  const prefixes = folders.flatMap((folder) => ['/', '\\'].map((separator) => `${escapeLike(folder.replace(/[\\/]+$/, '') + separator)}%`));
+  const prefixes = folders.flatMap((folder) => ['/', '\\'].map((separator) => toPathPrefix(folder.replace(/[\\/]+$/, '') + separator)));
 
   return {
-    condition: prefixes.length ? `(${prefixes.map(() => `path LIKE ? ESCAPE '!'`).join(' OR ')})` : '',
+    condition: prefixes.length ? `(${prefixes.map(() => 'path GLOB ?').join(' OR ')})` : '',
     variables: prefixes,
   };
 };
