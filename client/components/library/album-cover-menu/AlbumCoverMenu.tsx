@@ -90,7 +90,7 @@ const AlbumCoverMenu = ({ failure, candidates, initialQuery, change, search, dow
               value={query}
               aria-label={t('albumCover.searchLabel')}
               onChange={(event) => setQuery(event.target.value)}
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- the person asked for the search, so the field takes the focus
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person asked for the search, so the field takes the focus
               autoFocus
             />
             <button type="submit" className={style.searchButton} disabled={waiting}>

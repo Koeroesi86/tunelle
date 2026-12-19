@@ -90,9 +90,9 @@ function LoadingSplash() {
           <div id="splash-progress-bar" style={style.bar} />
         </div>
         <div id="splash-actions" style={style.actions}>
-          {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- the preload script sets the text and shows the box; it is hidden until then. See docs/app/startup.md */}
+          {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the preload script sets the text and shows the box; it is hidden until then. See docs/app/startup.md */}
           <button style={style.button} />
-          {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- as the button above */}
+          {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- as the button above */}
           <button style={style.button} />
         </div>
       </div>

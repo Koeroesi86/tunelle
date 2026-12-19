@@ -23,7 +23,7 @@ case "$CMD" in
 esac
 
 [[ "$CMD" =~ --no-verify ]] && deny "--no-verify skips the hooks; find out why the hook fails."
-[[ "$CMD" =~ prettier.*[[:space:]](--write|-w)([[:space:]]|$) ]] && deny "use 'npm run lint:fix', not prettier --write (it ignores the ESLint configuration)."
+[[ "$CMD" =~ prettier.*[[:space:]](--write|-w)([[:space:]]|$) ]] && deny "use 'npm run lint:fix', not prettier --write (the repository formats with Oxfmt)."
 [[ "$CMD" =~ continue-on-error ]] && deny "continue-on-error hides a failing check; find out why it fails."
 [[ "$CMD" =~ (mv|rm)[[:space:]].*release\.yml ]] && deny "release.yml must not be renamed, removed or recreated: its run number is the release version."
 [[ "$CMD" =~ git[[:space:]]+push.*(HEAD:|[[:space:]:])master([[:space:]]|$) ]] && deny "master changes through a pull request."

@@ -2,11 +2,10 @@
 
 Two automated checks find the accessibility problems of the renderer (tracking issue #317, done). Both fail the build.
 
-## Lint: `eslint-plugin-jsx-a11y`
+## Lint: the `jsx-a11y` rules
 
-- The recommended rules run on `client/**/*.tsx` (not on tests) in `npm run lint`, as errors (`eslint.config.js`). Two differ from the recommended set: `label-has-for` is off (`label-has-associated-control` is on, and takes a label that wraps its control), and `no-autofocus` ignores components of our own (`ignoreNonDOM`), as a name field takes the focus when a person asks for it; an `autoFocus` on a DOM element is still reported.
-- A rule that does not fit one element is switched off for that line with `eslint-disable-next-line <rule> -- <reason>`; the reason says why the element is right as it is (the audio of the player has no captions, the splash buttons get their text from the preload script, the queue pill takes the focus for its tooltip, an album tile or a queue row holds buttons of its own so it cannot be a button).
-- The plugin lists ESLint up to 9 as its peer, and the app is on 10: `overrides` in `package.json` points its peer at our ESLint. The rules work; remove the override once the plugin supports 10.
+- The recommended rules of `eslint-plugin-jsx-a11y`, as Oxlint implements them, run on `client/**/*.tsx` (not on tests) in `npm run lint`, as errors (`.oxlintrc.json`, [lint](lint.md)). Two differ from the recommended set: `label-has-for` is off (`label-has-associated-control` is on, and takes a label that wraps its control), and `no-autofocus` ignores components of our own (`ignoreNonDOM`), as a name field takes the focus when a person asks for it; an `autoFocus` on a DOM element is still reported.
+- A rule that does not fit one element is switched off for that line with `oxlint-disable-next-line <rule> -- <reason>`; the reason says why the element is right as it is (the audio of the player has no captions, the splash buttons get their text from the preload script, the queue pill takes the focus for its tooltip, an album tile or a queue row holds buttons of its own so it cannot be a button).
 
 ## axe in the end to end tests
 

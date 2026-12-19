@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": true,
+  "printWidth": 160,
+  "trailingComma": "es5",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "*",
+    "!*/",
+    "!*.ts",
+    "!*.tsx",
+    "dist/",
+    "build/",
+    "out/",
+    "icons/",
+    "coverage/",
+    "reports/",
+    "electron/schemas/database/"
+  ]
+}
