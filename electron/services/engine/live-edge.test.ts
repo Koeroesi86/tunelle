@@ -123,19 +123,24 @@ describe('atLiveEdge', () => {
     expect(taken).toHaveBeenCalledOnce();
   });
 
-  it('holds a station that ran dry until it has 4 seconds, then and the next time it is loaded', async () => {
+  /** Connects a station and plays its first second, and gives the chunks to read on */
+  const playFirstSecond = async (station: string) => {
     const audio = new PassThrough();
-    const chunks = atLiveEdge(audio, 'lumpy');
-    const taken = vi.fn();
+    const chunks = atLiveEdge(audio, station);
     audio.write(header);
     await chunks.next();
     const first = chunks.next();
     audio.write(samples(0, byteRate));
     await vi.advanceTimersByTimeAsync(500);
     await first;
+    return { audio, chunks };
+  };
 
+  /** Lets the audio run out, and tells whether what comes next is held until there are 4 seconds */
+  const runDry = async ({ audio, chunks }: Awaited<ReturnType<typeof playFirstSecond>>) => {
     // the next second of audio comes half a second after the last one ran out
     await vi.advanceTimersByTimeAsync(1500);
+    const taken = vi.fn();
     chunks.next().then(taken);
     audio.write(samples(0, byteRate));
     await vi.advanceTimersByTimeAsync(500);
@@ -143,16 +148,32 @@ describe('atLiveEdge', () => {
     audio.write(samples(0, 3 * byteRate));
     await vi.advanceTimersByTimeAsync(1000);
     expect(taken).toHaveBeenCalledOnce();
+  };
 
-    const again = new PassThrough();
-    const reloaded = atLiveEdge(again, 'lumpy');
-    again.write(header);
-    await reloaded.next();
-    const held = vi.fn();
-    reloaded.next().then(held);
-    again.write(samples(0, byteRate));
+  /** Whether the next connection of a station plays once it has 1 second */
+  const startsWithOneSecond = async (station: string) => {
+    const audio = new PassThrough();
+    const chunks = atLiveEdge(audio, station);
+    audio.write(header);
+    await chunks.next();
+    const taken = vi.fn();
+    chunks.next().then(taken);
+    audio.write(samples(0, byteRate));
     await vi.advanceTimersByTimeAsync(1000);
-    expect(held).not.toHaveBeenCalled();
+    return taken.mock.calls.length === 1;
+  };
+
+  it('holds a station that ran dry until it has 4 seconds, and forgets a single time', async () => {
+    await runDry(await playFirstSecond('hiccup'));
+
+    await expect(startsWithOneSecond('hiccup')).resolves.toBe(true);
+  });
+
+  it('starts a station with 4 seconds once two of its connections ran dry', async () => {
+    await runDry(await playFirstSecond('lumpy'));
+    await runDry(await playFirstSecond('lumpy'));
+
+    await expect(startsWithOneSecond('lumpy')).resolves.toBe(false);
   });
 
   it('does not hold a station that ran dry again', async () => {

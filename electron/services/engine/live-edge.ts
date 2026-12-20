@@ -11,7 +11,9 @@ const settleLimit = 5000;
 /** The seconds a station is started and caught up with, and those for one that ran dry, as some send in lumps over a second late */
 const reserve = 1;
 const lumpyReserve = 4;
-const lumpy = new Set<string>();
+/** How many connections of a station ran dry. Once is a hiccup of the network or the app, so only the second time is remembered */
+const dryConnections = new Map<string, number>();
+const rememberedAfter = 2;
 
 interface Layout {
   byteRate: number;
@@ -34,7 +36,8 @@ const layoutOf = (bytes: Buffer, at = 12, format?: Omit<Layout, 'start'>): Layou
 
 /** What has arrived and was not read; once the header is known, its samples are kept near the newest ones */
 const createBacklog = (station: string, released: () => void) => {
-  const kept = () => (lumpy.has(station) ? lumpyReserve : reserve);
+  let longer = (dryConnections.get(station) ?? 0) >= rememberedAfter;
+  const kept = () => (longer ? lumpyReserve : reserve);
   // when the samples run out, if they are played as they are handed on
   let dryAt = Infinity;
   let chunks: Buffer[] = [];
@@ -88,9 +91,10 @@ const createBacklog = (station: string, released: () => void) => {
   const watch = ({ byteRate }: Layout, size: number) => {
     const late = Date.now() > dryAt;
     dryAt = Math.max(dryAt, Date.now()) + (size / byteRate) * 1000;
-    if (!late || lumpy.has(station)) return;
+    if (!late || longer) return;
 
-    lumpy.add(station);
+    longer = true;
+    dryConnections.set(station, (dryConnections.get(station) ?? 0) + 1);
     holding = true;
     settle(0);
   };
