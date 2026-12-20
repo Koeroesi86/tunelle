@@ -29,3 +29,10 @@ Without a binary (`TUNELLE_ENGINE` or the one of the package) the app plays with
 - **Cause:** the samples were cut between one frame and the next.
 - **Now:** the queue fades over 5 ms: out before a pause or a drop of what is queued, in after it. A pause waits for the fade to be heard (the buffer of the device and 35 ms) before it stops the stream. Samples are unchanged outside the fade, so bit-perfect output differs only there.
 - **How to check:** `cargo test --manifest-path native/engine/Cargo.toml --features device fades`. That it sounds right was not checked on a device.
+
+## Running out of samples
+
+- **Symptom:** a pop, or a gap, while the computer is busy.
+- **Cause:** the queue of the output ran out, and the sound stopped and started between two frames.
+- **Now:** the last 5 ms that are queued fade out, what comes next fades in, and the engine writes `underrun` to its errors, which the app logs. The queue also runs out at the end of the last track, whose last 5 ms fade. An underrun below the engine, in the buffer of the device or the sound server, is not seen this way ([load](native-engine-load.md)).
+- **How to check:** `cargo test --manifest-path native/engine/Cargo.toml --features device underrun`.

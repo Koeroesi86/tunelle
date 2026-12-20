@@ -78,13 +78,17 @@ pub struct Queue {
     step: f64,
     /// 1 where the samples are heard as they are, 0 where nothing is
     level: f64,
+    /// Whether samples were taken since the last drop, so that running out now is an underrun
+    fed: bool,
+    /// Raised when the queue ran out
+    dry: Arc<AtomicBool>,
 }
 
 impl Queue {
     fn new(chunks: Receiver<Chunk>, generation: Arc<AtomicU64>, rate: u32, channels: u16) -> Self {
         let current = generation.load(Ordering::Acquire);
         let step = 1.0 / (f64::from(rate) * FADE);
-        Queue { chunks, generation, pending: VecDeque::new(), current, delay: Arc::default(), muted: Arc::default(), channels: usize::from(channels), step, level: 1.0 }
+        Queue { chunks, generation, pending: VecDeque::new(), current, delay: Arc::default(), muted: Arc::default(), channels: usize::from(channels), step, level: 1.0, fed: false, dry: Arc::default() }
     }
 
     fn refill(&mut self, wanted: usize) {
@@ -108,17 +112,27 @@ impl Queue {
                 self.pending.clear();
                 self.current = wanted;
                 self.level = 0.0;
+                self.fed = false;
             }
             let heard = wanted == self.current && !muted;
-            if heard && self.pending.len() < frame.len() {
+            if heard && self.pending.len() < spare + frame.len() {
                 self.refill(samples - index * self.channels + spare);
             }
+            let left = self.pending.len() / self.channels;
+            if heard && left == 0 && std::mem::take(&mut self.fed) {
+                self.dry.store(true, Ordering::Release);
+            }
             self.level = if heard { (self.level + self.step).min(1.0) } else { (self.level - self.step).max(0.0) };
+            // what is left fades out where no more has come, which the next samples fade in from
+            if heard {
+                self.level = self.level.min(left as f64 * self.step);
+            }
             let silent = !heard && self.level == 0.0;
             for sample in frame {
                 let next = if silent { 0.0 } else { self.pending.pop_front().unwrap_or(0.0) };
                 *sample = T::from_sample(next * self.level);
             }
+            self.fed |= heard && left > 0;
         }
     }
 }
@@ -154,6 +168,8 @@ struct Output {
     delay: Arc<AtomicU64>,
     /// `Queue::muted` of the stream
     muted: Arc<AtomicBool>,
+    /// `Queue::dry` of the stream
+    dry: Arc<AtomicBool>,
     playing: bool,
 }
 
@@ -437,9 +453,9 @@ impl Sink for DeviceSink {
             None => std::env::remove_var("PULSE_PROP"),
         }
         let queue = Queue::new(queue, self.generation.clone(), sample_rate, channels);
-        let (delay, muted) = (queue.delay.clone(), queue.muted.clone());
+        let (delay, muted, dry) = (queue.delay.clone(), queue.muted.clone(), queue.dry.clone());
         let stream = self.backend.start(format, queue, self.lost.clone())?;
-        self.output = Some(Output { stream, format, chunks, longest: 0, delay, muted, playing: false });
+        self.output = Some(Output { stream, format, chunks, longest: 0, delay, muted, dry, playing: false });
         Ok((sample_rate, channels))
     }
 
@@ -452,6 +468,10 @@ impl Sink for DeviceSink {
             to_alsa_order(&mut samples, output.format.1);
         }
         output.longest = output.longest.max(samples.len());
+        // told from here, as the callback of the device is not to write
+        if output.dry.swap(false, Ordering::AcqRel) && output.playing {
+            eprintln!("underrun: the output ran out of samples");
+        }
         let mut chunk = (self.generation.load(Ordering::Acquire), samples);
         // the callback of a lost device takes nothing more, so a full queue is not waited for without looking
         let mut tries = 0;
@@ -481,6 +501,8 @@ impl Sink for DeviceSink {
             std::thread::sleep(Duration::from_micros(output.delay.load(Ordering::Relaxed)) + Duration::from_secs_f64(FADE) + FADE_MARGIN);
         }
         output.stream.pause();
+        // the queue of a track that ended ran out, which is no underrun
+        output.dry.store(false, Ordering::Release);
     }
 
     fn resume(&mut self) {
@@ -507,6 +529,9 @@ impl Sink for DeviceSink {
 
     fn discard(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
+        if let Some(output) = &self.output {
+            output.dry.store(false, Ordering::Release);
+        }
     }
 
     fn devices(&self) -> Vec<DeviceInfo> {
@@ -576,7 +601,7 @@ mod tests {
         let mut sink =
             DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props: None, held: false, dither: Dither::default() };
         assert_eq!(sink.tail(), Duration::ZERO);
-        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default(), muted: Arc::default(), playing: false };
+        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default(), muted: Arc::default(), dry: Arc::default(), playing: false };
         sink.output = Some(queued);
         assert_eq!(sink.tail(), TAIL + Duration::from_millis(500));
         assert_eq!(sink.queued_frames(1000), 500);
@@ -585,7 +610,7 @@ mod tests {
     }
 
     fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
-        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default(), muted: Arc::default(), playing: false };
+        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default(), muted: Arc::default(), dry: Arc::default(), playing: false };
         DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate, user_props: None, held, dither: Dither::default() }
     }
 
@@ -686,7 +711,8 @@ mod tests {
     fn hands_the_samples_of_a_track_unchanged_to_a_format_of_its_depth() {
         fn filled<T: SizedSample + FromSample<f64>>(samples: &[f64]) -> Vec<T> {
             let (chunks, queued) = sync_channel(1);
-            let mut queue = Queue::new(queued, Arc::default(), 48000, 1);
+            // no fade, as a fade is one frame
+            let mut queue = Queue::new(queued, Arc::default(), 200, 1);
             chunks.send((0, samples.to_vec())).unwrap();
             let mut data = vec![T::from_sample(0.0); samples.len()];
             queue.fill(&mut data);
@@ -770,6 +796,25 @@ mod tests {
         queue.fill(&mut data);
         // the frame of the old sound that fades out, then the new one that fades in
         assert_eq!(data, [0.0, 0.25]);
+    }
+
+    #[test]
+    fn fades_around_an_underrun_and_says_it_once() {
+        let (chunks, queued) = sync_channel(QUEUED_CHUNKS);
+        // a fade of four frames
+        let mut queue = Queue::new(queued, Arc::default(), 800, 1);
+        let mut data = [0.0_f32; 12];
+        queue.fill(&mut data);
+        assert!(!queue.dry.load(Ordering::Acquire), "nothing has played yet");
+        chunks.send((0, vec![1.0; 8])).unwrap();
+        queue.fill(&mut data);
+        assert!(queue.dry.swap(false, Ordering::AcqRel));
+        chunks.send((0, vec![1.0; 8])).unwrap();
+        let mut back = [0.0_f32; 8];
+        queue.fill(&mut back);
+        assert_eq!(back, [0.25, 0.5, 0.75, 1.0, 1.0, 0.75, 0.5, 0.25]);
+        queue.fill(&mut data);
+        assert_eq!(data, [0.0; 12]);
     }
 
     #[test]
