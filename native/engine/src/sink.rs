@@ -56,6 +56,10 @@ pub trait Sink {
     fn lost(&self) -> bool {
         false
     }
+    /// Whether the stream is dead, so that it is opened again before it plays
+    fn stale(&self) -> bool {
+        self.lost()
+    }
 }
 
 /// The file output writes at the rate of the file, or at `rate` as a device that has only that one does, which makes the engine convert
