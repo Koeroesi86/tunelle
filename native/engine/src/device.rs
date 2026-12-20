@@ -12,13 +12,15 @@ use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const QUEUED_CHUNKS: usize = 4;
 /// Longer than the queue and the buffer of a device hold
 const TAIL: Duration = Duration::from_millis(200);
 /// How often a full queue is tried again
 const FULL: Duration = Duration::from_millis(5);
+/// A queue that stays full this long belongs to a stream that takes nothing more. See docs/app/native-engine-running.md
+const STALLED: Duration = Duration::from_secs(5);
 /// In front of the id of a device that is held for the engine alone
 const EXCLUSIVE: &str = "exclusive:";
 /// Whether this system lists its devices a second time as exclusive ones; on Linux ALSA's `hw:` devices are that already
@@ -128,6 +130,8 @@ pub struct DeviceSink {
     /// Raised to make the stream drop what is queued
     generation: Arc<AtomicU64>,
     lost: Lost,
+    /// Set when the stream stopped taking samples without saying why, so it is not used again
+    stalled: bool,
     /// Whether PipeWire is asked to run the hardware at the rate of the stream
     match_rate: bool,
     /// The `PULSE_PROP` the process was started with
@@ -355,7 +359,7 @@ impl Backend for Shared {
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
         let user_props = std::env::var_os("PULSE_PROP");
-        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props, held: is_held(id), dither: Dither::default() })
+        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props, held: is_held(id), dither: Dither::default() })
     }
 }
 
@@ -367,7 +371,7 @@ impl Sink for DeviceSink {
     /// A device that other applications play on goes on with its stream, so the next track follows without the pause of opening another; the
     /// track is brought to the rate of the stream. A device held for the engine, or a rate that is matched, opens at the rate of the file.
     fn follow(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
-        let kept = self.output.as_ref().map(|output| output.format).filter(|format| !self.held && !self.match_rate && !self.lost.raised() && takes(*format, channels, bits));
+        let kept = self.output.as_ref().map(|output| output.format).filter(|format| !self.held && !self.match_rate && !self.stale() && takes(*format, channels, bits));
         // with more than two channels on either side, only the count the device would be opened with goes on
         let kept = kept.filter(|format| format.1.max(channels) <= 2 || self.backend.format(sample_rate, channels, bits).is_ok_and(|wanted| wanted.1 == format.1));
         match kept {
@@ -379,8 +383,8 @@ impl Sink for DeviceSink {
     fn open(&mut self, sample_rate: u32, channels: u16, bits: u16) -> io::Result<(u32, u16)> {
         let format = self.backend.format(sample_rate, channels, bits)?;
         let (sample_rate, channels, _) = format;
-        // the stream of a lost device is dead, the same device may be back
-        if self.lost.clear() {
+        // the stream of a lost or stalled device is dead, the same device may be back
+        if self.lost.clear() | std::mem::take(&mut self.stalled) {
             self.output = None;
         }
         // the stream of the same format goes on, so a queued track follows without a gap
@@ -416,6 +420,7 @@ impl Sink for DeviceSink {
         output.longest = output.longest.max(samples.len());
         let mut chunk = (self.generation.load(Ordering::Acquire), samples);
         // the callback of a lost device takes nothing more, so a full queue is not waited for without looking
+        let started = Instant::now();
         loop {
             if self.lost.raised() {
                 return Err(failed("the device is gone"));
@@ -424,6 +429,10 @@ impl Sink for DeviceSink {
                 Ok(()) => return Ok(()),
                 Err(TrySendError::Full(returned)) => chunk = returned,
                 Err(problem) => return Err(failed(problem)),
+            }
+            if started.elapsed() >= STALLED {
+                self.stalled = true;
+                return Err(failed("the device takes no more sound"));
             }
             std::thread::sleep(FULL);
         }
@@ -485,6 +494,10 @@ impl Sink for DeviceSink {
     fn lost(&self) -> bool {
         self.lost.raised()
     }
+
+    fn stale(&self) -> bool {
+        self.stalled || self.lost.raised()
+    }
 }
 
 impl Drop for DeviceSink {
@@ -520,7 +533,7 @@ mod tests {
     #[test]
     fn hears_the_queued_samples_out_before_the_tail_is_over() {
         let mut sink =
-            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate: false, user_props: None, held: false, dither: Dither::default() };
+            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props: None, held: false, dither: Dither::default() };
         assert_eq!(sink.tail(), Duration::ZERO);
         let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default() };
         sink.output = Some(queued);
@@ -532,7 +545,7 @@ mod tests {
 
     fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
         let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default() };
-        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), match_rate, user_props: None, held, dither: Dither::default() }
+        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate, user_props: None, held, dither: Dither::default() }
     }
 
     #[test]
@@ -683,6 +696,22 @@ mod tests {
         let pair = |id: &str, label: &str| (id.to_string(), label.to_string());
         assert_eq!(ids(false), [pair("a", "A"), pair("b", "B")]);
         assert_eq!(ids(true), [pair("a", "A"), pair("exclusive:a", "A"), pair("b", "B"), pair("exclusive:b", "B")]);
+    }
+
+    #[test]
+    fn gives_up_on_a_stream_that_takes_nothing_and_opens_another_for_the_next_play() {
+        let mut sink = sink_playing((48000, 2, SampleFormat::F32), false, false);
+        let (chunks, _queued) = sync_channel(1);
+        sink.output.as_mut().unwrap().chunks = chunks;
+        sink.write(vec![0.0; 2]).unwrap();
+        let started = Instant::now();
+        assert!(sink.write(vec![0.0; 2]).is_err());
+        assert!(started.elapsed() >= STALLED);
+        // not a lost device, so the host hears of it as a failed playback
+        assert!(!sink.lost() && sink.stale());
+        sink.open(48000, 2, 24).unwrap();
+        assert!(!sink.stale());
+        sink.output = None;
     }
 
     #[test]

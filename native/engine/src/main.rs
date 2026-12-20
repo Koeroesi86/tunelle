@@ -91,10 +91,10 @@ fn reopen(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
     Ok(())
 }
 
-/// A device that was lost is opened again, and may come back with another format
+/// A device that was lost or stalled is opened again, and may come back with another format
 fn play(player: &mut Player, sink: &mut dyn Sink) -> io::Result<()> {
     player.playing = !player.at_end();
-    if sink.lost() {
+    if sink.stale() {
         return reopen(player, sink);
     }
     sink.resume();
