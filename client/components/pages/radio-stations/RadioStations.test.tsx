@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { RadioStation } from '@shared/types/radio';
 import type { RadioState } from '../../../domain/radio-state';
 import RadioStations from './RadioStations';
@@ -80,6 +80,31 @@ describe('RadioStations', () => {
     expect(loadTags).toHaveBeenCalledOnce();
     expect(loadOptions).toHaveBeenCalledOnce();
     expect(search).toHaveBeenCalledWith({});
+  });
+
+  it('lists the genres by name, not by their station count', () => {
+    renderPanel({
+      tags: [
+        { name: 'pop', stationCount: 30 },
+        { name: 'classical', stationCount: 20 },
+        { name: 'jazz', stationCount: 12 },
+      ],
+    });
+
+    const options = within(screen.getByRole('combobox', { name: 'Genre' })).getAllByRole('option');
+    expect(options.map((option) => option.getAttribute('value'))).toEqual(['', 'classical', 'jazz', 'pop']);
+  });
+
+  it('lists the languages by name, not by their station count', () => {
+    renderPanel({
+      languages: [
+        { value: 'spanish', name: 'spanish', stationCount: 30 },
+        { value: 'german', name: 'german', stationCount: 20 },
+      ],
+    });
+
+    const options = within(screen.getByRole('combobox', { name: 'Language' })).getAllByRole('option');
+    expect(options.map((option) => option.getAttribute('value'))).toEqual(['', 'german', 'spanish']);
   });
 
   it('shows the saved name in the search box when the filters arrive after it opened', () => {
