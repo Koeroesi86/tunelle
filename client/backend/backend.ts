@@ -17,6 +17,8 @@ export interface Backend {
     engineControls: boolean;
     /** The host has no engine binary, so the page plays with Web Audio whatever the setting says */
     engineMissing: boolean;
+    /** The host runs in a Flatpak sandbox: the output is shared and only the rate follows the file */
+    flatpak: boolean;
   };
 }
 
@@ -26,7 +28,7 @@ const detachedBackend: Backend = {
   on: () => undefined,
   resolveUrl: (route) => `tunelle://app${route}`,
   pathForFile: () => '',
-  capabilities: { blur: false, opaque: false, mpris: false, engineControls: false, engineMissing: false },
+  capabilities: { blur: false, opaque: false, mpris: false, engineControls: false, engineMissing: false, flatpak: false },
 };
 
 let current: Backend = detachedBackend;

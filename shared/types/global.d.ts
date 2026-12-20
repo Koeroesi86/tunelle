@@ -8,6 +8,8 @@ export interface ElectronApi {
   getPathForFile: (file: File) => string;
   /** The app was built without the binary of the native engine, so it plays without it */
   engineMissing: boolean;
+  /** The app runs in a Flatpak sandbox, where the engine reaches only the sound server */
+  flatpak: boolean;
   /** Something blurs behind the translucent parts of the window (see window-backdrop.ts) */
   blurred: boolean;
   /** The window is not transparent, so there is nothing to blur behind it (Windows 10) */

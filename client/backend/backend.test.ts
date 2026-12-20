@@ -12,6 +12,7 @@ const api = (): ElectronApi => ({
   mpris: false,
   engineControls: false,
   engineMissing: false,
+  flatpak: false,
 });
 
 describe('backend', () => {
@@ -22,7 +23,7 @@ describe('backend', () => {
     const detached = fresh();
 
     expect(detached.send('PING')).toBeUndefined();
-    expect(detached.capabilities).toEqual({ blur: false, opaque: false, mpris: false, engineControls: false, engineMissing: false });
+    expect(detached.capabilities).toEqual({ blur: false, opaque: false, mpris: false, engineControls: false, engineMissing: false, flatpak: false });
     expect(detached.resolveUrl('/track')).toBe('tunelle://app/track');
   });
 
@@ -52,6 +53,6 @@ describe('createElectronBackend', () => {
     const backend = createElectronBackend(api());
 
     expect(backend.resolveUrl('/albumart/cover.png')).toBe('tunelle://app/albumart/cover.png');
-    expect(backend.capabilities).toEqual({ blur: true, opaque: false, mpris: false, engineControls: false, engineMissing: false });
+    expect(backend.capabilities).toEqual({ blur: true, opaque: false, mpris: false, engineControls: false, engineMissing: false, flatpak: false });
   });
 });

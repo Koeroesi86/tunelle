@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   engineControls: process.platform === 'darwin' || process.platform === 'win32',
   // there is no engine binary to start (electron/services/engine/engine.ts)
   engineMissing: process.argv.includes('--engine-missing'),
+  // the app runs in a Flatpak sandbox, where the output is the shared sound server (docs/app/native-engine-flatpak.md)
+  flatpak: process.argv.includes('--flatpak'),
   blurred: process.argv.includes('--window-blur'),
   opaque: process.argv.includes('--window-opaque'),
 });

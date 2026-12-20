@@ -7,5 +7,12 @@ export const createElectronBackend = (api: ElectronApi): Backend => ({
   on: api.on,
   resolveUrl: (route) => `tunelle://app${route}`,
   pathForFile: api.getPathForFile,
-  capabilities: { blur: api.blurred, opaque: api.opaque, mpris: api.mpris, engineControls: api.engineControls, engineMissing: api.engineMissing },
+  capabilities: {
+    blur: api.blurred,
+    opaque: api.opaque,
+    mpris: api.mpris,
+    engineControls: api.engineControls,
+    engineMissing: api.engineMissing,
+    flatpak: api.flatpak,
+  },
 });

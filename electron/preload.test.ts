@@ -88,4 +88,15 @@ describe('preload capabilities', () => {
 
     expect(exposeInMainWorld).toHaveBeenLastCalledWith('electronAPI', expect.objectContaining({ engineMissing }));
   });
+
+  it.each([
+    [['--flatpak'], true],
+    [[], false],
+  ])('with the arguments %j says that the app is in a Flatpak: %s', async (args, flatpak) => {
+    vi.spyOn(process, 'argv', 'get').mockReturnValue(args);
+    vi.resetModules();
+    await import('./preload');
+
+    expect(exposeInMainWorld).toHaveBeenLastCalledWith('electronAPI', expect.objectContaining({ flatpak }));
+  });
 });

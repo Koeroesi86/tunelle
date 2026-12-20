@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { engineCommandSchema, engineDataSchema, engineDeviceFormatSchema, engineEventSchema } from '@shared/schemas/engine';
 import type { EngineCommand, EngineEvent } from '@shared/schemas/engine';
 import { logError } from '../../utils/log-error';
+import { isFlatpak } from '../ffmpeg/is-flatpak';
 
 /** Given with a load, the track is queued: it takes over from the current one without a gap, at this normalization gain */
 export type NextTrack = { gain: number };
@@ -50,8 +51,8 @@ const restoreDeviceFormat = (device: string, format: unknown) => {
 const enginePath = () =>
   process.env.TUNELLE_ENGINE ?? join(process.resourcesPath, 'engine', process.platform === 'win32' ? 'tunelle-engine.exe' : 'tunelle-engine');
 
-/** Tells the preload script (`electronAPI.engineMissing`) through this argument that there is no binary to start */
-export const getEngineArguments = () => (existsSync(enginePath()) ? [] : ['--engine-missing']);
+/** Tells the preload script through these arguments that there is no binary to start (`engineMissing`) and that the app is in a Flatpak (`flatpak`) */
+export const getEngineArguments = () => [...(existsSync(enginePath()) ? [] : ['--engine-missing']), ...(isFlatpak() ? ['--flatpak'] : [])];
 
 /** Starts the engine in a process of its own, so a failure of the driver of a device does not reach the window. It plays to the default device; `TUNELLE_ENGINE_OUTPUT=file:<path>` writes the samples to that file. */
 export const startEngine = (): Engine => {
