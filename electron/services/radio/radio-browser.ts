@@ -17,7 +17,7 @@ const raceSize = 3;
 const maxStoredStations = 500;
 const optionLimit = { countries: 300, languages: 300, codecs: 20 };
 const tagLimit = 40;
-const maxLogos = 2000;
+const maxAddresses = 2000;
 
 const text = z
   .unknown()
@@ -29,9 +29,9 @@ const count = z
   .optional()
   .transform((value) => (typeof value === 'number' && Number.isFinite(value) ? value : 0));
 
-/** The logo of a station when it is a plain http(s) address */
-const logoUrl = text.transform((favicon) => {
-  const url = URL.canParse(favicon) ? new URL(favicon) : undefined;
+/** An address of a station when it is a plain http(s) one */
+const httpUrl = text.transform((address) => {
+  const url = URL.canParse(address) ? new URL(address) : undefined;
 
   return url && /^https?:$/.test(url.protocol) ? url.href : undefined;
 });
@@ -46,12 +46,13 @@ const stationSchema = z
     codec: text,
     bitrate: count,
     clickcount: count,
-    favicon: logoUrl,
+    favicon: httpUrl,
+    url_resolved: httpUrl,
     hls: z.unknown().optional(),
     lastcheckok: z.unknown().optional(),
   })
   .refine(({ stationuuid, name, hls }) => stationuuid && name.trim() && hls !== 1)
-  .transform(({ stationuuid, name, country, tags, codec, bitrate, clickcount, favicon, lastcheckok }) => ({
+  .transform(({ stationuuid, name, country, tags, codec, bitrate, clickcount, favicon, lastcheckok, url_resolved }) => ({
     station: {
       uuid: stationuuid,
       name: name.trim(),
@@ -64,6 +65,7 @@ const stationSchema = z
       broken: lastcheckok === 0 || undefined,
     } satisfies RadioStation,
     logo: favicon,
+    stream: url_resolved,
   }));
 
 const tagSchema = z.object({ name: text, stationcount: count }).refine(({ name }) => name);
@@ -213,15 +215,20 @@ export const createRadioBrowser = (
 
   // the address of a logo is not sent to the page, which asks for it by the uuid of the station; the oldest are dropped past a limit
   const logos = new Map<string, string>();
+  // the streams of the stations of the last answers, to probe them without a click in the directory
+  const streams = new Map<string, string>();
+  const remember = (addresses: Map<string, string>, uuid: string, address?: string) => {
+    if (address === undefined) return;
+    addresses.set(uuid, address);
+    if (addresses.size > maxAddresses) addresses.delete(addresses.keys().next().value ?? '');
+  };
 
   const toStations = (answer: unknown) => {
     const parsed = toList(answer, (value) => stationSchema.safeParse(value).data);
-    parsed
-      .flatMap(({ station, logo }) => (logo ? [[station.uuid, logo]] : []))
-      .forEach(([uuid, logo]) => {
-        logos.set(uuid, logo);
-        if (logos.size > maxLogos) logos.delete(logos.keys().next().value ?? '');
-      });
+    parsed.forEach(({ station, logo, stream }) => {
+      remember(logos, station.uuid, logo);
+      remember(streams, station.uuid, stream);
+    });
 
     return parsed.map(({ station }) => station);
   };
@@ -294,7 +301,10 @@ export const createRadioBrowser = (
         return stored;
       });
 
-  return { searchStations, getTags, getOptions, findStations, resolveStream, getLogoUrl };
+  /** The stream address the directory gave with a station, undefined for one it gave none */
+  const getStreamAddress = (uuid: string) => streams.get(uuid);
+
+  return { searchStations, getTags, getOptions, findStations, resolveStream, getLogoUrl, getStreamAddress };
 };
 
 export type RadioBrowser = ReturnType<typeof createRadioBrowser>;

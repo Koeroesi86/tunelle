@@ -46,6 +46,7 @@ const messages: { [C in Channel]: z.input<(typeof messageSchemas)[C]> } = {
   ARCHIVE_ITEM_GONE: { identifier: 'gd77' },
   ARCHIVE_ITEM_THERE: { identifier: 'gd77' },
   RADIO_STATIONS: { query: { offset: 0 }, stations: [station] },
+  RADIO_PROBED: { reachable: ['abc'], unreachable: ['def'] },
   RADIO_TAGS_LOADED: { tags: [{ name: 'jazz', stationCount: 1 }] },
   RADIO_OPTIONS_LOADED: { kind: 'codecs', options: [{ value: 'mp3', name: 'MP3', stationCount: 1 }] },
   RADIO_STREAM_TITLE: { uuid: station.uuid, title: 'A song' },

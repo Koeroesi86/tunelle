@@ -52,6 +52,7 @@ export const messageSchemas = {
   SCANNING_FILE: z.object({ fileName: z.string(), progress: z.number(), totalCount: z.number() }),
   SCANNING_FOLDER: z.object({ folder: z.string() }),
   RADIO_STATIONS: z.object({ query: radioSearchSchema, stations: z.array(radioStationSchema), hasMore: z.boolean().optional(), error: z.string().optional() }),
+  RADIO_PROBED: z.object({ reachable: z.array(z.string()), unreachable: z.array(z.string()) }),
   RADIO_TAGS_LOADED: z.object({ tags: z.array(radioTagSchema) }),
   RADIO_OPTIONS_LOADED: z.object({ kind: radioOptionKindSchema, options: z.array(radioOptionSchema) }),
   RADIO_STREAM_TITLE: radioStreamSchema.extend({ title: z.string() }),

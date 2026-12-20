@@ -82,6 +82,7 @@ function addListeners(store: Store) {
   onMessage('PLEX_ACCOUNT', messageSchemas.PLEX_ACCOUNT, (payload) => store.dispatch({ type: 'PLEX_ACCOUNT', payload }));
   onMessage('SOURCE_BROWSED', messageSchemas.SOURCE_BROWSED, (payload) => store.dispatch({ type: 'SOURCE_BROWSED', payload }));
   onMessage('RADIO_STATIONS', messageSchemas.RADIO_STATIONS, (payload) => store.dispatch({ type: 'RADIO_STATIONS', payload }));
+  onMessage('RADIO_PROBED', messageSchemas.RADIO_PROBED, (payload) => store.dispatch({ type: 'RADIO_PROBED', payload }));
   onMessage('RADIO_TAGS_LOADED', messageSchemas.RADIO_TAGS_LOADED, (payload) => store.dispatch({ type: 'RADIO_TAGS_LOADED', payload }));
   onMessage('RADIO_OPTIONS_LOADED', messageSchemas.RADIO_OPTIONS_LOADED, (payload) => store.dispatch({ type: 'RADIO_OPTIONS_LOADED', payload }));
   onMessage('RADIO_STREAM_RATE', messageSchemas.RADIO_STREAM_RATE, (payload) => store.dispatch({ type: 'RADIO_STREAM_RATE', payload }));

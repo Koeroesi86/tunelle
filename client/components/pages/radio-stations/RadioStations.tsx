@@ -75,8 +75,12 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
     const decoders = missingDecoders?.[codec.toUpperCase()];
     return decoders && t('tracks.missingDecoder', { decoders: decoders.join(', ') });
   };
-  const { query, offset, hasMore, stations, tags, countries, languages, codecs, loading, error, failed } = radio;
-  const warningOf = ({ uuid }: RadioStation) => (failed.includes(uuid) ? t('radio.failed') : undefined);
+  const { query, offset, hasMore, stations, tags, countries, languages, codecs, loading, error, failed, unreachable } = radio;
+  const warningOf = ({ uuid }: RadioStation) => {
+    if (failed.includes(uuid)) return t('radio.failed');
+
+    return unreachable.includes(uuid) ? t('radio.unreachable') : undefined;
+  };
   const filterCount = countRadioFilters(query);
   const change = (changes: RadioQuery) => search({ ...query, ...changes });
   const [name, setName] = useState(query.name ?? '');

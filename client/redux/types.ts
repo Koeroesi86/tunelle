@@ -205,6 +205,7 @@ export type AppAction =
   | PayloadAction<'RADIO_STREAM_TITLE', { uuid: string; title: string }>
   | PayloadAction<'RADIO_STREAM_RATE', { uuid: string; sampleRate: number }>
   | PayloadAction<'RADIO_STREAM_FAILED', { uuid: string; error: string }>
+  | PayloadAction<'RADIO_PROBED', { reachable: string[]; unreachable: string[] }>
   | PayloadAction<'TRACK_CUT_SHORT', { path: string }>
   /** Asks which of these tracks and albums are gone from their source; only the items of the Internet Archive are asked about */
   | PayloadAction<'CHECK_SOURCE_ITEMS', { paths: string[] }>
