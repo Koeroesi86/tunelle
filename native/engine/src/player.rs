@@ -6,6 +6,9 @@ use crate::wav::{read_header, sample_value, WavInfo};
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
+/// The time constant of the glide to another volume while playing
+const VOLUME_RAMP_SECONDS: f64 = 0.015;
+
 /// A header that the host's first bytes do not hold within this is not one
 const HEADER_LIMIT: u64 = 64 * 1024;
 
@@ -144,6 +147,8 @@ pub struct Player {
     pub effects: Effects,
     pub playing: bool,
     volume: f32,
+    /// The volume of the last frame, which glides to `volume`
+    applied: f32,
     /// Set by `advance` until the output was brought to the track that took over
     followed: bool,
     /// Whether the output opens again for a track of another depth
@@ -152,7 +157,7 @@ pub struct Player {
 
 impl Player {
     pub fn new() -> Self {
-        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0, followed: false, held: false }
+        Player { current: None, next: None, output: None, effects: Effects::new(), playing: false, volume: 1.0, applied: 1.0, followed: false, held: false }
     }
 
     pub fn load(&mut self, path: &str) -> io::Result<WavInfo> {
@@ -218,6 +223,7 @@ impl Player {
         self.output = None;
         self.followed = false;
         self.effects.reset();
+        self.applied = self.volume;
         self.playing = false;
     }
 
@@ -257,6 +263,23 @@ impl Player {
 
     pub fn set_volume(&mut self, value: f64) {
         self.volume = value.clamp(0.0, 1.0) as f32;
+        // nothing is heard that could jump
+        if !self.playing {
+            self.applied = self.volume;
+        }
+    }
+
+    /// The volume on the samples of a file of this rate and channel count, gliding to the one that was set
+    fn at_volume(&mut self, read: &[f64], rate: u32, channels: u16) -> Vec<f32> {
+        let step = 1.0 - (-1.0 / (VOLUME_RAMP_SECONDS * f64::from(rate))).exp();
+        let mut samples: Vec<f32> = read.iter().map(|sample| *sample as f32).collect();
+        for frame in samples.chunks_mut(usize::from(channels)) {
+            let left = self.volume - self.applied;
+            // close enough to arrive, so that full volume leaves the samples alone again
+            self.applied = if left.abs() < 1e-4 { self.volume } else { self.applied + left * step as f32 };
+            frame.iter_mut().for_each(|sample| *sample *= self.applied);
+        }
+        samples
     }
 
     pub fn seek(&mut self, seconds: f64) {
@@ -302,11 +325,12 @@ impl Player {
         let Some(track) = self.current.as_mut() else { return Ok(Vec::new()) };
         let read = track.read(frames)?;
         // what nothing changes leaves as it was read, with the bits that `f32` can not hold
-        let untouched = self.volume == 1.0 && !self.effects.is_active() && self.output.as_ref().is_none_or(|output| output.from == output.to);
-        let mut samples: Vec<f32> = read.iter().map(|sample| *sample as f32 * self.volume).collect();
+        let untouched = self.volume == 1.0 && self.applied == 1.0 && !self.effects.is_active() && self.output.as_ref().is_none_or(|output| output.from == output.to);
         // what the converter holds back is lost unless the queued track goes on in the same converter and stream
         let reopens = |next: &Track| next.format() != track.format() || (self.held && next.output_depth() != track.output_depth());
         let flush = track.at_end() && self.next.as_ref().is_none_or(reopens);
+        let format = track.format().unwrap_or((44100, 1));
+        let mut samples = self.at_volume(&read, format.0, format.1);
         if let Some(output) = self.output.as_mut() {
             samples = output.converter.process(samples);
             if flush {
@@ -533,6 +557,18 @@ mod tests {
         assert!(player.at_end());
         player.seek(-3.0);
         assert_eq!(player.position(), 0.0);
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn glides_to_a_volume_set_while_playing() {
+        let (mut player, path) = player_with(&[16384; 40]);
+        player.playing = true;
+        player.set_volume(0.0);
+        let samples = player.at_volume(&[0.5; 200], 1000, 1);
+        // one time constant leaves about 37 %, and it arrives at silence
+        assert!((samples[14] - 0.5 / std::f32::consts::E).abs() < 1e-3);
+        assert_eq!(samples[199], 0.0);
         std::fs::remove_file(path).ok();
     }
 
