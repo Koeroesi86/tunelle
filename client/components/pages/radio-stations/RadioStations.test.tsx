@@ -95,6 +95,18 @@ describe('RadioStations', () => {
     expect(options.map((option) => option.getAttribute('value'))).toEqual(['', 'classical', 'jazz', 'pop']);
   });
 
+  it('lists the languages by name, not by their station count', () => {
+    renderPanel({
+      languages: [
+        { value: 'spanish', name: 'spanish', stationCount: 30 },
+        { value: 'german', name: 'german', stationCount: 20 },
+      ],
+    });
+
+    const options = within(screen.getByRole('combobox', { name: 'Language' })).getAllByRole('option');
+    expect(options.map((option) => option.getAttribute('value'))).toEqual(['', 'german', 'spanish']);
+  });
+
   it('shows the saved name in the search box when the filters arrive after it opened', () => {
     const { rerender, search } = renderPanel();
     search.mockClear();

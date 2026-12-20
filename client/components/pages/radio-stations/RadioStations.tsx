@@ -42,6 +42,8 @@ const columns: { column: 'name' | 'genres' | 'codec' | 'bitrate' | 'plays' | 'co
 
 const genresOf = ({ tags }: RadioStation) => tags.slice(0, 3).join(', ');
 
+const byName = <T extends { name: string }>(items: T[], locale: string) => [...items].sort((a, b) => a.name.localeCompare(b.name, locale));
+
 interface FilterSelectProps {
   label: string;
   allLabel: string;
@@ -125,14 +127,12 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
             onChange={(event) => change({ tag: event.target.value || undefined })}
           >
             <option value="">{t('radio.allGenres')}</option>
-            {/* the directory gives the most used genres, they are listed by name */}
-            {[...tags]
-              .sort((a, b) => a.name.localeCompare(b.name, language))
-              .map((tag) => (
-                <option key={tag.name} value={tag.name}>
-                  {tag.name} ({formatNumber(tag.stationCount)})
-                </option>
-              ))}
+            {/* the directory gives the most used genres and languages, both are listed by name */}
+            {byName(tags, language).map((tag) => (
+              <option key={tag.name} value={tag.name}>
+                {tag.name} ({formatNumber(tag.stationCount)})
+              </option>
+            ))}
           </select>
           <FilterSelect
             label={t('radio.country')}
@@ -146,7 +146,7 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
             label={t('radio.language')}
             allLabel={t('radio.allLanguages')}
             value={query.language}
-            options={languages}
+            options={byName(languages, language)}
             onChange={(language) => change({ language })}
             formatNumber={formatNumber}
           />
