@@ -6,13 +6,15 @@ interface NativeEngineProps {
   enabled: boolean;
   /** There is no engine to start, so it can not be turned on */
   missing: boolean;
+  /** The app is in a Flatpak sandbox, where the output is shared */
+  flatpak?: boolean;
   toggle: () => void;
   bitPerfect: boolean;
   toggleBitPerfect: () => void;
 }
 
 /** Plays with the native engine in place of Web Audio, which is experimental. See docs/app/native-engine.md */
-const NativeEngine = ({ enabled, missing, toggle, bitPerfect, toggleBitPerfect }: NativeEngineProps) => {
+const NativeEngine = ({ enabled, missing, flatpak = false, toggle, bitPerfect, toggleBitPerfect }: NativeEngineProps) => {
   const { t } = useTranslation();
 
   return (
@@ -29,6 +31,7 @@ const NativeEngine = ({ enabled, missing, toggle, bitPerfect, toggleBitPerfect }
             <Switch checked={bitPerfect} label={t('engine.bitPerfect')} onChange={toggleBitPerfect} />
           </div>
           <div className={style.hint}>{t('engine.bitPerfectHint')}</div>
+          {flatpak && <div className={style.hint}>{t('engine.flatpakHint')}</div>}
         </>
       )}
     </section>

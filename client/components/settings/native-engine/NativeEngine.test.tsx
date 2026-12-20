@@ -26,6 +26,18 @@ describe('NativeEngine', () => {
     expect(toggleBitPerfect).toHaveBeenCalledOnce();
   });
 
+  it('says in a Flatpak that the output is shared, and only with the engine on', () => {
+    const props = { missing: false, flatpak: true, toggle: vi.fn(), bitPerfect: false, toggleBitPerfect: vi.fn() };
+    const { rerender } = render(<NativeEngine enabled={false} {...props} />);
+    expect(screen.queryByText(/In the Flatpak the sound goes/)).toBeNull();
+
+    rerender(<NativeEngine enabled {...props} />);
+    expect(screen.queryByText(/In the Flatpak the sound goes/)).not.toBeNull();
+
+    rerender(<NativeEngine enabled {...props} flatpak={false} />);
+    expect(screen.queryByText(/In the Flatpak the sound goes/)).toBeNull();
+  });
+
   it('is disabled and says why when there is no engine to start', () => {
     render(<NativeEngine enabled={false} missing toggle={vi.fn()} bitPerfect={false} toggleBitPerfect={vi.fn()} />);
 

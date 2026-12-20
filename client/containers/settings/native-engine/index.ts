@@ -9,6 +9,7 @@ import { getBackend } from '../../../backend/backend';
 const mapState = ({ uiState: { nativeEngine, bitPerfect } }: RootState) => ({
   enabled: playsWithEngine(nativeEngine),
   missing: getBackend().capabilities.engineMissing,
+  flatpak: getBackend().capabilities.flatpak,
   bitPerfect,
 });
 

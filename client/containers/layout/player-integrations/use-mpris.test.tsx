@@ -14,7 +14,7 @@ const enable = (mpris: boolean, engineControls = false) => {
     on,
     resolveUrl: (route: string) => `tunelle://app${route}`,
     pathForFile: () => '',
-    capabilities: { blur: false, opaque: false, mpris, engineControls, engineMissing: false },
+    capabilities: { blur: false, opaque: false, mpris, engineControls, engineMissing: false, flatpak: false },
   });
 };
 

@@ -24,10 +24,19 @@ describe('getEngineArguments', () => {
     [false, ['--engine-missing']],
   ])('looks for the binary: there %s gives %j', (there, expected) => {
     vi.stubEnv('TUNELLE_ENGINE', '/engine/tunelle-engine');
+    vi.stubEnv('FLATPAK_ID', '');
     vi.mocked(existsSync).mockReturnValue(there);
 
     expect(getEngineArguments()).toEqual(expected);
     expect(existsSync).toHaveBeenLastCalledWith('/engine/tunelle-engine');
+  });
+
+  it('adds --flatpak in a Flatpak sandbox', () => {
+    vi.stubEnv('TUNELLE_ENGINE', '/engine/tunelle-engine');
+    vi.stubEnv('FLATPAK_ID', 'io.github.koeroesi86.Tunelle');
+    vi.mocked(existsSync).mockReturnValue(true);
+
+    expect(getEngineArguments()).toEqual(['--flatpak']);
   });
 });
 
