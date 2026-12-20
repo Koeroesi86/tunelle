@@ -72,20 +72,6 @@ class WavStart extends Transform {
   }
 }
 
-/** Keeps what went to a decoder until it gives audio, so the next decoder can be given the same bytes */
-class Recorder extends Transform {
-  recording = true;
-
-  constructor(private readonly kept: Buffer[]) {
-    super();
-  }
-
-  override _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback) {
-    if (this.recording) this.kept.push(chunk);
-    callback(undefined, chunk);
-  }
-}
-
 /** One decoder: from `pipe:0` to a WAV of no set length on `pipe:1`; rejects when it gives no audio. `sent` holds the bytes it was given until it started */
 const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: string[], onFormat: (sampleRate: number, channels: number) => void) =>
   new Promise<Readable>((resolve, reject) => {
@@ -118,13 +104,15 @@ const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: s
     );
     const audio = new PassThrough();
     const errors: Buffer[] = [];
-    const recorder = new Recorder(sent);
+    // read beside the pipe, as a stage in it would hold bytes it took and had not kept yet. See docs/app/decoder-sources.md
+    const keep = (chunk: Buffer) => sent.push(chunk);
     let started = false;
 
     const fail = (error: Error) => {
       if (started) return;
       started = true;
-      rest.unpipe(recorder);
+      rest.off('data', keep);
+      rest.unpipe(child.stdin);
       reject(error);
     };
 
@@ -132,7 +120,6 @@ const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: s
     child.stderr.on('data', (chunk: Buffer) => !started && errors.push(chunk));
     // ffmpeg that ends first closes its input: the writing of the rest is an end, not an error of the app
     child.stdin.on('error', () => undefined);
-    recorder.on('error', () => undefined);
     child.on('error', fail);
     child.on('close', (code) => fail(new Error(`ffmpeg gave no audio (${code}): ${Buffer.concat(errors).toString().trim()}`)));
     // not the default SIGTERM: ffmpeg that waits for input stays after it on Linux. See docs/app/playback-failures.md
@@ -146,8 +133,8 @@ const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: s
 
     const wavStart = new WavStart((header) => {
       started = true;
+      rest.off('data', keep);
       sent.length = 0;
-      recorder.recording = false;
       if (header) onFormat(header.readUInt32LE(24), header.readUInt16LE(22));
       resolve(audio);
     });
@@ -155,7 +142,8 @@ const decodeWith = (decoder: Decoder, sent: Buffer[], rest: Readable, encoder: s
     const guards = encoder.includes('pcm_f32le') ? [new OverscaleGuard()] : [];
     pipeline([child.stdout, wavStart, ...guards, audio], () => undefined);
     child.stdin.write(Buffer.concat(sent));
-    rest.pipe(recorder).pipe(child.stdin);
+    rest.on('data', keep);
+    rest.pipe(child.stdin);
   });
 
 /**

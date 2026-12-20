@@ -186,7 +186,8 @@ const AudioComponent = ({
   const handlePlaying = (index: number) => {
     if (!gapless.handlePlaying(index)) return;
 
-    stopStallWatch();
+    // also a reconnect that still waits, as a station that plays again needs none
+    stopReconnecting();
     playingSince.current ??= Date.now();
     skipped.current = 0;
     if (!isRadio) attempts.current = 0;

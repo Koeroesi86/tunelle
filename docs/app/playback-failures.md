@@ -4,7 +4,7 @@
 
 - A file is loaded once more at the same position, as a stream can break midway. When that fails too, the player moves on to the next track.
 - After more than 10 files in a row that fail, the player stops, instead of going through the whole queue.
-- A station is asked again, with a growing pause between the attempts. A station that drops is also asked again when its stream ends, and one that sends nothing for 15 s after the player ran out of audio.
+- A station is asked again, with a growing pause between the attempts. A station that drops is also asked again when its stream ends, and one that sends nothing for 15 s after the player ran out of audio. A station that plays again while the next attempt still waits is not asked again, as that would replay the burst a station sends on connect.
 
 The element only sees that `tunelle://app/radio/<uuid>` failed (a `DOMException` from `play()`), never why. `serveRadio` therefore logs the reason (`The stream answered 404`, `The stream sent nothing`, an error of ffmpeg) and sends it as `RADIO_STREAM_FAILED`; the state keeps it as `streamError` for the station that plays, the player bar shows it under the artist and the alert says it. It goes when the stream plays (`RADIO_STREAM_RATE`, `RADIO_STREAM_TITLE`) or another track starts. A player that left the station is not reported. A stream that breaks after it started is not reported, it is asked again.
 
