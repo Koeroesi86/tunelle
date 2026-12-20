@@ -271,6 +271,11 @@
       letter-spacing: .08em;
       text-transform: uppercase;
       color: var(--accent);
+
+      // the accent of a cover on a filled tile does not reach 4.5:1 at this size
+      @media (prefers-contrast: more) {
+        color: var(--text);
+      }
     }
 
     .continueTitle {

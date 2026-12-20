@@ -686,6 +686,7 @@
   "ffmpeg.suggest.title": "Találtunk egy ffmpeg-et ezen a számítógépen",
   "ffmpeg.suggest.body": "A(z) {path} olyan formátumokat is dekódol, amelyeket a beépített ffmpeg nem. Ha használod, a Tunelle ezt próbálja ki először, és a zenefájlokon és a rádióadásokon fut.",
   "ffmpeg.suggest.use": "Használom",
+  "ffmpeg.suggest.useFor": "Használom: a(z) {path} helyen lévő ffmpeg",
   "ffmpeg.suggest.dismiss": "Most nem",
   "ffmpeg.addedNone": "Nem ad dekódert a beépített ffmpeg-hez.",
   "ffmpeg.records": "A kiválasztása óta",
