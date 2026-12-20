@@ -5,6 +5,8 @@ use std::f64::consts::{PI, SQRT_2};
 
 /// The time constant of the glide to another gain while playing, as `client/audio/context.ts` has it
 const RAMP_SECONDS: f64 = 0.05;
+/// How long the equalizer that was heard fades into one with another number of bands
+const CROSSFADE_SECONDS: f64 = 0.01;
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -87,6 +89,19 @@ impl History {
     }
 }
 
+/// A sample through the bands of one channel
+fn filtered(coefficients: &[Coefficients], history: &mut [History], channels: usize, channel: usize, sample: f32) -> f32 {
+    coefficients.iter().enumerate().fold(sample, |sample, (band, coefficients)| history[band * channels + channel].next(coefficients, f64::from(sample)) as f32)
+}
+
+/// The equalizer that was heard, while the next one fades in
+struct Fading {
+    coefficients: Vec<Coefficients>,
+    history: Vec<History>,
+    /// The share of the next one, up to 1
+    level: f64,
+}
+
 pub struct Effects {
     bands: Vec<Band>,
     /// The rate that `coefficients` are for; 0 when they are to be made again
@@ -95,6 +110,7 @@ pub struct Effects {
     coefficients: Vec<Coefficients>,
     /// Per band, then per channel
     history: Vec<History>,
+    fading: Option<Fading>,
     gain: f64,
     target: f64,
     /// Hears the sound after the gain and before the equalizer, where the analyser of the audio context is
@@ -103,18 +119,22 @@ pub struct Effects {
 
 impl Effects {
     pub fn new() -> Self {
-        Effects { bands: Vec::new(), rate: 0.0, channels: 0, coefficients: Vec::new(), history: Vec::new(), gain: 1.0, target: 1.0, spectrum: Spectrum::new() }
+        Effects { bands: Vec::new(), rate: 0.0, channels: 0, coefficients: Vec::new(), history: Vec::new(), fading: None, gain: 1.0, target: 1.0, spectrum: Spectrum::new() }
     }
 
     /// Whether the gain or an equalizer changes the sound, which can take it over full scale
     pub fn is_active(&self) -> bool {
-        !self.bands.is_empty() || self.gain != 1.0 || self.target != 1.0
+        !self.bands.is_empty() || self.fading.is_some() || self.gain != 1.0 || self.target != 1.0
     }
 
     /// The bands of the equalizer, in the order the sound passes them
     pub fn set_bands(&mut self, bands: Vec<Band>) {
         // the sound goes on through the filters it has, so a change of a gain does not click
         if bands.len() != self.bands.len() {
+            // another number of bands starts from silent filters, so the ones that were heard fade out beside it
+            if self.channels > 0 && self.fading.is_none() {
+                self.fading = Some(Fading { coefficients: std::mem::take(&mut self.coefficients), history: std::mem::take(&mut self.history), level: 0.0 });
+            }
             self.history.clear();
         }
         self.bands = bands;
@@ -132,6 +152,7 @@ impl Effects {
     /// Forgets the sound that passed, for another track
     pub fn reset(&mut self) {
         self.history.clear();
+        self.fading = None;
         self.gain = self.target;
     }
 
@@ -139,6 +160,9 @@ impl Effects {
         if self.rate != rate {
             self.rate = rate;
             self.coefficients = self.bands.iter().map(|band| coefficients(*band, rate)).collect();
+        }
+        if self.channels != channels {
+            self.fading = None;
         }
         if self.channels != channels || self.history.len() != self.bands.len() * channels {
             self.channels = channels;
@@ -158,10 +182,22 @@ impl Effects {
                 *sample = if scaled.is_finite() { scaled } else { 0.0 };
             }
             self.spectrum.push(frame.iter().sum::<f32>() / channels as f32);
+            let level = self.fading.as_mut().map(|fading| {
+                fading.level = (fading.level + 1.0 / (CROSSFADE_SECONDS * rate)).min(1.0);
+                fading.level as f32
+            });
             for (channel, sample) in frame.iter_mut().enumerate() {
-                for (band, coefficients) in self.coefficients.iter().enumerate() {
-                    *sample = self.history[band * channels + channel].next(coefficients, f64::from(*sample)) as f32;
-                }
+                let next = filtered(&self.coefficients, &mut self.history, channels, channel, *sample);
+                *sample = match (&mut self.fading, level) {
+                    (Some(old), Some(level)) => {
+                        let last = filtered(&old.coefficients, &mut old.history, channels, channel, *sample);
+                        last + (next - last) * level
+                    }
+                    _ => next,
+                };
+            }
+            if level == Some(1.0) {
+                self.fading = None;
             }
         }
     }
@@ -273,6 +309,30 @@ mod tests {
         }
         // finite, but the boost takes it out of the range
         assert!(filtered(f32::MAX).iter().all(|sample| sample.is_finite()));
+    }
+
+    #[test]
+    fn fades_from_one_number_of_bands_to_another() {
+        let mut effects = Effects::new();
+        let process = |effects: &mut Effects| {
+            let mut samples = [0.5_f32; 20];
+            effects.process(&mut samples, 1000.0, 1);
+            samples
+        };
+        process(&mut effects);
+        // a low shelf of 6 dB doubles a steady signal once it has settled
+        effects.set_bands(vec![Band { kind: BandType::Lowshelf, frequency: 100.0, gain: 6.0 }]);
+        let on = process(&mut effects);
+        assert!((on[0] - 0.5).abs() < 0.1 && on[19] > 0.6);
+        (0..20).for_each(|_| {
+            process(&mut effects);
+        });
+        let settled = process(&mut effects)[19];
+        effects.set_bands(Vec::new());
+        assert!(effects.is_active());
+        let off = process(&mut effects);
+        assert!((off[0] - settled).abs() < 0.1 && off[19] == 0.5);
+        assert!(!effects.is_active());
     }
 
     #[test]
