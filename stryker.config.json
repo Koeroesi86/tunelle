@@ -11,6 +11,7 @@
     "!client/loudness/slicing/*-fixture.ts"
   ],
   "ignorePatterns": [
+    ".agents",
     ".cache",
     ".fallow",
     "build",
