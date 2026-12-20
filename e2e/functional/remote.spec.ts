@@ -57,10 +57,10 @@ test('a second app listens along to what the host plays after the host approved 
 test('a listener that the host allowed to skip moves both apps to the next track', async ({ session: host, second: listener }) => {
   await listenAlong(host.page, listener.page);
   await navigate(host.page, 'Settings');
-  await host.page
-    .getByRole('group', { name: /^What .* may control$/ })
-    .getByRole('checkbox', { name: ui('Skip') })
-    .check();
+  const skip = host.page.getByRole('group', { name: /^What .* may control$/ }).getByRole('checkbox', { name: ui('Skip') });
+  // the box follows what the host stored, so it changes a moment after the click and `check()` would fail on the click that has not shown yet
+  await skip.click();
+  await expect(skip).toBeChecked();
 
   await listener.page
     .getByRole('group', { name: ui('Controls of the host') })
