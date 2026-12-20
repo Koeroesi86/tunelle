@@ -23,6 +23,10 @@ const FULL: Duration = Duration::from_millis(5);
 const STALLED: Duration = Duration::from_secs(5);
 /// Counted in tries, not by the clock, which on Windows goes on while the computer sleeps
 const TRIES: u128 = STALLED.as_millis() / FULL.as_millis();
+/// The seconds the sound fades over where it is cut: a pause, a seek, another track. See docs/app/native-engine-running.md
+const FADE: f64 = 0.005;
+/// What a pause waits beyond the buffer of the device and the fade, for the callback that fades
+const FADE_MARGIN: Duration = Duration::from_millis(30);
 /// In front of the id of a device that is held for the engine alone
 const EXCLUSIVE: &str = "exclusive:";
 /// Whether this system lists its devices a second time as exclusive ones; on Linux ALSA's `hw:` devices are that already
@@ -67,29 +71,54 @@ pub struct Queue {
     current: u64,
     /// The microseconds from a callback of the device to when its samples are heard, as the device last told it
     delay: Arc<AtomicU64>,
+    /// Raised to fade out and take no more, which a pause does
+    muted: Arc<AtomicBool>,
+    channels: usize,
+    /// What the level changes by in one frame of a fade
+    step: f64,
+    /// 1 where the samples are heard as they are, 0 where nothing is
+    level: f64,
 }
 
 impl Queue {
-    fn new(chunks: Receiver<Chunk>, generation: Arc<AtomicU64>) -> Self {
+    fn new(chunks: Receiver<Chunk>, generation: Arc<AtomicU64>, rate: u32, channels: u16) -> Self {
         let current = generation.load(Ordering::Acquire);
-        Queue { chunks, generation, pending: VecDeque::new(), current, delay: Arc::default() }
+        let step = 1.0 / (f64::from(rate) * FADE);
+        Queue { chunks, generation, pending: VecDeque::new(), current, delay: Arc::default(), muted: Arc::default(), channels: usize::from(channels), step, level: 1.0 }
     }
 
-    /// Fills the buffer of a device, with silence where there are no samples
-    pub fn fill<T: SizedSample + FromSample<f64>>(&mut self, data: &mut [T]) {
-        let wanted = self.generation.load(Ordering::Acquire);
-        if wanted != self.current {
-            self.pending.clear();
-            self.current = wanted;
-        }
-        while self.pending.len() < data.len() {
+    fn refill(&mut self, wanted: usize) {
+        while self.pending.len() < wanted {
             let Ok((of, chunk)) = self.chunks.try_recv() else { break };
             if of == self.current {
                 self.pending.extend(chunk);
             }
         }
-        for sample in data {
-            *sample = T::from_sample(self.pending.pop_front().unwrap_or(0.0));
+    }
+
+    /// Fills the buffer of a device, with silence where there are no samples
+    pub fn fill<T: SizedSample + FromSample<f64>>(&mut self, data: &mut [T]) {
+        let wanted = self.generation.load(Ordering::Acquire);
+        let muted = self.muted.load(Ordering::Acquire);
+        let samples = data.len();
+        // held beyond this buffer, so there is something to fade out when the rest is dropped
+        let spare = (1.0 / self.step).ceil() as usize * self.channels;
+        for (index, frame) in data.chunks_mut(self.channels).enumerate() {
+            if wanted != self.current && (self.level == 0.0 || self.pending.len() < frame.len()) {
+                self.pending.clear();
+                self.current = wanted;
+                self.level = 0.0;
+            }
+            let heard = wanted == self.current && !muted;
+            if heard && self.pending.len() < frame.len() {
+                self.refill(samples - index * self.channels + spare);
+            }
+            self.level = if heard { (self.level + self.step).min(1.0) } else { (self.level - self.step).max(0.0) };
+            let silent = !heard && self.level == 0.0;
+            for sample in frame {
+                let next = if silent { 0.0 } else { self.pending.pop_front().unwrap_or(0.0) };
+                *sample = T::from_sample(next * self.level);
+            }
         }
     }
 }
@@ -123,6 +152,9 @@ struct Output {
     longest: usize,
     /// `Queue::delay` of the stream
     delay: Arc<AtomicU64>,
+    /// `Queue::muted` of the stream
+    muted: Arc<AtomicBool>,
+    playing: bool,
 }
 
 pub struct DeviceSink {
@@ -404,10 +436,10 @@ impl Sink for DeviceSink {
             Some(props) => std::env::set_var("PULSE_PROP", props),
             None => std::env::remove_var("PULSE_PROP"),
         }
-        let queue = Queue::new(queue, self.generation.clone());
-        let delay = queue.delay.clone();
+        let queue = Queue::new(queue, self.generation.clone(), sample_rate, channels);
+        let (delay, muted) = (queue.delay.clone(), queue.muted.clone());
         let stream = self.backend.start(format, queue, self.lost.clone())?;
-        self.output = Some(Output { stream, format, chunks, longest: 0, delay });
+        self.output = Some(Output { stream, format, chunks, longest: 0, delay, muted, playing: false });
         Ok((sample_rate, channels))
     }
 
@@ -441,14 +473,20 @@ impl Sink for DeviceSink {
         }
     }
 
+    /// A stream that plays is faded out first, and stops once the fade has been heard
     fn pause(&mut self) {
-        if let Some(output) = &self.output {
-            output.stream.pause();
+        let Some(output) = &mut self.output else { return };
+        if std::mem::take(&mut output.playing) {
+            output.muted.store(true, Ordering::Release);
+            std::thread::sleep(Duration::from_micros(output.delay.load(Ordering::Relaxed)) + Duration::from_secs_f64(FADE) + FADE_MARGIN);
         }
+        output.stream.pause();
     }
 
     fn resume(&mut self) {
-        if let Some(output) = &self.output {
+        if let Some(output) = &mut self.output {
+            output.playing = true;
+            output.muted.store(false, Ordering::Release);
             output.stream.play();
         }
     }
@@ -538,7 +576,7 @@ mod tests {
         let mut sink =
             DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props: None, held: false, dither: Dither::default() };
         assert_eq!(sink.tail(), Duration::ZERO);
-        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default() };
+        let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default(), muted: Arc::default(), playing: false };
         sink.output = Some(queued);
         assert_eq!(sink.tail(), TAIL + Duration::from_millis(500));
         assert_eq!(sink.queued_frames(1000), 500);
@@ -547,7 +585,7 @@ mod tests {
     }
 
     fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
-        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default() };
+        let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default(), muted: Arc::default(), playing: false };
         DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate, user_props: None, held, dither: Dither::default() }
     }
 
@@ -648,7 +686,7 @@ mod tests {
     fn hands_the_samples_of_a_track_unchanged_to_a_format_of_its_depth() {
         fn filled<T: SizedSample + FromSample<f64>>(samples: &[f64]) -> Vec<T> {
             let (chunks, queued) = sync_channel(1);
-            let mut queue = Queue::new(queued, Arc::default());
+            let mut queue = Queue::new(queued, Arc::default(), 48000, 1);
             chunks.send((0, samples.to_vec())).unwrap();
             let mut data = vec![T::from_sample(0.0); samples.len()];
             queue.fill(&mut data);
@@ -721,7 +759,8 @@ mod tests {
     fn drops_what_was_queued_before_a_discard() {
         let (chunks, queued) = sync_channel(QUEUED_CHUNKS);
         let generation = Arc::<AtomicU64>::default();
-        let mut queue = Queue::new(queued, generation.clone());
+        // a fade of one frame
+        let mut queue = Queue::new(queued, generation.clone(), 200, 1);
         let mut data = [1.0_f32; 2];
         chunks.send((0, vec![0.5, 0.5, 0.5, 0.5])).unwrap();
         queue.fill(&mut data);
@@ -729,6 +768,28 @@ mod tests {
         generation.fetch_add(1, Ordering::AcqRel);
         chunks.send((1, vec![0.25])).unwrap();
         queue.fill(&mut data);
-        assert_eq!(data, [0.25, 0.0]);
+        // the frame of the old sound that fades out, then the new one that fades in
+        assert_eq!(data, [0.0, 0.25]);
+    }
+
+    #[test]
+    fn fades_out_for_a_pause_and_keeps_the_rest_to_fade_in() {
+        let (chunks, queued) = sync_channel(QUEUED_CHUNKS);
+        // a fade of four frames
+        let mut queue = Queue::new(queued, Arc::default(), 800, 2);
+        let mut data = [0.0_f32; 4];
+        chunks.send((0, vec![1.0; 64])).unwrap();
+        queue.fill(&mut data);
+        assert_eq!(data, [1.0; 4]);
+        queue.muted.store(true, Ordering::Release);
+        let mut out = [0.0_f32; 12];
+        queue.fill(&mut out);
+        assert_eq!(out, [0.75, 0.75, 0.5, 0.5, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        let held = queue.pending.len();
+        queue.fill(&mut out);
+        assert_eq!((out, queue.pending.len()), ([0.0; 12], held));
+        queue.muted.store(false, Ordering::Release);
+        queue.fill(&mut data);
+        assert_eq!(data, [0.25, 0.25, 0.5, 0.5]);
     }
 }
