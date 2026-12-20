@@ -1,8 +1,10 @@
 //! The bytes of a WAV that the host has, not a file: the engine asks for them and holds some ahead. See docs/app/native-engine.md.
 use std::collections::VecDeque;
 
-/// What is held ahead of the position (6 s of a station, see docs/app/native-engine-load.md), and the most that one question asks for
+/// The seconds held ahead of the position, at least and at most these bytes (see docs/app/native-engine-load.md), and the most one question asks
+const SECONDS: u64 = 6;
 const AHEAD: usize = 2 * 1024 * 1024;
+const MOST: usize = 12 * 1024 * 1024;
 const ASK: usize = 256 * 1024;
 
 pub struct HostSource {
@@ -12,19 +14,25 @@ pub struct HostSource {
     start: u64,
     buffer: VecDeque<u8>,
     asked: Option<u64>,
+    ahead: usize,
     /// The host has no more bytes from the end of `buffer`
     pub over: bool,
 }
 
 impl HostSource {
     pub fn new(id: u64, size: u64) -> Self {
-        HostSource { id, size, start: 0, buffer: VecDeque::new(), asked: None, over: false }
+        HostSource { id, size, start: 0, buffer: VecDeque::new(), asked: None, ahead: AHEAD, over: false }
+    }
+
+    /// Holds what `SECONDS` of audio at this many bytes a second take, once the header has said it
+    pub fn hold(&mut self, byte_rate: u64) {
+        self.ahead = byte_rate.saturating_mul(SECONDS).clamp(AHEAD as u64, MOST as u64) as usize;
     }
 
     /// The offset and the number of bytes to ask the host for, when there is room and no question waits
     pub fn want(&mut self) -> Option<(u64, usize)> {
         let next = self.start + self.buffer.len() as u64;
-        if self.asked.is_some() || self.over || self.buffer.len() >= AHEAD || next >= self.size {
+        if self.asked.is_some() || self.over || self.buffer.len() >= self.ahead || next >= self.size {
             return None;
         }
         self.asked = Some(next);
@@ -95,6 +103,18 @@ mod tests {
         assert_eq!(source.want(), None);
         source.take(ASK, 4);
         assert_eq!(source.want(), Some((AHEAD as u64, ASK)));
+    }
+
+    #[test]
+    fn holds_six_seconds_of_a_high_rate_up_to_a_limit() {
+        let held = |byte_rate| {
+            let mut source = HostSource::new(1, u64::MAX);
+            source.hold(byte_rate);
+            source.ahead
+        };
+        // 44.1 kHz float, 192 kHz of 24 bits, and eight channels of it
+        assert_eq!((held(352_800), held(1_152_000), held(4_608_000)), (2_116_800, 6_912_000, MOST));
+        assert_eq!(held(88_200), AHEAD);
     }
 
     #[test]
