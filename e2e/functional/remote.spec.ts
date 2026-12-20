@@ -32,14 +32,15 @@ const pair = async (host: Page, listener: Page) => {
 };
 
 const listenAlong = async (host: Page, listener: Page) => {
-  await pair(host, listener);
+  const port = await pair(host, listener);
   await player(host).playAlbum('Pitch Perfect');
   await expectTone(host, 440);
   await listener.getByRole('button', { name: ui('Listen along') }).click();
   await expectTone(listener, 440);
+  return port;
 };
 
-// a next track, a seek, a revoke and the controls of the listener are tried in the tests of client/ and electron/remote/: here the audio that leaves the app is what counts
+// a seek, a revoke and the controls of the listener are tried in the tests of client/ and electron/remote/: here the audio that leaves the app is what counts
 test('a second app listens along to what the host plays after the host approved it, and is silent while the host pauses', async ({
   session: host,
   second: listener,
@@ -51,4 +52,38 @@ test('a second app listens along to what the host plays after the host approved 
 
   await player(host.page).play();
   await expectTone(listener.page, 440);
+});
+
+test('a listener that the host allowed to skip moves both apps to the next track', async ({ session: host, second: listener }) => {
+  await listenAlong(host.page, listener.page);
+  await navigate(host.page, 'Settings');
+  const skip = host.page.getByRole('group', { name: /^What .* may control$/ }).getByRole('checkbox', { name: ui('Skip') });
+  // the box follows what the host stored, so it changes a moment after the click and `check()` would fail on the click that has not shown yet
+  await skip.click();
+  await expect(skip).toBeChecked();
+
+  await listener.page
+    .getByRole('group', { name: ui('Controls of the host') })
+    .getByRole('button', { name: ui('Next'), exact: true })
+    .click();
+
+  await expectTone(host.page, 880);
+  await expectTone(listener.page, 880);
+});
+
+test('a host that blocks the listener ends its audio, and a new request is refused without asking the host', async ({ session: host, second: listener }) => {
+  const port = await listenAlong(host.page, listener.page);
+  await navigate(host.page, 'Settings');
+
+  await host.page.getByRole('button', { name: ui('Block'), exact: true }).click();
+
+  await expectSilence(listener.page);
+  await expect(listener.page.getByText(ui('The host does not know this device any more. Ask again.'))).toBeVisible();
+  await listener.page.getByRole('textbox', { name: ui('Address'), exact: true }).fill('127.0.0.1');
+  await listener.page.getByRole('textbox', { name: ui('Port'), exact: true }).fill(port);
+  await listener.page.getByRole('button', { name: ui('Connect'), exact: true }).click();
+  await listener.page.getByRole('button', { name: ui('The codes match, ask to listen') }).click();
+
+  await expect(listener.page.getByText(ui('The host blocked this device.'))).toBeVisible();
+  await expect(host.page.locator('[class*="Confirm__confirm"]').filter({ hasText: 'asks to listen to Tunelle' })).not.toBeInViewport();
 });
