@@ -376,6 +376,8 @@
   "radio.offline.text": "Radio stations need an internet connection. Your own library plays without one.",
   "radio.retry": "Try again",
   "radio.error": "The station directory is not available: {error}",
+  "radio.failed": "Did not play the last time",
+  "radio.broken": "The directory cannot reach it",
   "radio.bitrateUnknown": "Unknown bitrate",
   "radio.playsTitle": "Times started in the last 24 hours",
   "radio.playsUnknown": "Unknown number of plays",

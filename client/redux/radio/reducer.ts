@@ -4,7 +4,18 @@ import { isSameRadioQuery, parseRadioQuery } from '@shared/types/radio-query';
 import type { RadioState } from '../../domain/radio-state';
 import { isAppAction } from '../types';
 
-const initialState: RadioState = { query: {}, offset: 0, hasMore: false, stations: [], tags: [], countries: [], languages: [], codecs: [], loading: false };
+const initialState: RadioState = {
+  query: {},
+  offset: 0,
+  hasMore: false,
+  stations: [],
+  tags: [],
+  countries: [],
+  languages: [],
+  codecs: [],
+  loading: false,
+  failed: [],
+};
 
 const splitOffset = ({ offset = 0, ...query }: RadioQuery) => ({ query, offset });
 
@@ -34,6 +45,11 @@ const reducer: Reducer<RadioState> = (state = initialState, action) => {
       return 'radioQuery' in action.payload.settings ? { ...state, query: parseRadioQuery(action.payload.settings.radioQuery), offset: 0 } : state;
     case 'PLAY_RADIO_STATION':
       return { ...state, playing: action.payload.station };
+    case 'RADIO_STREAM_FAILED':
+      return { ...state, failed: [...new Set([...state.failed, action.payload.uuid])] };
+    // the sample rate is read from the audio, so the station plays again
+    case 'RADIO_STREAM_RATE':
+      return state.failed.includes(action.payload.uuid) ? { ...state, failed: state.failed.filter((uuid) => uuid !== action.payload.uuid) } : state;
     case 'RADIO_TAGS_LOADED':
       return { ...state, tags: action.payload.tags };
     case 'RADIO_OPTIONS_LOADED':

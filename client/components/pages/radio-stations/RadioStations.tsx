@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import classNames from 'classnames';
-import { MdArrowDownward as DescendingIcon, MdArrowUpward as AscendingIcon, MdPlayArrow as PlayIcon } from 'react-icons/md';
+import { MdArrowDownward as DescendingIcon, MdArrowUpward as AscendingIcon, MdPlayArrow as PlayIcon, MdWarningAmber as WarningIcon } from 'react-icons/md';
 import type { RadioOption, RadioQuery, RadioStation } from '@shared/types/radio';
 import { countRadioFilters, parseRadioQuery, radioBitrates, radioSortFields } from '@shared/types/radio-query';
 import type { RadioSortField } from '@shared/types/radio-query';
@@ -75,7 +75,8 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
     const decoders = missingDecoders?.[codec.toUpperCase()];
     return decoders && t('tracks.missingDecoder', { decoders: decoders.join(', ') });
   };
-  const { query, offset, hasMore, stations, tags, countries, languages, codecs, loading, error } = radio;
+  const { query, offset, hasMore, stations, tags, countries, languages, codecs, loading, error, failed } = radio;
+  const warningOf = ({ uuid }: RadioStation) => (failed.includes(uuid) ? t('radio.failed') : undefined);
   const filterCount = countRadioFilters(query);
   const change = (changes: RadioQuery) => search({ ...query, ...changes });
   const [name, setName] = useState(query.name ?? '');
@@ -249,6 +250,11 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
             <span className={style.name} title={missingTitle(station)}>
               <StationLogo uuid={station.uuid} hasLogo={station.hasLogo} className={style.logo} />
               <span className={classNames(style.nameText, { [style.unplayable]: missingTitle(station) !== undefined })}>{station.name}</span>
+              {warningOf(station) && (
+                <span className={style.health} role="img" aria-label={warningOf(station)} title={warningOf(station)}>
+                  <WarningIcon size="14px" aria-hidden />
+                </span>
+              )}
             </span>
             <span className={style.genres}>{genresOf(station)}</span>
             <span>

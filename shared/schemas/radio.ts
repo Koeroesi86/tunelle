@@ -11,6 +11,8 @@ export const radioStationSchema = z.object({
   plays: z.number().optional(),
   /** The directory has a logo (an http(s) image) for the station; it is served at `/radio-logo/<uuid>` and the address stays in the main process */
   hasLogo: z.boolean().optional(),
+  /** The last check of the stream by the directory failed; a search leaves such stations out, a lookup by uuid does not */
+  broken: z.boolean().optional(),
 });
 
 export const radioTagSchema = z.object({ name: z.string(), stationCount: z.number() });

@@ -255,6 +255,12 @@
         font-weight: 500;
       }
 
+      .health {
+        display: flex;
+        flex: none;
+        color: var(--text-muted);
+      }
+
       .nameText.unplayable {
         text-decoration: line-through;
         color: var(--text-muted);

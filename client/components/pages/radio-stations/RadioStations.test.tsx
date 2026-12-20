@@ -31,6 +31,7 @@ const radio = (state: Partial<RadioState> = {}): RadioState => ({
   languages: [{ value: 'hungarian', name: 'hungarian', stationCount: 30 }],
   codecs: [{ value: 'AAC', name: 'AAC', stationCount: 50 }],
   loading: false,
+  failed: [],
   ...state,
 });
 
@@ -49,6 +50,12 @@ describe('RadioStations', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('marks the station that did not play the last time, and no other', () => {
+    renderPanel({ failed: ['b'] });
+
+    expect(screen.getByRole('img', { name: 'Did not play the last time' }).parentElement?.textContent).toBe('Rock Radio');
   });
 
   it('strikes out a station whose codec no decoder plays, and says which decoder is missing', () => {

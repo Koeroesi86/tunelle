@@ -72,7 +72,7 @@
   "tour.now.alt": "The Now playing page of Tunelle: the large cover, the queue of four tracks and the player bar with the progress.",
   "tour.radio.title": "Internet radio, next to your own music",
   "tour.radio.text": "Search the station directory by name, genre, country, language, codec or bitrate, and sort by popularity, name, bitrate, trending, votes or country, or by clicking a column. Stations show their logo, genres, codec, bitrate, how often they were started in the last 24 hours and country, a live badge tells you it is a stream, and the player bar shows the song that is on right now, with its cover.",
-  "tour.radio.more": "The list reflows to a narrow window, dropping the least important columns first.",
+  "tour.radio.more": "The list reflows to a narrow window, dropping the least important columns first. A station that did not play is marked, as is a favourite the directory cannot reach.",
   "tour.radio.alt": "The Radio page of Tunelle: a table of stations with logos, genres, codec, bitrate and country, filter chips for genre, country, language, codec and bitrate, a sort menu, and a live station playing in the player bar.",
   "tour.playlist.title": "Playlists, the quick way",
   "tour.playlist.text": "Press the plus in the sidebar, name it, then add tracks or whole albums from any list. Drag playlists into order and drag the tracks inside one. Tracks whose files are away stay put and play again when they return. Playlist files (M3U, M3U8, PLS and XSPF) in your music folders become playlists by themselves, and the arrow button next to the plus imports one from anywhere. Export writes a playlist to a file, with paths relative to it where the tracks are in your folders, and an imported one can keep its file in sync.",

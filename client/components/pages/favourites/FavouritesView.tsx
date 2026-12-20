@@ -110,6 +110,8 @@ const Row = ({ favourite, play, renderFavourite, addToQueue, getFavouriteTracks 
   const translator = useTranslation();
   const { t, language } = translator;
   const KindIcon = kindIcons[favourite.kind];
+  const broken = favourite.kind === 'station' && favourite.snapshot.broken ? ('radio.broken' as const) : undefined;
+  const warning = favourite.available ? broken : ('favourites.unavailable' as const);
 
   return (
     <div className={classNames(style.row, { [style.unavailable]: !favourite.available })} onDoubleClick={() => favourite.available && play([favourite])}>
@@ -126,13 +128,13 @@ const Row = ({ favourite, play, renderFavourite, addToQueue, getFavouriteTracks 
         {nameOf(favourite)}
       </span>
       <span className={style.details}>
-        {favourite.available ? (
-          describe(favourite, translator)
-        ) : (
+        {warning ? (
           <span className={style.warning}>
             <MdWarningAmber size="13px" aria-hidden />
-            {t('favourites.unavailable')}
+            {t(warning)}
           </span>
+        ) : (
+          describe(favourite, translator)
         )}
       </span>
       <span>
