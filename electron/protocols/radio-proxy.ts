@@ -22,7 +22,7 @@ const maxRedirects = 5;
 const idleTimeout = 20_000;
 
 /** Not `fetch`: the undici of Node asserts in its parser when a station closes the socket while the body is paused, and that error is thrown from the socket where nothing can catch it */
-const openUpstream = (address: string, signal: AbortSignal, redirects = maxRedirects): Promise<http.IncomingMessage> =>
+export const openUpstream = (address: string, signal: AbortSignal, redirects = maxRedirects): Promise<http.IncomingMessage> =>
   new Promise((resolve, reject) => {
     const url = new URL(address);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') {

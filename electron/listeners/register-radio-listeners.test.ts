@@ -3,10 +3,14 @@ import type { IpcMainEvent } from 'electron';
 import type { ListenerContext } from './listener-context';
 import registerRadioListeners from './register-radio-listeners';
 import { toRadioQuery } from '../services/radio/radio-browser';
+import { createStationProbe } from '../services/radio/probe-stations';
 
 type Listener = (event: IpcMainEvent, payload?: unknown) => void;
 
 const listeners = new Map<string, Listener>();
+const probe = vi.fn<ReturnType<typeof createStationProbe>>(async () => undefined);
+
+vi.mock('../services/radio/probe-stations', () => ({ createStationProbe: () => probe }));
 
 vi.mock('electron', () => ({
   ipcMain: { on: (channel: string, listener: Listener) => listeners.set(channel, listener) },
@@ -51,12 +55,13 @@ describe('registerRadioListeners', () => {
   const searchStations = vi.fn();
   const getOptions = vi.fn();
   const getTags = vi.fn();
+  const getStreamAddress = vi.fn((uuid: string) => (uuid === 'abc-1' ? 'http://station.example' : undefined));
   const query = toRadioQuery({ name: 'jazz' });
 
   beforeEach(() => {
     listeners.clear();
     vi.clearAllMocks();
-    registerRadioListeners({ radio: { searchStations, getOptions, getTags } } as unknown as ListenerContext);
+    registerRadioListeners({ radio: { searchStations, getOptions, getTags, getStreamAddress } } as unknown as ListenerContext);
   });
 
   it('answers a search with the stations, whether there are more, and the query they are for', async () => {
@@ -66,6 +71,25 @@ describe('registerRadioListeners', () => {
 
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith('RADIO_STATIONS', { query, stations: [{ uuid: 'abc-1' }], hasMore: true }));
     expect(searchStations).toHaveBeenCalledWith(query);
+  });
+
+  it('probes the stations that have a stream address, until another search but not a next page', async () => {
+    searchStations.mockResolvedValue({ stations: [{ uuid: 'abc-1' }, { uuid: 'abc-2' }], hasMore: true });
+    const search = async (payload: object, times: number) => {
+      listeners.get('RADIO_SEARCH')?.(event, payload);
+      await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(times));
+    };
+
+    await search({ name: 'jazz' }, 1);
+    const [addresses, signal, report] = probe.mock.calls[0];
+    expect(addresses).toEqual([['abc-1', 'http://station.example']]);
+    report({ reachable: ['abc-1'], unreachable: [] });
+    expect(send).toHaveBeenCalledWith('RADIO_PROBED', { reachable: ['abc-1'], unreachable: [] });
+
+    await search({ name: 'jazz', offset: 60 }, 2);
+    expect(signal.aborted).toBe(false);
+    await search({ name: 'rock' }, 3);
+    expect(signal.aborted).toBe(true);
   });
 
   it('answers a search that failed with the error and no stations', async () => {

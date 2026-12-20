@@ -15,6 +15,7 @@ const initialState: RadioState = {
   codecs: [],
   loading: false,
   failed: [],
+  unreachable: [],
 };
 
 const splitOffset = ({ offset = 0, ...query }: RadioQuery) => ({ query, offset });
@@ -24,6 +25,8 @@ const append = (stations: RadioStation[], more: RadioStation[]) => [
   ...stations,
   ...more.filter(({ uuid }) => !stations.some((station) => station.uuid === uuid)),
 ];
+
+const without = (uuids: string[], removed: string[]) => uuids.filter((uuid) => !removed.includes(uuid));
 
 const reducer: Reducer<RadioState> = (state = initialState, action) => {
   if (!isAppAction(action)) return state;
@@ -48,8 +51,17 @@ const reducer: Reducer<RadioState> = (state = initialState, action) => {
     case 'RADIO_STREAM_FAILED':
       return { ...state, failed: [...new Set([...state.failed, action.payload.uuid])] };
     // the sample rate is read from the audio, so the station plays again
-    case 'RADIO_STREAM_RATE':
-      return state.failed.includes(action.payload.uuid) ? { ...state, failed: state.failed.filter((uuid) => uuid !== action.payload.uuid) } : state;
+    case 'RADIO_STREAM_RATE': {
+      const { uuid } = action.payload;
+      return state.failed.includes(uuid) || state.unreachable.includes(uuid)
+        ? { ...state, failed: without(state.failed, [uuid]), unreachable: without(state.unreachable, [uuid]) }
+        : state;
+    }
+    // an answer to a probe does not say that the station can be decoded, so it leaves the failed ones as they are
+    case 'RADIO_PROBED': {
+      const { reachable, unreachable } = action.payload;
+      return { ...state, unreachable: [...new Set([...without(state.unreachable, reachable), ...unreachable])] };
+    }
     case 'RADIO_TAGS_LOADED':
       return { ...state, tags: action.payload.tags };
     case 'RADIO_OPTIONS_LOADED':

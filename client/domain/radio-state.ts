@@ -18,5 +18,7 @@ export interface RadioState {
   playing?: RadioStation;
   /** The stations that did not start when they were played last, for this run of the app */
   failed: string[];
+  /** The stations of the searches that sent nothing when they were probed */
+  unreachable: string[];
   error?: string;
 }

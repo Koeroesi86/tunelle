@@ -32,6 +32,7 @@ const radio = (state: Partial<RadioState> = {}): RadioState => ({
   codecs: [{ value: 'AAC', name: 'AAC', stationCount: 50 }],
   loading: false,
   failed: [],
+  unreachable: [],
   ...state,
 });
 
@@ -56,6 +57,12 @@ describe('RadioStations', () => {
     renderPanel({ failed: ['b'] });
 
     expect(screen.getByRole('img', { name: 'Did not play the last time' }).parentElement?.textContent).toBe('Rock Radio');
+  });
+
+  it('marks a station that did not answer the probe', () => {
+    renderPanel({ unreachable: ['a'] });
+
+    expect(screen.getByRole('img', { name: 'Did not answer when checked' }).parentElement?.textContent).toBe('Jazz FM');
   });
 
   it('strikes out a station whose codec no decoder plays, and says which decoder is missing', () => {

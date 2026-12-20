@@ -22,6 +22,7 @@ describe('radio reducer', () => {
       codecs: [],
       loading: false,
       failed: [],
+      unreachable: [],
     });
   });
 
@@ -40,6 +41,14 @@ describe('radio reducer', () => {
 
     expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'other', sampleRate: 44100 } }, failed)).toBe(failed);
     expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'abc', sampleRate: 44100 } }, failed).failed).toEqual([]);
+  });
+
+  it('keeps the stations that did not answer a probe until they answer or play', () => {
+    const probed = run({ type: 'RADIO_PROBED', payload: { reachable: [], unreachable: ['abc', 'def'] } });
+    expect(probed.unreachable).toEqual(['abc', 'def']);
+
+    expect(run({ type: 'RADIO_PROBED', payload: { reachable: ['abc'], unreachable: ['def'] } }, probed).unreachable).toEqual(['def']);
+    expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'def', sampleRate: 44100 } }, probed).unreachable).toEqual(['abc']);
   });
 
   it('remembers the station that was played last', () => {

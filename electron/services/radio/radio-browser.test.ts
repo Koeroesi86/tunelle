@@ -85,6 +85,24 @@ describe('radio-browser client', () => {
     });
   });
 
+  describe('stream addresses', () => {
+    it('keeps the http(s) address of a station of a search, to probe it', async () => {
+      fetchMock.mockResolvedValueOnce(json(servers)).mockResolvedValueOnce(
+        json([
+          { ...station, url_resolved: 'https://stream.example/jazz' },
+          { ...station, stationuuid: 'abc-2', url_resolved: 'file:///etc/passwd' },
+        ])
+      );
+      const browser = createRadioBrowser('Tunelle/1.0.0');
+
+      const { stations } = await browser.searchStations({});
+
+      expect(JSON.stringify(stations)).not.toContain('stream.example');
+      expect(browser.getStreamAddress('abc-1')).toBe('https://stream.example/jazz');
+      expect(browser.getStreamAddress('abc-2')).toBeUndefined();
+    });
+  });
+
   describe('searchStations', () => {
     it('lists the stations of a query, the most popular first', async () => {
       fetchMock.mockResolvedValueOnce(json(servers)).mockResolvedValueOnce(json([station]));
