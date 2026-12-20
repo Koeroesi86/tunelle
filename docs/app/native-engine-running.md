@@ -20,5 +20,5 @@ Without a binary (`TUNELLE_ENGINE` or the one of the package) the app plays with
 
 - **Symptom:** playback stands still, and pause, skip and stop did nothing until the app was restarted.
 - **Cause:** a stream can stop calling for samples without an error that says the device is gone. The engine waited for room in its queue for ever, on the thread that reads the commands.
-- **Now:** after 5 s of a full queue the engine says `playbackFailed`, and the next `play` opens the device again. A driver that also blocks when its stream is closed would still hang.
+- **Now:** after 5 s of a full queue (1,000 tries, so that time asleep does not count) the engine says `playbackFailed`, and the next `play` opens the device again. A driver that also blocks when its stream is closed would still hang.
 - **How to check:** `cargo test --manifest-path native/engine/Cargo.toml --features device gives_up`. It has not been seen with a real driver; it was found by reading the code.

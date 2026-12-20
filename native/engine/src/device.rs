@@ -12,7 +12,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const QUEUED_CHUNKS: usize = 4;
 /// Longer than the queue and the buffer of a device hold
@@ -21,6 +21,8 @@ const TAIL: Duration = Duration::from_millis(200);
 const FULL: Duration = Duration::from_millis(5);
 /// A queue that stays full this long belongs to a stream that takes nothing more. See docs/app/native-engine-running.md
 const STALLED: Duration = Duration::from_secs(5);
+/// Counted in tries, not by the clock, which on Windows goes on while the computer sleeps
+const TRIES: u128 = STALLED.as_millis() / FULL.as_millis();
 /// In front of the id of a device that is held for the engine alone
 const EXCLUSIVE: &str = "exclusive:";
 /// Whether this system lists its devices a second time as exclusive ones; on Linux ALSA's `hw:` devices are that already
@@ -420,7 +422,7 @@ impl Sink for DeviceSink {
         output.longest = output.longest.max(samples.len());
         let mut chunk = (self.generation.load(Ordering::Acquire), samples);
         // the callback of a lost device takes nothing more, so a full queue is not waited for without looking
-        let started = Instant::now();
+        let mut tries = 0;
         loop {
             if self.lost.raised() {
                 return Err(failed("the device is gone"));
@@ -430,7 +432,8 @@ impl Sink for DeviceSink {
                 Err(TrySendError::Full(returned)) => chunk = returned,
                 Err(problem) => return Err(failed(problem)),
             }
-            if started.elapsed() >= STALLED {
+            tries += 1;
+            if tries > TRIES {
                 self.stalled = true;
                 return Err(failed("the device takes no more sound"));
             }
@@ -704,7 +707,7 @@ mod tests {
         let (chunks, _queued) = sync_channel(1);
         sink.output.as_mut().unwrap().chunks = chunks;
         sink.write(vec![0.0; 2]).unwrap();
-        let started = Instant::now();
+        let started = std::time::Instant::now();
         assert!(sink.write(vec![0.0; 2]).is_err());
         assert!(started.elapsed() >= STALLED);
         // not a lost device, so the host hears of it as a failed playback
