@@ -466,4 +466,11 @@ describe('workflows', () => {
     expect(report).toContain('gh issue create');
     expect(run).not.toContain('issues: write');
   });
+
+  it('mutation.yml runs on a schedule and by hand, never for a pull request, one job for each folder that Stryker covers', () => {
+    expect(read('mutation.yml')).toMatch(/\non:\n  schedule:\n    - cron: .+\n  workflow_dispatch:\n\npermissions:\n  contents: read\n/);
+    expect(workflows.filter(([, text]) => text.includes('/mutation.yml'))).toEqual([]);
+    expect(read('mutation.yml')).toContain('folder: [audio, domain, loudness]');
+    expect(read('mutation.yml')).toContain('npx stryker run --mutate');
+  });
 });

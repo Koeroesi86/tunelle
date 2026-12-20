@@ -190,6 +190,19 @@
     --overlay: var(--overlay-strong);
     --overlay-faint: var(--overlay-strong);
   }
+
+  // fills sit on fills, so a stronger step than the usual one on a dark window came to #7d7d7d, and white text on it measured 4.11 (see docs/development/accessibility.md)
+  :root[data-theme='dark'] {
+    --overlay: rgba(255, 255, 255, 0.1);
+    --overlay-faint: rgba(255, 255, 255, 0.1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --overlay: rgba(255, 255, 255, 0.1);
+      --overlay-faint: rgba(255, 255, 255, 0.1);
+    }
+  }
 }
 
 // Forced colours drop every background, so what a fill or a colour says needs an edge or a system colour of its own

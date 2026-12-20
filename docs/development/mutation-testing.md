@@ -2,13 +2,15 @@
 
 `npm run test:mutation` runs [Stryker](https://stryker-mutator.io) on `client/audio/`, `client/domain/` and `client/loudness/`: it changes the code in small ways (a `>` to `>=`, an emptied string) and runs the frontend unit tests against each change. A change that no test fails on has "survived", which points at behaviour that is run but not checked. Coverage can not show that.
 
-It is run by hand, and not in CI: the whole run took 18 minutes on 16 cores, so a runner of 4 would need about an hour, and a surviving mutant is a question for a person, not a failure. The report is in `reports/mutation/mutation.html`. One file or folder takes a few minutes:
+It is run by hand, and weekly by `.github/workflows/mutation.yml` (Sundays, one job for each of the three folders, never for a pull request): the whole run took 18 minutes on 16 cores, so a runner of 4 needs about an hour, and a surviving mutant is a question for a person, not a failure. The job shows the table of the score on the page of the run and keeps `reports/mutation` as an artifact; it opens no issue. The report is in `reports/mutation/mutation.html`. One file or folder takes a few minutes (`client/domain` took about 25 minutes on 4 cores):
 
 ```bash
 npx stryker run --mutate 'client/domain/**/*.ts,!client/**/*.test.ts'
 ```
 
 ## What it takes to run
+
+**Symptom:** `EISDIR: illegal operation on a directory, copyfile '.agents/skills'`. **Cause:** `.agents/skills` is a link to a folder, and Stryker copies the project into a sandbox file by file. **Fix:** `.agents` is in `ignorePatterns`. The `--mutate` option splits at every comma, so a brace list (`*.{ts,tsx}`) is cut in two: name `*.ts` and `*.tsx` apart.
 
 | Symptom | Cause | What is set |
 | --- | --- | --- |
