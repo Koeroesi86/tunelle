@@ -374,6 +374,8 @@
   "radio.offline.text": "A rádióállomásokhoz internetkapcsolat kell. A saját zenetárad nélküle is lejátszható.",
   "radio.retry": "Újra",
   "radio.error": "Az állomáskatalógus nem érhető el: {error}",
+  "radio.failed": "Legutóbb nem szólalt meg",
+  "radio.broken": "A jegyzék nem éri el",
   "radio.bitrateUnknown": "Ismeretlen bitráta",
   "radio.playsTitle": "Indítások az elmúlt 24 órában",
   "radio.playsUnknown": "Az indítások száma ismeretlen",

@@ -11,7 +11,18 @@ const run = (action: AppAction, state: RadioState = initial) => reducer(state, a
 
 describe('radio reducer', () => {
   it('starts without stations', () => {
-    expect(initial).toEqual({ query: {}, offset: 0, hasMore: false, stations: [], tags: [], countries: [], languages: [], codecs: [], loading: false });
+    expect(initial).toEqual({
+      query: {},
+      offset: 0,
+      hasMore: false,
+      stations: [],
+      tags: [],
+      countries: [],
+      languages: [],
+      codecs: [],
+      loading: false,
+      failed: [],
+    });
   });
 
   it('is loading from a search until its stations arrive', () => {
@@ -20,6 +31,15 @@ describe('radio reducer', () => {
 
     const found = run({ type: 'RADIO_STATIONS', payload: { query: { name: 'jazz' }, stations: [station] } }, searching);
     expect(found).toMatchObject({ stations: [station], loading: false, error: undefined });
+  });
+
+  it('remembers a station that did not start once, until it plays again', () => {
+    const failure: AppAction = { type: 'RADIO_STREAM_FAILED', payload: { uuid: 'abc', error: 'no' } };
+    const failed = run(failure, run(failure));
+    expect(failed.failed).toEqual(['abc']);
+
+    expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'other', sampleRate: 44100 } }, failed)).toBe(failed);
+    expect(run({ type: 'RADIO_STREAM_RATE', payload: { uuid: 'abc', sampleRate: 44100 } }, failed).failed).toEqual([]);
   });
 
   it('remembers the station that was played last', () => {

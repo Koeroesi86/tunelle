@@ -70,6 +70,21 @@ describe('radio-browser client', () => {
     });
   });
 
+  describe('the last check of the directory', () => {
+    it('marks the station it failed for, and no other', async () => {
+      fetchMock.mockResolvedValueOnce(json(servers)).mockResolvedValueOnce(
+        json([
+          { ...station, lastcheckok: 0 },
+          { ...station, stationuuid: 'abc-2', lastcheckok: 1 },
+        ])
+      );
+
+      const stations = await createRadioBrowser('Tunelle/1.0.0').findStations(['abc-1', 'abc-2']);
+
+      expect(stations.map(({ broken }) => broken)).toEqual([true, undefined]);
+    });
+  });
+
   describe('searchStations', () => {
     it('lists the stations of a query, the most popular first', async () => {
       fetchMock.mockResolvedValueOnce(json(servers)).mockResolvedValueOnce(json([station]));

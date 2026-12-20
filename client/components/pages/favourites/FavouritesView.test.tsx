@@ -125,6 +125,16 @@ describe('FavouritesView', () => {
     expect(screen.queryAllByRole('button', { name: /to the queue$/ })).toHaveLength(0);
   });
 
+  it('says that the directory can not reach a station, which can still be played', () => {
+    const { playStation } = renderView([stored(stationFavourite({ ...station, broken: true }))]);
+    openOnline();
+
+    fireEvent.click(screen.getByRole('button', { name: /Jazz FM/ }));
+
+    expect(screen.getByText('The directory cannot reach it')).toBeTruthy();
+    expect(playStation).toHaveBeenCalled();
+  });
+
   it('tells that nothing is marked yet, and offers nothing to play', () => {
     renderView([]);
 

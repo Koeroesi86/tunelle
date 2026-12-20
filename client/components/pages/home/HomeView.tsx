@@ -198,7 +198,11 @@ const HomeView = ({
                   </span>
                   <span className={style.artist}>{item.kind === 'track' ? item.snapshot.artist : item.kind === 'station' ? item.snapshot.country : ''}</span>
                   <span className={style.album}>
-                    {!item.available ? t('home.unavailable') : item.kind === 'track' ? item.snapshot.album : t('home.station')}
+                    {!item.available
+                      ? t('home.unavailable')
+                      : item.kind === 'track'
+                        ? item.snapshot.album
+                        : t(item.kind === 'station' && item.snapshot.broken ? 'radio.broken' : 'home.station')}
                   </span>
                   <span className={style.format}>
                     <AudioFormatBadge track={item.kind === 'station' ? toRadioTrack(item.snapshot) : item.kind === 'track' ? item.snapshot : undefined} />

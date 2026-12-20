@@ -43,3 +43,33 @@ describe('the availability of a favourite of the Internet Archive', () => {
     expect(result.map(({ available }) => available)).toEqual([false, true]);
   });
 });
+
+describe('the availability of a favourite station', () => {
+  const stations = [favourite('radio', 'station', 'fine'), favourite('radio', 'station', 'down'), favourite('radio', 'station', 'gone')];
+  const station = { name: 'Jazz', country: '', tags: [], codec: 'MP3', bitrate: 128, plays: undefined, hasLogo: false, broken: undefined };
+  const check = (findStations: () => Promise<(Omit<typeof station, 'broken'> & { uuid: string; broken: true | undefined })[]>) =>
+    withAvailability(stations, {
+      database: fakeDatabase(),
+      radio: { findStations },
+      sources: { list: async () => [], archive: { wasFoundGone: () => false } },
+    });
+
+  it('is kept for a broken one, which is told apart from one that is not listed', async () => {
+    const result = await check(async () => [
+      { ...station, uuid: 'fine' },
+      { ...station, uuid: 'down', broken: true as const },
+    ]);
+
+    expect(result.map(({ available, snapshot }) => [available, snapshot])).toEqual([
+      [true, { title: 'One', broken: undefined }],
+      [true, { title: 'One', broken: true }],
+      [false, { title: 'One', broken: undefined }],
+    ]);
+  });
+
+  it('says nothing about them when the directory does not answer', async () => {
+    const result = await check(() => Promise.reject(new Error('offline')));
+
+    expect(result.every(({ available, snapshot }) => available && !('broken' in snapshot && snapshot.broken))).toBe(true);
+  });
+});

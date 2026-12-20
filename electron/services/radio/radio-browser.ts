@@ -48,9 +48,10 @@ const stationSchema = z
     clickcount: count,
     favicon: logoUrl,
     hls: z.unknown().optional(),
+    lastcheckok: z.unknown().optional(),
   })
   .refine(({ stationuuid, name, hls }) => stationuuid && name.trim() && hls !== 1)
-  .transform(({ stationuuid, name, country, tags, codec, bitrate, clickcount, favicon }) => ({
+  .transform(({ stationuuid, name, country, tags, codec, bitrate, clickcount, favicon, lastcheckok }) => ({
     station: {
       uuid: stationuuid,
       name: name.trim(),
@@ -60,6 +61,7 @@ const stationSchema = z
       bitrate,
       plays: clickcount || undefined,
       hasLogo: favicon !== undefined,
+      broken: lastcheckok === 0 || undefined,
     } satisfies RadioStation,
     logo: favicon,
   }));

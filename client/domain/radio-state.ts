@@ -16,5 +16,7 @@ export interface RadioState {
   loading: boolean;
   /** The station that was played last, for what needs more than the radio track knows of it */
   playing?: RadioStation;
+  /** The stations that did not start when they were played last, for this run of the app */
+  failed: string[];
   error?: string;
 }
