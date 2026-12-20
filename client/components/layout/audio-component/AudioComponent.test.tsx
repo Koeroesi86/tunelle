@@ -701,6 +701,18 @@ describe('AudioComponent radio reconnect', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('leaves a station alone that plays again while it waits to be asked again', () => {
+    const audio = playStation();
+    Object.defineProperty(audio, 'readyState', { configurable: true, value: 0 });
+
+    fireEvent.waiting(audio);
+    vi.advanceTimersByTime(15_000);
+    fireEvent.playing(audio);
+    vi.advanceTimersByTime(30_000);
+
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it('does not ask a station again once it was paused', () => {
     const view = renderAudio(null);
     view.rerender(

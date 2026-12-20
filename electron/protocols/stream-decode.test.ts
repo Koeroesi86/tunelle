@@ -210,6 +210,34 @@ describe('decodeStream', () => {
     expect(Buffer.concat(input).toString()).toBe('headmorelast');
   });
 
+  it('gives the next decoder the bytes that the first one had not yet taken', async () => {
+    vi.mocked(decodersFor).mockResolvedValue([
+      { kind: 'bundled', ffmpeg: 'ffmpeg-bundled', ffprobe: 'ffprobe', host: false },
+      { kind: 'custom', ffmpeg: 'ffmpeg-custom', ffprobe: 'ffprobe', host: false },
+    ]);
+    const first = fakeFfmpeg();
+    const second = fakeFfmpeg();
+    const rest = new PassThrough();
+    const chunks = Array.from({ length: 8 }, (_, index) => Buffer.alloc(32 * 1024, index + 1));
+    const input: Buffer[] = [];
+
+    const decoding = decodeStream(Buffer.from('head'), rest, ['-c:a', 'pcm_s16le'], vi.fn(), null);
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1));
+    // the first decoder takes nothing, so the bytes queue on the way to it
+    chunks.forEach((chunk) => rest.write(chunk));
+    await new Promise((resolve) => setImmediate(resolve));
+    first.stdin.destroy(new Error('EPIPE'));
+    first.emit('close', 1);
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    second.stdin.on('data', (chunk: Buffer) => input.push(chunk));
+    second.stdout.write(wav(44100));
+    await decoding;
+    const expected = Buffer.concat([Buffer.from('head'), ...chunks]);
+
+    await vi.waitFor(() => expect(Buffer.concat(input).length).toBeGreaterThanOrEqual(expected.length));
+    expect(Buffer.concat(input).equals(expected)).toBe(true);
+  });
+
   it('tells the rate of a WAV whose header comes in parts', async () => {
     const child = fakeFfmpeg();
     const onSampleRate = vi.fn();
