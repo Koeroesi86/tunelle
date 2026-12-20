@@ -70,7 +70,7 @@ const FilterSelect = ({ label, allLabel, value, options, onChange, formatNumber 
 );
 
 const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTags, loadOptions, play, renderFavourite }: RadioStationsProps) => {
-  const { t, formatNumber } = useTranslation();
+  const { t, formatNumber, language } = useTranslation();
   const missingTitle = ({ codec }: RadioStation) => {
     const decoders = missingDecoders?.[codec.toUpperCase()];
     return decoders && t('tracks.missingDecoder', { decoders: decoders.join(', ') });
@@ -125,11 +125,14 @@ const RadioStations = ({ radio, currentStation, missingDecoders, search, loadTag
             onChange={(event) => change({ tag: event.target.value || undefined })}
           >
             <option value="">{t('radio.allGenres')}</option>
-            {tags.map((tag) => (
-              <option key={tag.name} value={tag.name}>
-                {tag.name} ({formatNumber(tag.stationCount)})
-              </option>
-            ))}
+            {/* the directory gives the most used genres, they are listed by name */}
+            {[...tags]
+              .sort((a, b) => a.name.localeCompare(b.name, language))
+              .map((tag) => (
+                <option key={tag.name} value={tag.name}>
+                  {tag.name} ({formatNumber(tag.stationCount)})
+                </option>
+              ))}
           </select>
           <FilterSelect
             label={t('radio.country')}
