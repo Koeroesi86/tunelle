@@ -4,7 +4,17 @@ import path from 'path';
 import { memoryFs } from '../test-memory-fs';
 import type { Decoder } from './ffmpeg-program';
 import { cacheFolder } from './cache-folder';
-import { behindBytes, decodeLimitMs, idleStopMs, maxWindows, restAfterMs, windowMemoryLimit, windowReach, type SourceSpeed } from './decode-policy';
+import {
+  behindBytes,
+  decodeLimitMs,
+  decodeStallMs,
+  idleStopMs,
+  maxWindows,
+  restAfterMs,
+  windowMemoryLimit,
+  windowReach,
+  type SourceSpeed,
+} from './decode-policy';
 import { probeAudio } from './probe-audio';
 import { serveWindowed } from './serve-windowed';
 import { sourceSpeed } from './source-speed';
@@ -68,6 +78,8 @@ const ffmpeg = {
   code: 0,
   stalled: false,
   stalledProgram: undefined as string | undefined,
+  /** The bytes after which a decode gives no more, without ending */
+  stallsAfter: undefined as number | undefined,
   failing: undefined as string | undefined,
   failingLength: 0,
 };
@@ -96,11 +108,14 @@ const fakeSpawn = (program: string, args: string[]) => {
       const next = pattern(decode.from + decode.taken, Math.min(chunk, length - decode.from - decode.taken));
       decode.taken += next.length;
       yield next;
+      await (stallsAt(decode.taken) && new Promise<void>((resolve) => child.once('close', () => resolve())));
     }
     queueMicrotask(() => child.emit('close', code));
   }
   return Object.assign(child, { stdout: output(), stderr: new EventEmitter(), kill: decode.kill });
 };
+
+const stallsAt = (taken: number) => ffmpeg.stallsAfter !== undefined && taken >= ffmpeg.stallsAfter;
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -162,6 +177,7 @@ describe('windowedTrack', () => {
       code: 0,
       stalled: false,
       stalledProgram: undefined,
+      stallsAfter: undefined,
       failing: undefined,
       failingLength: 0,
     });
@@ -546,6 +562,19 @@ describe('windowedTrack', () => {
     expect(await first).toEqual(pattern(0, 1000));
     expect(decodes[0].kill).toHaveBeenCalled();
     expect(programs).toEqual(['first-ffmpeg', 'second-ffmpeg']);
+  });
+
+  it('gives up on a decoder that stops midway much sooner than on one that has not begun', async () => {
+    const { track } = await openTrack();
+    Object.assign(ffmpeg, { stallsAfter: 1000 });
+    const reader = track.read(wavHeaderSize, size - 1, new AbortController().signal);
+    expect(await next(reader)).toEqual(pattern(0, 1000));
+    const rest = next(reader);
+
+    await vi.advanceTimersByTimeAsync(decodeStallMs);
+
+    await rest;
+    expect(decodes[0].kill).toHaveBeenCalled();
   });
 
   it('does not join the output of two binaries: a window that a read took bytes from goes to the whole decode when its decoder fails', async () => {

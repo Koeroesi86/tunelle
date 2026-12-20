@@ -2,7 +2,7 @@ import { isRunUpCodec } from '../utils/is-supported';
 import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { logError } from '../utils/log-error';
-import { decodeLimitMs, idleStopMs, restAfterMs, runUpSeconds, type Reach } from './decode-policy';
+import { decodeLimitMs, decodeStallMs, idleStopMs, restAfterMs, runUpSeconds, type Reach } from './decode-policy';
 import { type Decoder } from './ffmpeg-program';
 import { decodersFor } from './decoders-for-codec';
 import { noteFailure, noteFallback } from './decode-fallback';
@@ -191,22 +191,21 @@ export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: D
       });
       child.on('close', resolve);
     });
-    // a binary that gives nothing for the time limit counts as failed; the time that a full window waits for a read is not counted
+    // a binary that gives nothing for the time limit counts as failed, sooner once it has begun; the time that a full window waits is not counted
+    let waitMs = decodeLimitMs(layout.frames / layout.sampleRate);
     let timedOut = false;
     let limit: ReturnType<typeof setTimeout> | undefined;
     const watch = () => {
       clearTimeout(limit);
-      limit = setTimeout(
-        () => {
-          timedOut = true;
-          child.kill();
-        },
-        decodeLimitMs(layout.frames / layout.sampleRate)
-      );
+      limit = setTimeout(() => {
+        timedOut = true;
+        child.kill();
+      }, waitMs);
     };
     watch();
     for await (const chunk of child.stdout) {
       clearTimeout(limit);
+      waitMs = decodeStallMs;
       // the run-up before the frame that was asked for is not kept
       const dropped = Math.min(runUp, chunk.length);
       runUp -= dropped;
@@ -220,9 +219,7 @@ export const openDecodeWindow = ({ source, codec, probedBy, encoder, layout }: D
     clearTimeout(limit);
     if (ffmpeg !== child) return;
     const mismatch = excess || (code === 0 && end !== total);
-    const exit = timedOut
-      ? `no bytes for ${decodeLimitMs(layout.frames / layout.sampleRate) / 1000} s`
-      : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`;
+    const exit = timedOut ? `no bytes for ${waitMs / 1000} s` : `exit ${code}: ${Buffer.concat(errors).toString().trim()}`;
     const error = mismatch ? `another number of bytes than the ${total} that the file said` : exit;
     // an exit with an error after the last byte took nothing away, and the whole decode would fail on it
     if (!mismatch && end === total) return finish('done');
