@@ -78,6 +78,7 @@ impl Track {
         match read_header(&mut Cursor::new(host.head()), size) {
             Ok(info) => {
                 self.info = Some(info);
+                host.hold(u64::from(info.sample_rate) * info.frame_size());
                 self.seek(self.seek_to);
                 Some(Ok(info))
             }

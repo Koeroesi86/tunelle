@@ -4,7 +4,7 @@ Part of [the native audio engine](native-engine.md).
 
 **Symptom:** a station goes silent for seconds, or pops, long after it started, while the computer is busy.
 
-**Cause of the silences:** every byte of a station passes through the main process. A station decodes to 32-bit float, 353 KB a second at 44.1 kHz, so the 512 KiB that the engine held until 2026-12-18 were 1.5 s of it. The rest of the [reserve](native-engine-radio.md) waited in the main process, which a freeze of it did not let through. The engine now holds 2 MiB, which is 6 s.
+**Cause of the silences:** every byte of a station passes through the main process. A station decodes to 32-bit float, 353 KB a second at 44.1 kHz, so the 512 KiB that the engine held until 2026-12-18 were 1.5 s of it. The rest of the [reserve](native-engine-radio.md) waited in the main process, which a freeze of it did not let through. The engine now holds 6 s of the track by the byte rate of its header, between 2 MiB (6 s of such a station) and 12 MiB, as 2 MiB of a 192 kHz, 24 bit track were 1.8 s.
 
 **How to check:** `npx tsx scripts/engine/station-load.ts [scenario ...]` (Linux, about 80 s a scenario) plays a station that sends in lumps of 2 s on a null sink and counts the silences of 60 s: idle, with two busy processes for each processor (`load`), and with the process that feeds the engine frozen every 8 s (`stall-1s` to `stall-4s`). On a 16 processor laptop, 2026-12-18:
 
