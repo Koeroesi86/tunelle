@@ -162,12 +162,14 @@ jobs:
         run: |
           msstore submission publish $env:PRODUCT_ID
           if ($LASTEXITCODE -ne 0) { throw "msstore submission publish failed with $LASTEXITCODE" }
-      # the Store checks a committed submission for a few minutes before it is in certification, and one that fails the checks is a draft again: the run waits for that (not for the certification, which takes days)
+      # the Store checks a committed submission before it is in certification, and one that fails the checks is a draft again: the run waits for that (not for the certification, which takes days)
+      # one still being checked after 15 minutes is a warning, as the submission is committed (docs/release/microsoft-store.md)
       - name: Wait until the submission has started
         if: steps.decide.outputs.submit == 'true' && env.COMMIT == 'true'
-        timeout-minutes: 15
+        timeout-minutes: 20
         shell: pwsh
         run: |
+          $deadline = (Get-Date).AddMinutes(15)
           $failures = 0
           do {
             msstore submission status $env:PRODUCT_ID 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath status.txt
@@ -177,12 +179,17 @@ jobs:
             $state = if ($failures) { 'starting' } else { node scripts/release/store-submission.js started status.txt }
             if (-not $failures -and $LASTEXITCODE -ne 0) { msstore submission get $env:PRODUCT_ID; throw 'The Store did not take the submission' }
             if ($state -eq 'starting') { Start-Sleep -Seconds 30 }
-          } while ($state -eq 'starting')
+          } while ($state -eq 'starting' -and (Get-Date) -lt $deadline)
+          if ($state -eq 'starting') {
+            Write-Output '::warning::The Store is still checking the submission after 15 minutes: see in Partner Center that it goes on to certification'
+            'STILL_STARTING=true' >> $env:GITHUB_ENV
+          }
       - name: Say what was submitted
         if: steps.decide.outputs.submit == 'true'
         shell: pwsh
         run: |
           $state = if ($env:COMMIT -eq 'true') { 'Submitted for certification, which runs on the side of Microsoft.' } else { 'A draft was made and is not submitted. Look at it in Partner Center but do not change it there (a submission made through the API is changed only through the API). To submit: delete the draft in Partner Center and run this workflow again with commit ticked.' }
+          if ($env:STILL_STARTING -eq 'true') { $state = 'Submitted, but the Store was still checking it after 15 minutes: see in Partner Center that it goes on to certification. Do not run this again, the submission is committed.' }
           $lines = @(
             "## $env:TAG in the Microsoft Store",
             '',

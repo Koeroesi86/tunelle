@@ -366,6 +366,12 @@ describe('workflows', () => {
     expect(wait).not.toMatch(/if \(\$LASTEXITCODE -ne 0\) \{ throw /);
   });
 
+  it('store.yml warns instead of failing when the Store is still checking the submission at the deadline', () => {
+    const wait = read('store.yml').split('- name: Wait until the submission has started')[1].split('- name:')[0];
+    expect(wait).toContain("$state -eq 'starting' -and (Get-Date) -lt $deadline");
+    expect(wait).toContain('::warning::');
+  });
+
   it('store.yml runs from release.yml, by hand and weekly on Wednesday', () => {
     const text = read('store.yml');
 

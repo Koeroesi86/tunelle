@@ -30,11 +30,15 @@ The secrets of the Microsoft Entra application (Manager role in Partner Center) 
 - `started <status file>` prints `starting` while the committed submission is in `CommitStarted` or `PreProcessing`, `started` once it is in certification or beyond, and fails in any other state (`CommitFailed`, `PreProcessingFailed`: the Store did not take it and it shows as a draft again).
 - `check <tag> <file> <package version>...` fails when the release cannot go to the Store, with the output of `msstore submission get` in `<file>`.
 
-`store.yml` runs both `status` and `check` before it submits a release. The Store takes a version only when it is greater than the one of the last submission and its fourth part is 0 (the Store keeps that part for itself, electron-builder adds the 0). After the commit `store.yml` waits (every 30 seconds, at most 15 minutes) until the submission is in certification, so a submission that the Store rejects fails the run and prints its `StatusDetails`; it does not wait for the certification itself, which takes days on the side of Microsoft. A submission that is not published (in certification, or failed and still there) blocks the next one: the Store keeps one per app, and nothing here deletes or cancels it.
+`store.yml` runs both `status` and `check` before it submits a release. The Store takes a version only when it is greater than the one of the last submission and its fourth part is 0 (the Store keeps that part for itself, electron-builder adds the 0). After the commit `store.yml` waits (every 30 seconds, at most 15 minutes) until the submission is in certification, so a submission that the Store rejects in that time fails the run and prints its `StatusDetails`; one that is still in `CommitStarted` or `PreProcessing` then passes with a warning (see below); it does not wait for the certification itself, which takes days on the side of Microsoft. A submission that is not published (in certification, or failed and still there) blocks the next one: the Store keeps one per app, and nothing here deletes or cancels it.
 
 ## A failed status read
 
 `msstore submission status` exits with -1 and prints only `Error!` when any of its calls to Partner Center fails (it logs the exception only with `--verbose`). On 2026-11-27 one such read, after four of `CommitStarted`, failed the release run of `v26.11.29` although the submission went through. The wait after the commit therefore reads again after a failed read, and fails after five in a row; check the submission in Partner Center then, before running anything again. A run that fails in this step has already committed the submission.
+
+## A long `PreProcessing`
+
+The Store usually goes on to certification in about 4 minutes, but the releases of 2026-12-17 and 2026-12-21 were still in `PreProcessing` after 15 and the run failed, although the submission was committed (the first went out). Such a run now passes with a warning and says so in its summary: look in Partner Center, and do not run it again. A rejection that comes later does not fail that run; the weekly run fails on a failed submission that is still there.
 
 ## The certification kit (`wack.yml`)
 
