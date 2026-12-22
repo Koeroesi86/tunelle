@@ -186,6 +186,8 @@
   "theme.preset": "Kiemelőszín: {color}",
   "theme.custom": "Egyéni kiemelőszín",
   "theme.auto": "Automatikus (albumborítóból)",
+  "theme.systemAccent": "Rendszer kiemelőszíne",
+  "theme.systemAccentMissing": "A rendszer nem ad kiemelőszínt, ezért az alapértelmezett látszik.",
   "theme.reset": "Alaphelyzet",
   "a11y.skipToPlayer": "Ugrás a lejátszóvezérlőre",
   "player.none": "Nincs",

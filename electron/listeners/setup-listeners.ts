@@ -20,6 +20,7 @@ import registerAlbumCoverListeners from './register-album-cover-listeners';
 import registerLoudnessListeners from './register-loudness-listeners';
 import registerBackgroundTaskListeners from './register-background-task-listeners';
 import registerMprisListeners from './register-mpris-listeners';
+import registerSystemAccentListeners from './register-system-accent-listeners';
 import registerRemoteListeners from './register-remote-listeners';
 import registerSourceListeners from './register-source-listeners';
 import registerPlexListeners from './register-plex-listeners';
@@ -43,6 +44,7 @@ const registrars: ((context: ListenerContext) => void)[] = [
   registerLoudnessListeners,
   registerBackgroundTaskListeners,
   registerMprisListeners,
+  registerSystemAccentListeners,
   registerRemoteListeners,
   registerSourceListeners,
   registerPlexListeners,

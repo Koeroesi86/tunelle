@@ -94,6 +94,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The performance summary](docs/development/performance-summary.md)
 - [The soak run](docs/development/soak-run.md)
 - [Media controls on Linux (MPRIS)](docs/app/mpris.md)
+- [The accent colour of the operating system](docs/app/system-accent.md)
 - [The native audio engine](docs/app/native-engine.md)
 - [Running the native audio engine](docs/app/native-engine-running.md)
 - [The device output of the native audio engine](docs/app/native-engine-device.md)
