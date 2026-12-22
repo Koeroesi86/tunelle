@@ -30,4 +30,4 @@ Where the system gives none, the default accent (`defaultAccent`) shows, and the
 
 ## Checks by hand
 
-The unit tests mock Electron and the bus. By hand: on Linux the portal read was run against the real session bus of a KDE desktop and answered `(0.506, 0.271, 0.192)`, which is `#814531`. Windows, macOS and a GNOME desktop with an accent have not been tried yet: change the accent in the system settings with the setting on `system` and see that the app follows without a restart.
+The unit tests mock Electron and the bus; `register-system-accent-listeners.integration.test.ts` runs the listener and the service of every system, with a portal message that went over the wire through the real marshalling of `@homebridge/dbus-native`. By hand: on Linux the portal read was run against the real session bus of a KDE desktop and answered `(0.506, 0.271, 0.192)`, which is `#814531`. Windows, macOS and a GNOME desktop with an accent have not been tried yet: change the accent in the system settings with the setting on `system` and see that the app follows without a restart.
