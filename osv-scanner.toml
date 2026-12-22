@@ -1,6 +1,6 @@
 # picomatch (vitest, vite, sass, webpack-dev-server): GHSA-fc5q-39xc-vjpf has no fixed version yet.
 # Findings left in dev-time tooling that does not ship in the app: electron-icon-maker (svg2png, phantomjs), @doyensec/electronegativity (tar 6, css-what 6),
-# webpack-dev-server (braces), and minimatch 3, 5 and 9 under electronegativity, electron-builder (ejs, @electron/universal): the only fixed minimatch is 11, which is no longer a function, so those parents have to move first. Remove an entry once its parent is replaced or fixed upstream; the entries expire so they get reviewed.
+# webpack-dev-server (braces), parse5 7 under electronegativity (cheerio, fixed in 8) and plist 3 under electron-builder (fixed in 5, a major step for its parents), and minimatch 3, 5 and 9 under electronegativity, electron-builder (ejs, @electron/universal): the only fixed minimatch is 11, which is no longer a function, so those parents have to move first. Remove an entry once its parent is replaced or fixed upstream; the entries expire so they get reviewed.
 
 [[IgnoredVulns]]
 id = "GHSA-23hp-3jrh-7fpw"
@@ -118,6 +118,11 @@ ignoreUntil = 2027-01-18
 reason = "dev-only tooling, not part of the packaged app"
 
 [[IgnoredVulns]]
+id = "GHSA-rwwr-mcmf-whxp"
+ignoreUntil = 2027-01-18
+reason = "dev-only tooling, not part of the packaged app"
+
+[[IgnoredVulns]]
 id = "GHSA-vfj7-8cjw-p6xm"
 ignoreUntil = 2027-01-18
 reason = "dev-only tooling, not part of the packaged app"
@@ -139,6 +144,11 @@ reason = "dev-only tooling, not part of the packaged app"
 
 [[IgnoredVulns]]
 id = "GHSA-w8wr-v893-vjvp"
+ignoreUntil = 2027-01-18
+reason = "dev-only tooling, not part of the packaged app"
+
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
 ignoreUntil = 2027-01-18
 reason = "dev-only tooling, not part of the packaged app"
 

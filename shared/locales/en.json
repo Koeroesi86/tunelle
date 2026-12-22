@@ -188,6 +188,8 @@
   "theme.preset": "Accent colour {color}",
   "theme.custom": "Custom accent colour",
   "theme.auto": "Automatic (from album art)",
+  "theme.systemAccent": "System accent",
+  "theme.systemAccentMissing": "This system gives no accent colour, so the default one is shown.",
   "theme.reset": "Reset",
   "a11y.skipToPlayer": "Skip to the player controls",
   "player.none": "None",

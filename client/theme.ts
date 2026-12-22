@@ -1,5 +1,5 @@
 import type { ThemeMode, ThemeSettings } from '@shared/types/theme';
-import { autoAccent } from './constants/theme';
+import { autoAccent, systemAccent } from './constants/theme';
 import { toHex } from '@shared/utils/to-hex';
 
 export type ResolvedTheme = 'light' | 'dark';
@@ -24,9 +24,9 @@ const modes: ThemeMode[] = ['system', 'light', 'dark'];
 
 const parseMode = (value: unknown): ThemeMode => modes.find((mode) => mode === value) ?? defaultTheme.mode;
 
-/** The accent as lower case `#rrggbb` or `auto`, undefined for anything else so it falls back to the default */
+/** The accent as lower case `#rrggbb`, `auto` or `system`, undefined for anything else so it falls back to the default */
 export const parseAccent = (value: unknown): string | undefined => {
-  if (value === autoAccent) return autoAccent;
+  if (value === autoAccent || value === systemAccent) return value;
 
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : undefined;
 };

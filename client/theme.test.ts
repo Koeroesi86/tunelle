@@ -34,6 +34,11 @@ describe('parseAccent', () => {
     expect(parseAccent('#0a1b2c')).toBe('#0a1b2c');
   });
 
+  it('keeps the system setting', () => {
+    expect(parseAccent('system')).toBe('system');
+    expect(restoreTheme({ mode: 'dark', accent: 'system' })).toEqual({ mode: 'dark', accent: 'system' });
+  });
+
   it('keeps the automatic setting', () => {
     expect(parseAccent('auto')).toBe('auto');
     expect(restoreTheme({ mode: 'dark', accent: 'auto' })).toEqual({ mode: 'dark', accent: 'auto' });
