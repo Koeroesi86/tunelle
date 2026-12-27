@@ -205,7 +205,6 @@
   "player.openNowPlaying": "Open now playing",
   "player.mute": "Mute",
   "player.unmute": "Unmute",
-  "player.fullVolume": "Full volume",
   "player.live": "Live",
   "player.following": "Listening to {host}",
   "player.seek": "Seek",

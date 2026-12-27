@@ -305,6 +305,15 @@
       width: 96px;
     }
 
+    .decibels {
+      width: 58px;
+      color: var(--text-faint);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      user-select: none;
+    }
+
     .level {
       display: flex;
       align-items: center;
