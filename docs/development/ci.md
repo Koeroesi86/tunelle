@@ -50,6 +50,11 @@ On the `ubuntu-26.04` runner image apt failed with `Temporary failure resolving`
 - `electron-updater` and `app-builder-lib` (26.x) ask for `semver` `~7.7.3`, and no 7.7 release has the fix of GHSA-rfgr-cjwv-66j6 (7.8.6), so `npm update semver` leaves 7.7.4 and `osv-scan` fails.
 - `overrides` of `package.json` raises that range only (`semver@~7.7.3`). Remove it once both ask for a range that allows 7.8.6.
 
+## `domutils` override
+
+- `osv-scan` failed with six advisories (GHSA-42h4-gpjh-8xhf and others) for `domutils` 3.2.2, which only `@doyensec/electronegativity` (dev) reaches through `cheerio` 1.2.0 and its `css-select`, `cheerio-select` and `htmlparser2`; all fixes are in 4.1.0.
+- `overrides` of `package.json` raises `domutils` to `^4.1.2`. `npm run security:electron` still gives the same findings. Remove it once `cheerio` asks for a range that allows 4.1.x.
+
 ## Failures that master has too
 
 `npx tsx scripts/checks/ci-compare.ts [pr number]` reads the jobs of the latest runs of the pull request's head commit and of `master` (`gh`, no local run) and says for each failed job: NEW (master passed), also on master, or not run on master (a pull request runs fewer systems than `master`). It exits 1 on a new failure or one that master did not run. An older script of this name ran the checks twice in the same checkout and compared nothing. Symptom that led here: a session called failures "pre-existing" without evidence and answered "passed" for the run of another branch; `check-ci` now names the branch and commit first.
