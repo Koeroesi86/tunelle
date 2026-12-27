@@ -41,18 +41,14 @@ const renderControls = (volume: number, currentSong: Track | null = null, curren
 };
 
 describe('PlayerControls', () => {
-  it('disables mute, the slider and full volume while the output is bit-perfect, and says why', () => {
+  it('disables mute and the slider while the output is bit-perfect, and says why', () => {
     const { props, rerender } = renderControls(0.5);
-    const controls = () => [
-      screen.getByRole('button', { name: 'Mute' }),
-      screen.getByRole('slider', { name: 'Volume' }),
-      screen.getByRole('button', { name: 'Full volume' }),
-    ];
+    const controls = () => [screen.getByRole('button', { name: 'Mute' }), screen.getByRole('slider', { name: 'Volume' })];
     expect(controls().filter((control) => control.matches(':disabled'))).toHaveLength(0);
 
     rerender(<PlayerControls {...props} volumeLocked />);
 
-    expect(controls().filter((control) => control.matches(':disabled'))).toHaveLength(3);
+    expect(controls().filter((control) => control.matches(':disabled'))).toHaveLength(2);
     expect(screen.getByTitle('Off while the output is bit-perfect').contains(controls()[1])).toBe(true);
     expect(screen.getByRole('button', { name: 'Equalizer' }).matches(':disabled')).toBe(false);
   });
@@ -135,14 +131,52 @@ describe('PlayerControls', () => {
     expect(props.setVolume).toHaveBeenLastCalledWith(0.7);
   });
 
-  it('sets the full volume and opens the equalizer from labelled buttons', () => {
+  it('opens the equalizer from a labelled button', () => {
     const { props } = renderControls(0.2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Full volume' }));
     fireEvent.click(screen.getByRole('button', { name: 'Equalizer' }));
 
-    expect(props.setVolume).toHaveBeenCalledWith(1);
     expect(props.openEqualizer).toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, '−∞ dB'],
+    [0.5, '-6.0 dB'],
+    [1, '0.0 dB'],
+  ])('reads a volume of %s as %s', (volume, readout) => {
+    renderControls(volume);
+
+    expect(screen.getByText(readout)).toBeTruthy();
+  });
+
+  it('rounds the percentage to the nearest, not down', () => {
+    renderControls(0.29);
+
+    expect(screen.getByRole('slider', { name: 'Volume' }).getAttribute('aria-valuetext')).toBe('29%');
+    expect(screen.getByText('29%')).toBeTruthy();
+  });
+
+  it.each([
+    [0.5, -100, 0.55],
+    [0.5, 100, 0.45],
+    [0.98, -100, 1],
+    [0.02, 100, 0],
+  ])('turns a volume of %s with a wheel delta of %s into %s', (volume, deltaY, next) => {
+    const { props } = renderControls(volume);
+
+    fireEvent.wheel(screen.getByRole('slider', { name: 'Volume' }), { deltaY });
+
+    expect(props.setVolume.mock.lastCall?.[0]).toBeCloseTo(next);
+  });
+
+  it('keeps the volume and reads full scale when the wheel turns while the output is bit-perfect', () => {
+    const { props, rerender } = renderControls(0.5);
+    rerender(<PlayerControls {...props} volumeLocked />);
+
+    fireEvent.wheel(screen.getByRole('slider', { name: 'Volume' }), { deltaY: -100 });
+
+    expect(props.setVolume).not.toHaveBeenCalled();
+    expect(screen.getByText('0.0 dB')).toBeTruthy();
   });
 
   it('names the host that it listens to, with a button that leaves it, and shows neither otherwise', () => {

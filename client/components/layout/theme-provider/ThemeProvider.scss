@@ -137,6 +137,9 @@
 
   // the shades of the accent
   --accent-soft: color-mix(in srgb, var(--accent) 60%, transparent);
+  --accent-halo: color-mix(in srgb, var(--accent) 22%, transparent);
+  --accent-halo-strong: color-mix(in srgb, var(--accent) 30%, transparent);
+  --slider-thumb: #ffffff;
   --accent-muted: color-mix(in srgb, var(--accent) 75%, var(--panel-solid));
   --accent-deep: color-mix(in srgb, var(--accent) 45%, var(--popup-header));
   // what the canvases draw with, they read it from the computed style

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, WheelEvent } from 'react';
 import classNames from 'classnames';
 import {
   FiBarChart2 as EQIcon,
   FiVolumeX as VolumeOffIcon,
-  FiVolume2 as VolumeFullIcon,
+  FiVolume1 as VolumeLowIcon,
+  FiVolume2 as VolumeHighIcon,
   FiSkipForward as ForwardIcon,
   FiSkipBack as BackIcon,
   FiShuffle as ShuffleIcon,
@@ -68,7 +69,20 @@ interface PlayerControlsProps {
 /** The target of the skip link of the window */
 export const playerId = 'player-controls';
 
+/** To the hundredth, which is as often as the time of the store has to follow the audio */
 const round = (number: number) => Math.floor(number * 100);
+
+const percent = (volume: number) => `${Math.round(volume * 100)}%`;
+
+const decibels = (volume: number) => (volume > 0 ? `${(20 * Math.log10(volume)).toFixed(1)} dB` : '−∞ dB');
+
+/** A notch of a mouse wheel is a delta of about 100, which is 5% of the volume; a touchpad sends many small ones */
+const wheelDeltaPerVolume = 2000;
+
+const speakerIcon = (volume: number) => {
+  if (volume <= 0) return VolumeOffIcon;
+  return volume <= 0.5 ? VolumeLowIcon : VolumeHighIcon;
+};
 
 const formatClock = (seconds: number) => {
   const total = Math.max(0, Math.floor(seconds) || 0);
@@ -235,9 +249,16 @@ const VolumeControls = ({
   const { t } = useTranslation();
   const volumeBeforeMute = useRef(0.5);
 
+  const SpeakerIcon = speakerIcon(volume);
+
   const toggleMute = () => {
     if (volume > 0) volumeBeforeMute.current = volume;
     setVolume(volume > 0 ? 0 : volumeBeforeMute.current);
+  };
+
+  const scroll = (event: WheelEvent) => {
+    if (volumeLocked) return;
+    setVolume(Math.min(1, Math.max(0, volume - event.deltaY / wheelDeltaPerVolume)));
   };
 
   return (
@@ -245,9 +266,9 @@ const VolumeControls = ({
       <IconButton label={t('player.equalizer')} onClick={openEqualizer}>
         <EQIcon size={'16px'} aria-hidden="true" />
       </IconButton>
-      <fieldset className={style.level} disabled={volumeLocked} title={volumeLocked ? t('engine.bitPerfectLocked') : undefined}>
+      <fieldset className={style.level} disabled={volumeLocked} title={volumeLocked ? t('engine.bitPerfectLocked') : undefined} onWheel={scroll}>
         <IconButton label={volume > 0 ? t('player.mute') : t('player.unmute')} onClick={toggleMute}>
-          <VolumeOffIcon size={'16px'} aria-hidden="true" />
+          <SpeakerIcon size={'16px'} aria-hidden="true" />
         </IconButton>
         <div className={style.slider}>
           <Slider
@@ -256,13 +277,13 @@ const VolumeControls = ({
             step={0.01}
             value={volume}
             label={t('player.volume')}
-            valueText={`${round(volume)}%`}
+            valueText={percent(volume)}
+            tooltip={percent(volume)}
             onInput={(e) => setVolume(e.currentTarget.value)}
           />
         </div>
-        <IconButton label={t('player.fullVolume')} onClick={() => setVolume(1)}>
-          <VolumeFullIcon size={'16px'} aria-hidden="true" />
-        </IconButton>
+        {/* what reaches the output, which the volume does not while it is bit-perfect */}
+        <span className={style.decibels}>{decibels(volumeLocked ? 1 : volume)}</span>
       </fieldset>
     </div>
   );

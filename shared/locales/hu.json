@@ -202,7 +202,6 @@
   "player.openNowPlaying": "Lejátszás megnyitása",
   "player.mute": "Némítás",
   "player.unmute": "Némítás feloldása",
-  "player.fullVolume": "Teljes hangerő",
   "player.live": "Élő",
   "player.following": "Hallgatás: {host}",
   "player.seek": "Tekerés",

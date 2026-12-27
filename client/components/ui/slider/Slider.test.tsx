@@ -22,6 +22,14 @@ describe('Slider', () => {
     expect(input?.getAttribute('aria-valuetext')).toBe('30%');
   });
 
+  it('puts its tooltip over the thumb, hidden from assistive technology', () => {
+    const { container } = render(<Slider max={100} value={50} label="Volume" tooltip="50%" onInput={() => {}} />);
+    const bubble = container.querySelector<HTMLElement>('[aria-hidden]');
+
+    expect(bubble?.textContent).toBe('50%');
+    expect(bubble?.style.left).toBe('calc(50% + 0px)');
+  });
+
   it('has no accessibility violation', async () => {
     const { container } = render(<Slider max={100} value={30} label="Volume" valueText="30%" onInput={() => {}} />);
 

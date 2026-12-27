@@ -82,7 +82,91 @@
   }
 }
 
+// after the plain styles, which it overrides
+.slider.bubbled {
+  opacity: 1;
+  user-select: none;
+
+  .range::-webkit-slider-thumb {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
+    border: 3px solid var(--accent);
+    background: var(--slider-thumb);
+    transition: transform .15s ease-in-out, box-shadow .15s ease-in-out;
+  }
+
+  .range:hover::-webkit-slider-thumb,
+  .range:focus-visible::-webkit-slider-thumb {
+    transform: scale(1.15);
+    box-shadow: 0 1px 4px var(--shadow), 0 0 0 6px var(--accent-halo);
+  }
+
+  .range:active::-webkit-slider-thumb {
+    transform: scale(1.25);
+    box-shadow: 0 1px 4px var(--shadow), 0 0 0 9px var(--accent-halo-strong);
+  }
+
+  .tooltip {
+    position: absolute;
+    z-index: 2;
+    bottom: 36px;
+    min-width: 44px;
+    box-sizing: border-box;
+    padding: 7px 8px;
+    border-radius: 8px;
+    background: var(--text);
+    color: var(--panel-solid);
+    box-shadow: 0 4px 14px var(--shadow);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(.92);
+    transform-origin: bottom;
+    transition: opacity .15s ease-in-out, transform .15s ease-in-out;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -5px;
+      border: 5px solid transparent;
+      border-bottom: 0;
+      border-top-color: var(--text);
+    }
+  }
+
+  .range:hover ~ .tooltip,
+  .range:focus-visible ~ .tooltip,
+  .range:active ~ .tooltip {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slider.bubbled .range::-webkit-slider-thumb,
+  .slider.bubbled .tooltip {
+    transition: none;
+  }
+}
+
 @media (forced-colors: active) {
+  .slider.bubbled .tooltip {
+    border: 1px solid CanvasText;
+
+    &::after {
+      display: none;
+    }
+  }
+
   .slider .lowerFill {
     background-color: Highlight;
     forced-color-adjust: none;
