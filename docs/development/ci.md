@@ -54,6 +54,7 @@ On the `ubuntu-26.04` runner image apt failed with `Temporary failure resolving`
 
 - `osv-scan` failed with six advisories (GHSA-42h4-gpjh-8xhf and others) for `domutils` 3.2.2, which only `@doyensec/electronegativity` (dev) reaches through `cheerio` 1.2.0 and its `css-select`, `cheerio-select` and `htmlparser2`; all fixes are in 4.1.0.
 - `overrides` of `package.json` raises `domutils` to `^4.1.2`. `npm run security:electron` still gives the same findings. Remove it once `cheerio` asks for a range that allows 4.1.x.
+- The same scan then reported `postcss-selector-parser` 7.1.6 (GHSA-67xj-gfww-g738, fixed in 7.1.8, dev, through `css-loader`); `npm update postcss-selector-parser` moved the lockfile to 7.2.1, as the Dependabot pull request does.
 
 ## Failures that master has too
 
