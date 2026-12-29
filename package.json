@@ -305,7 +305,7 @@
     "webpack-dev-server": "^6.1.0"
   },
   "overrides": {
-    "tar": "^8.0.5",
+    "tar": "^8.2.3",
     "node-gyp": "^13.2.0",
     "xmldom": "npm:@xmldom/xmldom@^0.9.12",
     "glob@13": "^14.0.2",
