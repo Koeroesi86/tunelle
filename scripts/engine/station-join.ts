@@ -105,7 +105,7 @@ const measure = async (lead: number) => {
 
     connectedAt = event.seconds;
     connectedAtMs = Date.now();
-    const chunks = atLiveEdge(liveStation(), `join-${lead}`);
+    const chunks = atLiveEdge(liveStation());
     serveBytes(engine, 'station', { read: () => chunks }, control.signal, { gain: 1 });
   });
 
@@ -138,7 +138,7 @@ execFileSync('cargo', ['build', '--features', 'device', '--target-dir', target, 
 const leads = process.argv.slice(2).map(Number);
 (async () => {
   // one after the other: they share the sound server and the engine binary
-  const results = await (leads.length ? leads : [6, 5, 4, 3, 2]).reduce<Promise<unknown[]>>(
+  const results = await (leads.length ? leads : [8, 7, 6, 5, 4]).reduce<Promise<unknown[]>>(
     async (done, lead) => [...(await done), await measure(lead)],
     Promise.resolve([])
   );

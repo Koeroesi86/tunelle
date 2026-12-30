@@ -118,9 +118,9 @@ const measure = async (scenario: string) => {
   engine.onEvent((event) => {
     if (event.event === 'loaded') engine.send({ cmd: 'play' });
   });
-  const chunks = atLiveEdge(liveStation(), scenario);
+  const chunks = atLiveEdge(liveStation());
   serveBytes(engine, 'station', { read: () => chunks }, control.signal);
-  // the first run dry, which makes the reserve longer, is not counted
+  // the start, with a run dry and the refill after it, is not counted
   await wait(20000);
   const before = sink.gaps().length;
   const stop = scenarios[scenario]?.();

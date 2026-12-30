@@ -21,7 +21,7 @@
 
 ### Radio
 
-A station is a WAV of no set length that the engine reads until an answer of no bytes, and it keeps only the newest 1 s (4 s once it ran dry) of what arrives. See [radio](native-engine-radio.md).
+A station is a WAV of no set length that the engine reads until an answer of no bytes, and it keeps only the newest 4 s of what arrives. See [radio](native-engine-radio.md).
 
 ## The player of the main process
 

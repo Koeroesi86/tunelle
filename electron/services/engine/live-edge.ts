@@ -8,12 +8,8 @@ const headerLimit = 64 * 1024;
 const settleWindow = 500;
 const settledSeconds = 1;
 const settleLimit = 5000;
-/** The seconds a station is started and caught up with, and those for one that ran dry, as some send in lumps over a second late */
-const reserve = 1;
-const lumpyReserve = 4;
-/** How many connections of a station ran dry. Once is a hiccup of the network or the app, so only the second time is remembered */
-const dryConnections = new Map<string, number>();
-const rememberedAfter = 2;
+/** The seconds a station is started and caught up with: one that arrives later than this is heard as silence. See docs/app/native-engine-radio.md */
+const reserve = 4;
 
 interface Layout {
   byteRate: number;
@@ -35,9 +31,9 @@ const layoutOf = (bytes: Buffer, at = 12, format?: Omit<Layout, 'start'>): Layou
 };
 
 /** What has arrived and was not read; once the header is known, its samples are kept near the newest ones */
-const createBacklog = (station: string, released: () => void) => {
-  let longer = (dryConnections.get(station) ?? 0) >= rememberedAfter;
-  const kept = () => (longer ? lumpyReserve : reserve);
+const createBacklog = (released: () => void) => {
+  // a station is held for its reserve again only the first time it runs dry
+  let refilled = false;
   // when the samples run out, if they are played as they are handed on
   let dryAt = Infinity;
   let chunks: Buffer[] = [];
@@ -60,7 +56,7 @@ const createBacklog = (station: string, released: () => void) => {
   const trim = ({ byteRate, frameSize }: Layout, lag = maxLiveLag) => {
     if (length <= lag * byteRate) return;
 
-    const dropped = Math.floor((length - kept() * byteRate) / frameSize) * frameSize;
+    const dropped = Math.floor((length - reserve * byteRate) / frameSize) * frameSize;
     dryAt -= (dropped / byteRate) * 1000;
     const rest = Buffer.concat(chunks).subarray(dropped);
     chunks = [rest];
@@ -71,7 +67,7 @@ const createBacklog = (station: string, released: () => void) => {
     clearTimeout(settling);
     holding = false;
     if (layout) {
-      trim(layout, kept());
+      trim(layout, reserve);
       dryAt = Date.now() + (length / layout.byteRate) * 1000;
     }
     released();
@@ -80,21 +76,20 @@ const createBacklog = (station: string, released: () => void) => {
   const settle = (waited: number) => {
     const seen = arrived;
     settling = setTimeout(() => {
-      const early = layout && (arrived - seen > settledSeconds * layout.byteRate || length < kept() * layout.byteRate);
+      const early = layout && (arrived - seen > settledSeconds * layout.byteRate || length < reserve * layout.byteRate);
       if (early && waited + settleWindow < settleLimit) return settle(waited + settleWindow);
 
       release();
     }, settleWindow);
   };
 
-  // the first time it runs dry, the station is held again until the longer reserve is there
+  // the first time it runs dry, the station is held again until the reserve is there
   const watch = ({ byteRate }: Layout, size: number) => {
     const late = Date.now() > dryAt;
     dryAt = Math.max(dryAt, Date.now()) + (size / byteRate) * 1000;
-    if (!late || longer) return;
+    if (!late || refilled) return;
 
-    longer = true;
-    dryConnections.set(station, (dryConnections.get(station) ?? 0) + 1);
+    refilled = true;
     holding = true;
     settle(0);
   };
@@ -154,11 +149,11 @@ const createBacklog = (station: string, released: () => void) => {
  * The bytes of a station that is read as it arrives, so that its connection does not hold old audio back:
  * what the reader is too far behind on is dropped. See docs/app/native-engine.md
  */
-export const atLiveEdge = (audio: Readable, station: string): AsyncGenerator<Buffer> => {
+export const atLiveEdge = (audio: Readable): AsyncGenerator<Buffer> => {
   let over = false;
   let failure: Error | undefined;
   let wake: (() => void) | undefined;
-  const backlog = createBacklog(station, () => wake?.());
+  const backlog = createBacklog(() => wake?.());
 
   audio.on('data', (chunk: Buffer) => {
     backlog.push(chunk);
