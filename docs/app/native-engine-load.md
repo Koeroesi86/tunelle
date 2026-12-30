@@ -19,3 +19,18 @@ A freeze longer than the reserve of the station is still heard.
 **Cause of the pops (Linux):** the ALSA plugin of PulseAudio asked the sound server for 512 samples at a time, 12 ms at 44.1 kHz (`node.latency` in `pactl list sink-inputs`), and under `load` that was missed: gaps of 9 to 20 ms, up to 78 in a minute. The engine ran out of queued audio no more often in a run with gaps than in one without, so queueing more to the device changes nothing. `paplay`, which asks for 186 ms, had no gap under the same load. The app now starts the engine with `PULSE_LATENCY_MSEC=100` (20 ms at a time), unless the variable is set already. Five pairs of `load` runs, 2026-12-18: 16 gaps without it, none with it.
 
 The real-time priority of cpal (its `realtime` feature) is not an answer on Linux as such, as it leaves out the PulseAudio and PipeWire devices of ALSA.
+
+## A long station and a playing file under load
+
+Measured 2026-12-30 on a 16 processor laptop (Linux), null sink, one run each. A local station sent a 192 kbit/s MP3 in real time through the radio proxy, ffmpeg and the engine, with busy processes added by phase. Silences with [1 s and with 4 s held](native-engine-radio.md):
+
+| Phase | 1 s held | 4 s held |
+|---|---|---|
+| 4 min idle | none | none |
+| 8 min, 2 busy processes a processor | 239 and 10 ms | 244 ms |
+| 5 min, 8 a processor | 4.2 s, 0.9 s and 30 of up to 33 ms | 3.4 s, 0.5 s and 25 of up to 100 ms |
+| 2 min idle | none | none |
+
+The longer reserve covers a station that pauses, but **these runs do not show that it helps under CPU load**: seconds of silence remain as 8 busy processes a processor start, and so do the short gaps. Their cause is not known. The engine logs `underrun` in these runs. A 16 bit WAV file played by path had no gap in 12 runs of 60 s under the same loads, with `PULSE_LATENCY_MSEC` at 100 and at 300 (the sound server showed 20 ms chunks for both).
+
+Check the binary first: a harness that builds with `cargo` off `PATH` runs an older engine without saying so.
