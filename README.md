@@ -98,6 +98,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [The native audio engine](docs/app/native-engine.md)
 - [Running the native audio engine](docs/app/native-engine-running.md)
 - [The device output of the native audio engine](docs/app/native-engine-device.md)
+- [The output devices the native engine lists](docs/app/native-engine-device-list.md)
 - [The format of a device after a crash of the native engine](docs/app/native-engine-restore-format.md)
 - [The page and the native audio engine](docs/app/native-engine-page.md)
 - [Listening to the native audio engine, and losing its device](docs/app/native-engine-listening.md)
