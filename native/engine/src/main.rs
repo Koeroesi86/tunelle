@@ -8,6 +8,8 @@ mod dither;
 mod device;
 #[cfg(all(feature = "device", target_os = "macos"))]
 mod hog;
+#[cfg(all(feature = "device", target_os = "linux"))]
+mod linux;
 #[cfg(all(feature = "device", any(target_os = "macos", test)))]
 mod physical;
 mod effects;

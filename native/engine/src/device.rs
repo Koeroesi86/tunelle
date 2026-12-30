@@ -32,6 +32,9 @@ const EXCLUSIVE: &str = "exclusive:";
 /// Whether this system lists its devices a second time as exclusive ones; on Linux ALSA's `hw:` devices are that already
 const HAS_EXCLUSIVE: bool = cfg!(any(windows, target_os = "macos"));
 
+/// What names the sink to the ALSA plugins of PulseAudio and of PipeWire
+const SINK_VARIABLES: [&str; 2] = ["PULSE_SINK", "PIPEWIRE_NODE"];
+
 /// Samples with the generation they belong to
 type Chunk = (u64, Vec<f64>);
 
@@ -186,6 +189,10 @@ pub struct DeviceSink {
     match_rate: bool,
     /// The `PULSE_PROP` the process was started with
     user_props: Option<OsString>,
+    /// The sink of the sound server that was chosen
+    sink: Option<OsString>,
+    /// The `PULSE_SINK` and `PIPEWIRE_NODE` the process was started with
+    user_sinks: [Option<OsString>; 2],
     /// Whether the device is one that the engine alone holds, where a track plays in its own format
     held: bool,
     dither: Dither,
@@ -228,6 +235,19 @@ fn pulse_props(user: Option<OsString>, rate: Option<u32>) -> Option<OsString> {
     Some(props)
 }
 
+/// The sink of the sound server that the id of a device names
+fn sink_of(id: Option<&str>) -> Option<OsString> {
+    Some(id?.strip_prefix("pulse:")?.into())
+}
+
+/// Sets a variable that the sound server reads for each stream, or takes it away
+fn set_or_remove(name: &str, value: Option<OsString>) {
+    match value {
+        Some(value) => std::env::set_var(name, value),
+        None => std::env::remove_var(name),
+    }
+}
+
 pub fn failed(problem: impl ToString) -> io::Error {
     io::Error::other(problem.to_string())
 }
@@ -242,13 +262,29 @@ fn entries(devices: impl Iterator<Item = DeviceInfo>, exclusive: bool) -> Vec<De
         .collect()
 }
 
+/// The host that streams are opened on. On Linux the default one of cpal would be the sound server, which the app plays on through ALSA
+fn host() -> cpal::Host {
+    #[cfg(target_os = "linux")]
+    if let Ok(host) = cpal::host_from_id(cpal::HostId::Alsa) {
+        return host;
+    }
+    cpal::default_host()
+}
+
 pub fn list() -> Vec<DeviceInfo> {
-    let Ok(devices) = cpal::default_host().output_devices() else { return Vec::new() };
+    let devices = cpal_devices();
+    #[cfg(target_os = "linux")]
+    let devices = crate::linux::offer(devices, crate::linux::sinks(), crate::linux::is_plugged);
+    devices
+}
+
+fn cpal_devices() -> Vec<DeviceInfo> {
+    let Ok(devices) = host().output_devices() else { return Vec::new() };
     entries(devices.filter_map(|device| device.id().ok().map(|id| DeviceInfo { id: id.to_string(), label: device.to_string() })), HAS_EXCLUSIVE)
 }
 
 fn find_device(id: Option<&str>) -> io::Result<Device> {
-    let host = cpal::default_host();
+    let host = host();
     let device = match id {
         Some(id) => host.device_by_id(&id.parse().map_err(failed)?),
         None => host.default_output_device(),
@@ -258,6 +294,14 @@ fn find_device(id: Option<&str>) -> io::Result<Device> {
 
 /// The default device, which has no id, is never an exclusive one
 fn find(id: Option<&str>) -> io::Result<Box<dyn Backend>> {
+    #[cfg(target_os = "linux")]
+    if let Some(id) = id.filter(|id| id.starts_with(crate::linux::SERVER)) {
+        if !crate::linux::sinks().iter().any(|sink| sink.id == id) {
+            return Err(failed("no such output device"));
+        }
+        let plugin = crate::linux::plugin(&cpal_devices()).ok_or_else(|| failed("nothing plays on the sound server"))?;
+        return Ok(Box::new(Shared::new(find_device(Some(plugin))?, false)));
+    }
     match id.and_then(|id| id.strip_prefix(EXCLUSIVE)) {
         Some(id) => exclusive(id),
         None => Ok(Box::new(Shared::new(find_device(id)?, is_held(id)))),
@@ -409,7 +453,7 @@ impl Backend for Shared {
 impl DeviceSink {
     pub fn new(id: Option<&str>) -> io::Result<Self> {
         let user_props = std::env::var_os("PULSE_PROP");
-        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props, held: is_held(id), dither: Dither::default() })
+        Ok(DeviceSink { backend: find(id)?, output: None, generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props, held: is_held(id), dither: Dither::default(), sink: sink_of(id), user_sinks: SINK_VARIABLES.map(std::env::var_os) })
     }
 }
 
@@ -448,9 +492,10 @@ impl Sink for DeviceSink {
         self.output = None;
         let (chunks, queue) = sync_channel(QUEUED_CHUNKS);
         // read by the PulseAudio plugin of ALSA for each stream it opens. See docs/app/native-engine-device.md
-        match pulse_props(self.user_props.clone(), self.match_rate.then_some(sample_rate)) {
-            Some(props) => std::env::set_var("PULSE_PROP", props),
-            None => std::env::remove_var("PULSE_PROP"),
+        set_or_remove("PULSE_PROP", pulse_props(self.user_props.clone(), self.match_rate.then_some(sample_rate)));
+        // each plugin reads its own, and the name of a sink is that of its PipeWire node
+        for (name, user) in SINK_VARIABLES.into_iter().zip(&self.user_sinks) {
+            set_or_remove(name, self.sink.clone().or_else(|| user.clone()));
         }
         let queue = Queue::new(queue, self.generation.clone(), sample_rate, channels);
         let (delay, muted, dry) = (queue.delay.clone(), queue.muted.clone(), queue.dry.clone());
@@ -544,6 +589,7 @@ impl Sink for DeviceSink {
         self.output = None;
         self.backend = backend;
         self.held = is_held(id);
+        self.sink = sink_of(id);
         Ok(())
     }
 
@@ -599,7 +645,7 @@ mod tests {
     #[test]
     fn hears_the_queued_samples_out_before_the_tail_is_over() {
         let mut sink =
-            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props: None, held: false, dither: Dither::default() };
+            DeviceSink { output: None, backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate: false, user_props: None, held: false, dither: Dither::default(), sink: None, user_sinks: [None, None] };
         assert_eq!(sink.tail(), Duration::ZERO);
         let queued = Output { stream: Box::new(Silent), format: (1000, 2, SampleFormat::F32), chunks: sync_channel(1).0, longest: 200, delay: Arc::default(), muted: Arc::default(), dry: Arc::default(), playing: false };
         sink.output = Some(queued);
@@ -611,7 +657,7 @@ mod tests {
 
     fn sink_playing(format: Format, held: bool, match_rate: bool) -> DeviceSink {
         let output = Output { stream: Box::new(Silent), format, chunks: sync_channel(1).0, longest: 0, delay: Arc::default(), muted: Arc::default(), dry: Arc::default(), playing: false };
-        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate, user_props: None, held, dither: Dither::default() }
+        DeviceSink { output: Some(output), backend: Box::new(Silent), generation: Arc::default(), lost: Lost::default(), stalled: false, match_rate, user_props: None, held, dither: Dither::default(), sink: None, user_sinks: [None, None] }
     }
 
     #[test]
