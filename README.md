@@ -36,6 +36,7 @@ Website and downloads: <https://koeroesi86.github.io/tunelle/>
 - [Startup and the splash](docs/app/startup.md)
 - [Closing and opening the window again](docs/app/window-reopen.md)
 - [Sleep and a crash of the page](docs/app/system-events.md)
+- [Error logs](docs/app/error-logs.md)
 - [The updater](docs/app/updater.md)
 - [The app data folder](docs/app/user-data.md)
 - [The `tunelle://app` protocol](docs/app/tunelle-protocol.md)
