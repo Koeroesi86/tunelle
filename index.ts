@@ -16,6 +16,7 @@ import { detectSoftwareRendering, isSoftwareRendering } from './electron/windows
 import { createStartupSignal } from './electron/services/platform/startup-signal';
 import loadPage from './electron/windows/load-page';
 import createDatabase from './electron/database/create-database';
+import { startErrorLog } from './electron/services/logs/error-log';
 import { libraryErrorMessage } from './electron/utils/library-error-message';
 import { createRadioStreamDeps } from './electron/services/radio/radio-stream-deps';
 import setupListeners from './electron/listeners/setup-listeners';
@@ -114,6 +115,7 @@ app.setName(appName);
 
 global._appDataPath = getAppDataPath(app.getPath('appData'), packageInfo.name, isDev, process.env.TUNELLE_APP_DATA);
 const appDataPath = global._appDataPath;
+startErrorLog(appDataPath);
 
 const windows: AppWindows = {
   main: null,

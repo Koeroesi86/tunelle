@@ -59,6 +59,7 @@ vi.mock('./electron/services/platform/startup-signal', () => ({ createStartupSig
 vi.mock('./electron/windows/load-page', () => ({ default: vi.fn(async () => undefined) }));
 vi.mock('./electron/database/create-database', () => ({ default: vi.fn(async () => mocks.database) }));
 vi.mock('./electron/utils/library-error-message', () => ({ libraryErrorMessage: vi.fn(() => 'the library can not be opened') }));
+vi.mock('./electron/services/logs/error-log', () => ({ startErrorLog: vi.fn() }));
 vi.mock('./electron/listeners/setup-listeners', () => ({ default: vi.fn() }));
 vi.mock('./electron/protocols/cache-folder', () => ({ removeOldCache: vi.fn(async () => undefined) }));
 vi.mock('./electron/services/sources/archive-covers', () => ({ pruneCovers: vi.fn(async () => undefined) }));
