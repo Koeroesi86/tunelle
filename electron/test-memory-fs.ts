@@ -58,6 +58,10 @@ const createMemoryFs = () => {
       : names;
   }
 
+  /** The file of every handle that `openSync` gave */
+  const descriptors: string[] = [];
+  const pathOf = (file: string | number) => (typeof file === 'number' ? descriptors[file] : file);
+
   const sync = {
     existsSync: (path: string): boolean =>
       links.has(clean(path)) ? sync.existsSync(links.get(clean(path)) ?? '') : files.has(clean(path)) || folders.has(clean(path)),
@@ -81,8 +85,16 @@ const createMemoryFs = () => {
 
       return decode(data, encoding);
     },
-    appendFileSync: (path: string, data: string | Uint8Array) =>
-      sync.writeFileSync(path, Buffer.concat([files.get(clean(path)) ?? Buffer.alloc(0), content(data)])),
+    appendFileSync: (file: string | number, data: string | Uint8Array) =>
+      sync.writeFileSync(pathOf(file), Buffer.concat([files.get(clean(pathOf(file))) ?? Buffer.alloc(0), content(data)])),
+    /** Only to append: the file is made when it is not there */
+    openSync: (path: string, _flags: 'a') => {
+      if (!files.has(clean(path))) sync.writeFileSync(path, '');
+
+      return descriptors.push(path) - 1;
+    },
+    fstatSync: (file: number) => sync.statSync(pathOf(file)),
+    closeSync: (_file: number) => undefined,
     rmSync: (path: string, options?: { force?: boolean; recursive?: boolean }) => {
       const target = clean(path);
       if (!options?.force && !sync.existsSync(target) && !links.has(target)) throw missing(path);

@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'fs';
+import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { format } from 'util';
 
@@ -22,15 +22,24 @@ const removeOldFiles = (folder: string) => {
     .forEach((name) => rmSync(join(folder, name), { force: true }));
 };
 
-const append = (folder: string, entry: string) => {
-  const file = join(folder, `errors-${dayOf(Date.now())}.log`);
-  const isNewDay = !existsSync(file);
-  if (!isNewDay && statSync(file).size >= maxFileSize) return;
+const appendTo = (file: number, folder: string, entry: string) => {
+  const { size } = fstatSync(file);
+  if (size >= maxFileSize) return;
 
-  mkdirSync(folder, { recursive: true });
   appendFileSync(file, entry);
   // the app can run for days, so old files also go when a new one starts
-  if (isNewDay) removeOldFiles(folder);
+  if (size === 0) removeOldFiles(folder);
+};
+
+const append = (folder: string, entry: string) => {
+  mkdirSync(folder, { recursive: true });
+  // one handle for the size and the write, so the file can not change in between
+  const file = openSync(join(folder, `errors-${dayOf(Date.now())}.log`), 'a');
+  try {
+    appendTo(file, folder, entry);
+  } finally {
+    closeSync(file);
+  }
 };
 
 /** Keeps the errors and warnings of the main process and of the pages in daily files. See docs/app/error-logs.md */
