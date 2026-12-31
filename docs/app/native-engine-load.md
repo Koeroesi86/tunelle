@@ -33,4 +33,4 @@ Measured 2026-12-30 on a 16 processor laptop (Linux), null sink, one run each. A
 
 The longer reserve covers a station that pauses, but **these runs do not show that it helps under CPU load**: seconds of silence remain as 8 busy processes a processor start, and so do the short gaps. Their cause is not known. The engine logs `underrun` in these runs. A 16 bit WAV file played by path had no gap in 12 runs of 60 s under the same loads, with `PULSE_LATENCY_MSEC` at 100 and at 300 (the sound server showed 20 ms chunks for both).
 
-Check the binary first: a harness that builds with `cargo` off `PATH` runs an older engine without saying so.
+The harnesses of these two measurements were not kept, so no script of the repository repeats them; `station-load.ts` above plays a simulated station without the proxy and ffmpeg.
