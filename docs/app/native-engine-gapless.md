@@ -33,11 +33,11 @@ That is why the page connects a station late. Measured the same day with the sta
 
 | Lead | Gap at the join | Station behind the live edge |
 | --- | --- | --- |
-| 6 s (used) | none | 6.0 s |
+| 6 s | none | 6.0 s |
 | 5 s | none | 5.0 s |
 | 4 s | about 1 s of silence | 5.1 s |
 
-With less held than 6 s, the lead can be shorter. `npx tsx scripts/engine/station-join.ts [lead ...]` repeats it (Linux, `pactl`, `cargo`; the real `serveBytes`, `atLiveEdge` and engine on a null sink that `parec` records, a track of 2000 Hz and a simulated station that is sent in real time). The page queues on the `position` events, and the engine reports a position ahead of what is heard, so the leads are those of the page. On 2026-12-17, one run for each, gaps in 10 ms windows, the delay from the wall clock of the connection to the first mark of the station:
+With less held than 4 s, the lead could be shorter than 6 s. `npx tsx scripts/engine/station-join.ts [lead ...]` repeats it (Linux, `pactl`, `cargo`; the real `serveBytes`, `atLiveEdge` and engine on a null sink that `parec` records, a track of 2000 Hz and a simulated station that is sent in real time). The page queues on the `position` events, and the engine reports a position ahead of what is heard, so the leads are those of the page. On 2026-12-17, one run for each, gaps in 10 ms windows, the delay from the wall clock of the connection to the first mark of the station. A first run of the script once heard no station at all (lead 6) and was run again; the cause was not looked for. With 1 s held:
 
 | Lead | Gap at the join | Station behind the live edge |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ With less held than 6 s, the lead can be shorter. `npx tsx scripts/engine/statio
 | 2 s | none | 1.5 s |
 | 1 s | none | 0.9 s |
 
-The simulated station connects at once. The real one needs its HTTP request and ffmpeg: on a live MP3 into ffmpeg the first byte of the WAV came after 1.03 s (three runs, a source that is itself sent in real time). The table is of 2026-12-17, with 1 s held. Since 2026-12-30 a station holds 4 s ([why](native-engine-radio.md)), so the page uses a lead of 7 s: the connection, the 4 s and 2 s to spare. Measured that day with 4 s held: 4, 6, 7 and 8 s all joined without a gap, 4, 5.6, 6.7 and 7.7 s behind the live edge. A lead of 4 s has no time to spare for a real connection. A first run of the script once heard no station at all (lead 6) and was run again; the cause was not looked for. The sound was not listened to. If the station does not connect, the track ends as it would and the page loads it.
+The simulated station connects at once. The real one needs its HTTP request and ffmpeg: on a live MP3 into ffmpeg the first byte of the WAV came after 1.03 s (three runs, a source that is itself sent in real time). The table is of 2026-12-17, with 1 s held. Since 2026-12-30 a station holds 4 s ([why](native-engine-radio.md)), so the page uses a lead of 7 s: the connection, the 4 s and 2 s to spare. Measured that day with 4 s held: 4, 6, 7 and 8 s all joined without a gap, 4, 5.6, 6.7 and 7.7 s behind the live edge. A lead of 4 s has no time to spare for a real connection. The sound was not listened to. If the station does not connect, the track ends as it would and the page loads it.
 
 **The end.** With nothing queued, `ended` is sent only once the samples already handed to the device had time to be heard (`tail.rs`: the queue, the chunk the stream holds and 200 ms). Sent with the last render, the page paused the output and about 0.1 s or more of the track was never played. The engine does not block meanwhile: a `load` or `stop` drops the `ended`, a `pause` holds it until `play`, and a `seek` plays on. The file output has no tail, so no test on it shows this; check it by ear on a device.
 
