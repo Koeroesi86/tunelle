@@ -422,6 +422,14 @@ describe('workflows', () => {
     expect(text).toMatch(/\n  site:\n\s+needs: release\n/);
   });
 
+  it('release.yml tags a commit with the release entry of the metainfo, and compares master with its parent', () => {
+    const text = read('release.yml');
+
+    expect(text).toMatch(/node scripts\/release\/version\.js "\$VERSION"\n\s+file=packaging\/flatpak\//);
+    expect(text).toMatch(/target_commitish: \$\{\{ steps\.tag-commit\.outputs\.sha \}\}/);
+    expect(text).toMatch(/git diff --quiet "\$released" HEAD/);
+  });
+
   it('release.yml signs the macOS update file after the merge and before the upload, in the environment that holds the key', () => {
     const text = read('release.yml');
 
